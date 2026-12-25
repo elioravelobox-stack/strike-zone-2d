@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Strike Zone 2D - Multijugador Táctico</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; user-select: none; }
+    body, html { width: 100%; height: 100%; overflow: hidden; background: #0b1120; color: #f8fafc; }
+
+    /* PANTALLAS UI */
+    .overlay {
+      position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle at center, rgba(15,23,42,0.92), rgba(2,6,23,0.98));
+      z-index: 30; padding: 16px;
+    }
+    .hidden { display: none !important; }
+    .card {
+      width: 100%; max-width: 390px; background: #1e293b; border: 1px solid #334155;
+      border-radius: 16px; padding: 24px; box-shadow: 0 20px 50px rgba(0,0,0,0.7);
+    }
+    .badge {
+      display: inline-block; background: #f59e0b; color: #0f172a; font-weight: 800;
+      font-size: 11px; padding: 3px 10px; border-radius: 999px; letter-spacing: 1px; margin-bottom: 8px;
+    }
+    h1 { font-size: 24px; margin-bottom: 4px; color: #fff; }
+    p.sub { font-size: 13px; color: #94a3b8; margin-bottom: 16px; }
+
+    input {
+      width: 100%; padding: 12px 14px; margin-bottom: 10px; border-radius: 10px;
+      border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 14px;
+    }
+    input:focus { outline: none; border-color: #f59e0b; }
+
+    button {
+      width: 100%; padding: 12px; border: none; border-radius: 10px; font-weight: 700;
+      font-size: 14px; cursor: pointer; margin-bottom: 10px; transition: transform 0.1s;
+    }
+    button:active { transform: scale(0.97); }
+    .btn-primary { background: #f59e0b; color: #0f172a; }
+    .btn-secondary { background: #334155; color: #f8fafc; }
+    .btn-play { background: #10b981; color: #052e16; font-size: 16px; padding: 14px; margin-top: 6px; }
+
+    .status-msg { font-size: 13px; text-align: center; min-height: 18px; margin-bottom: 8px; color: #38bdf8; }
+    .friend-box {
+      background: #0f172a; border: 1px solid #334155; border-radius: 10px;
+      padding: 10px; max-height: 130px; overflow-y: auto; margin-bottom: 12px; font-size: 13px;
+    }
+    .friend-item { display: flex; justify-content: space-between; padding: 6px 4px; border-bottom: 1px solid #1e293b; }
+    .friend-item:last-child { border-bottom: none; }
+    .row { display: flex; gap: 8px; margin-bottom: 10px; }
+    .row input { margin-bottom: 0; }
+    .row button { width: auto; padding: 0 16px; margin-bottom: 0; }
+
+    /* CANVAS Y HUD */
+    canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+    #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+    .hud-top { display: flex; justify-content: space-between; align-items: flex-start; padding: 14px; }
+    .hud-pill {
+      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148, 163, 184, 0.25);
+      padding: 10px 14px; border-radius: 12px; font-size: 13px;
+    }
+    .hud-btn {
+      pointer-events: auto; background: rgba(30, 41, 59, 0.9); color: #fff;
+      border: 1px solid #475569; padding: 8px 14px; border-radius: 10px; font-size: 13px; width: auto;
+    }
+    .hp-wrap { width: 140px; height: 8px; background: #334155; border-radius: 99px; overflow: hidden; margin-top: 6px; }
+    .hp-fill { height: 100%; width: 100%; background: #10b981; transition: width 0.15s; }
+
+    #killfeed {
+      position: fixed; top: 76px; right: 14px; text-align: right; font-size: 13px;
+      font-weight: 700; color: #fbbf24; text-shadow: 0 2px 6px rgba(0,0,0,0.8);
+    }
+
+    /* JOYSTICKS TÁCTILES DOBLES */
+    .joy-zone {
+      position: fixed; bottom: 24px; width: 120px; height: 120px; border-radius: 50%;
+      background: rgba(255,255,255,0.06); border: 2px solid rgba(255,255,255,0.18);
+      pointer-events: auto; touch-action: none;
+    }
+    #joy-left { left: 24px; }
+    #joy-right { right: 24px; border-color: rgba(239, 68, 68, 0.35); }
+    .joy-stick {
+      position: absolute; top: 35px; left: 35px; width: 50px; height: 50px; border-radius: 50%;
+      background: rgba(245, 158, 11, 0.85); pointer-events: none;
+    }
+    #joy-right .joy-stick { background: rgba(239, 68, 68, 0.85); }
+
+    .hint {
+      position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
+      font-size: 11px; color: rgba(255,255,255,0.5); background: rgba(0,0,0,0.4);
+      padding: 4px 10px; border-radius: 8px; white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. LOGIN / REGISTRO -->
+  <div id="panel-login" class="overlay">
+    <div class="card">
+      <span class="badge">STRIKE ZONE · MULTIJUGADOR</span>
+      <h1>Acceso Táctico</h1>
+      <p class="sub">Usa tu cuenta de Supabase para entrar al combate.</p>
+      <input type="email" id="correo" placeholder="Correo" value="jugador2@prueba.com" />
+      <input type="password" id="clave" placeholder="Contraseña" value="123456" />
+      <input type="text" id="gamertag" placeholder="Gamertag (solo si creas cuenta nueva)" />
+      <div id="login-status" class="status-msg"></div>
+      <button class="btn-primary" onclick="iniciarSesion()">ENTRAR</button>
+      <button class="btn-secondary" onclick="registrarCuenta()">CREAR CUENTA NUEVA</button>
+    </div>
+  </div>
+
+  <!-- 2. LOBBY Y AMIGOS -->
+  <div id="panel-lobby" class="overlay hidden">
+    <div class="card">
+      <span class="badge">CUARTEL GENERAL</span>
+      <h1 id="lobby-titulo">Operador</h1>
+      <p class="sub">Agrega a tus amigos por Gamertag o entra directo a la partida.</p>
+
+      <div class="row">
+        <input type="text" id="buscar-amigo" placeholder="Gamertag (ej. ElioVR3)" />
+        <button class="btn-primary" onclick="agregarAmigo()">+</button>
+      </div>
+      <div id="lobby-status" class="status-msg"></div>
+
+      <div class="friend-box" id="lista-amigos">Cargando escuadrón...</div>
+
+      <button class="btn-play" onclick="entrarPartida()">JUGAR AHORA</button>
+      <button class="btn-secondary" onclick="cerrarSesion()" style="margin-bottom:0;">Cerrar Sesión</button>
+    </div>
+  </div>
+
+  <!-- 3. HUD EN PARTIDA -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="hud-pill">
+        <div style="font-weight:800;" id="hud-nombre">Operador</div>
+        <div style="font-size:12px; color:#94a3b8; margin-top:2px;">
+          Bajas: <strong id="hud-bajas" style="color:#f59e0b;">0</strong> ·
+          En sala: <strong id="hud-online" style="color:#10b981;">1</strong> ·
+          Munición: <strong id="hud-ammo" style="color:#38bdf8;">30</strong>
+        </div>
+        <div class="hp-wrap"><div class="hp-fill" id="hud-hp"></div></div>
+      </div>
+      <button class="hud-btn" onclick="volverLobby()">Salir</button>
+    </div>
+
+    <div id="killfeed"></div>
+
+    <div id="joy-left" class="joy-zone"><div class="joy-stick" id="stick-left"></div></div>
+    <div id="joy-right" class="joy-zone"><div class="joy-stick" id="stick-right"></div></div>
+    <div class="hint">PC: WASD mover · Ratón apuntar · Clic disparar · R recargar | Móvil: Joystick izq/der</div>
+  </div>
+
+  <canvas id="juego"></canvas>
+
+  <script>
+    // ==========================================
+    // 1. SUPABASE (TU PROYECTO ACTUAL)
+    // ==========================================
+    const SUPABASE_URL = "https://ipqalvtaahzzeisklqph.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_7trakZkoWJ7agMYnxbR_Kw_mokAVGqv";
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let miUsuario = null;
+    let miGamertag = "Soldado";
+    let canalSala = null;
+
+    async function iniciarSesion() {
+      const email = document.getElementById("correo").value.trim();
+      const password = document.getElementById("clave").value.trim();
+      const status = document.getElementById("login-status");
+      status.textContent = "Conectando...";
+
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) { status.textContent = "Error: " + error.message; return; }
+      miUsuario = data.user;
+      await cargarPerfilYLobby();
+    }
+
+    async function registrarCuenta() {
+      const email = document.getElementById("correo").value.trim();
+      const password = document.getElementById("clave").value.trim();
+      const tag = document.getElementById("gamertag").value.trim() || "Operador_" + Math.floor(Math.random()*999);
+      const status = document.getElementById("login-status");
+      status.textContent = "Creando cuenta...";
+
+      const { data, error } = await sb.auth.signUp({ email, password });
+      if (error) { status.textContent = "Error: " + error.message; return; }
+      miUsuario = data.user;
+      await sb.from("perfiles").upsert({ id: miUsuario.id, gamertag: tag, estado_online: true });
+      await cargarPerfilYLobby();
+    }
+
+    async function cargarPerfilYLobby() {
+      const { data: perfil } = await sb.from("perfiles").select("*").eq("id", miUsuario.id).single();
+      if (perfil) {
+        miGamertag = perfil.gamertag;
+        await sb.from("perfiles").update({ estado_online: true }).eq("id", miUsuario.id);
+      } else {
+        miGamertag = miUsuario.email.split("@")[0];
+        await sb.from("perfiles").insert({ id: miUsuario.id, gamertag: miGamertag, estado_online: true });
+      }
+      document.getElementById("panel-login").classList.add("hidden");
+      document.getElementById("panel-lobby").classList.remove("hidden");
+      document.getElementById("lobby-titulo").textContent = "Operador: " + miGamertag;
+      document.getElementById("hud-nombre").textContent = miGamertag;
+      cargarAmigos();
+    }
+
+    async function cargarAmigos() {
+      const box = document.getElementById("lista-amigos");
+      const { data: rels } = await sb.from("amigos").select("*")
+        .or(`usuario_id.eq.${miUsuario.id},amigo_id.eq.${miUsuario.id}`);
+
+      if (!rels || rels.length === 0) {
+        box.innerHTML = "<span style='color:#64748b'>Sin amigos aún. Prueba agregar a ElioVR2 o ElioVR3.</span>";
+        return;
+      }
+      const ids = rels.map(r => r.usuario_id === miUsuario.id ? r.amigo_id : r.usuario_id);
+      const { data: perfiles } = await sb.from("perfiles").select("*").in("id", ids);
+
+      box.innerHTML = (perfiles || []).map(p => `
+        <div class="friend-item">
+          <strong>${p.gamertag}</strong>
+          <span style="color:${p.estado_online ? '#10b981' : '#64748b'}">${p.estado_online ? '● En línea' : '○ Offline'}</span>
+        </div>
+      `).join("");
+    }
+
+    async function agregarAmigo() {
+      const tag = document.getElementById("buscar-amigo").value.trim();
+      const status = document.getElementById("lobby-status");
+      if (!tag) return;
+
+      const { data: encontrado } = await sb.from("perfiles").select("*").eq("gamertag", tag).single();
+      if (!encontrado) { status.textContent = "Gamertag no encontrado."; return; }
+      if (encontrado.id === miUsuario.id) { status.textContent = "No puedes agregarte a ti mismo."; return; }
+
+      await sb.from("amigos").insert({ usuario_id: miUsuario.id, amigo_id: encontrado.id, estado: "aceptado" });
+      status.textContent = "¡" + tag + " añadido!";
+      document.getElementById("buscar-amigo").value = "";
+      cargarAmigos();
+    }
+
+    async function cerrarSesion() {
+      if (miUsuario) await sb.from("perfiles").update({ estado_online: false }).eq("id", miUsuario.id);
+      await sb.auth.signOut();
+      location.reload();
+    }
+
+    // ==========================================
+    // 2. MOTOR TÁCTICO 2D (CANVAS)
+    // ==========================================
+    const canvas = document.getElementById("juego");
+    const ctx = canvas.getContext("2d");
+    const MAPA_W = 1800, MAPA_H = 1800;
+
+    let enJuego = false;
+    const yo = {
+      x: 400 + Math.random() * 1000,
+      y: 400 + Math.random() * 1000,
+      angulo: 0,
+      hp: 100,
+      bajas: 0,
+      ammo: 30,
+      recargando: false,
+      ultimoDisparo: 0
+    };
+
+    const remotos = {}; // { id: { x, y, tx, ty, angulo, tag, hp } }
+    const balas = [];
+    const particulas = [];
+
+    // Muros y coberturas tácticas del mapa
+    const muros = [
+      { x: 350, y: 350, w: 220, h: 45, c: "#334155" },
+      { x: 350, y: 350, w: 45, h: 220, c: "#334155" },
+      { x: 1230, y: 350, w: 220, h: 45, c: "#334155" },
+      { x: 1405, y: 350, w: 45, h: 220, c: "#334155" },
+      { x: 350, y: 1405, w: 220, h: 45, c: "#334155" },
+      { x: 350, y: 1230, w: 45, h: 220, c: "#334155" },
+      { x: 1230, y: 1405, w: 220, h: 45, c: "#334155" },
+      { x: 1405, y: 1230, w: 45, h: 220, c: "#334155" },
+      // Centro táctico
+      { x: 820, y: 740, w: 160, h: 36, c: "#475569" },
+      { x: 820, y: 1024, w: 160, h: 36, c: "#475569" },
+      // Cajas de suministros
+      { x: 640, y: 860, w: 70, h: 70, c: "#b45309" },
+      { x: 1090, y: 860, w: 70, h: 70, c: "#b45309" }
+    ];
+
+    function ajustarPantalla() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", ajustarPantalla);
+    ajustarPantalla();
+
+    // Controles PC y Móvil
+    const teclas = {};
+    let mouseDisparando = false;
+    let mouseX = canvas.width / 2, mouseY = canvas.height / 2;
+    let joyMove = { x: 0, y: 0 };
+    let joyAim = { x: 0, y: 0, activo: false };
+
+    window.addEventListener("keydown", e => {
+      teclas[e.code] = true;
+      if (e.code === "KeyR") recargar();
+    });
+    window.addEventListener("keyup", e => teclas[e.code] = false);
+    window.addEventListener("mousemove", e => { mouseX = e.clientX; mouseY = e.clientY; });
+    window.addEventListener("mousedown", e => { if (e.target === canvas) mouseDisparando = true; });
+    window.addEventListener("mouseup", () => mouseDisparando = false);
+
+    function configurarJoystick(zoneId, stickId, callback) {
+      const zone = document.getElementById(zoneId);
+      const stick = document.getElementById(stickId);
+      let touchId = null;
+
+      zone.addEventListener("touchstart", e => {
+        e.preventDefault();
+        const t = e.changedTouches[0];
+        touchId = t.identifier;
+        actualizar(t);
+      }, { passive: false });
+
+      zone.addEventListener("touchmove", e => {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          if (t.identifier === touchId) actualizar(t);
+        }
+      }, { passive: false });
+
+      const reset = e => {
+        for (const t of e.changedTouches) {
+          if (t.identifier === touchId) {
+            touchId = null;
+            stick.style.transform = "translate(0px, 0px)";
+            callback(0, 0, false);
+          }
+        }
+      };
+      zone.addEventListener("touchend", reset);
+      zone.addEventListener("touchcancel", reset);
+
+      function actualizar(t) {
+        const rect = zone.getBoundingClientRect();
+        const dx = t.clientX - (rect.left + rect.width / 2);
+        const dy = t.clientY - (rect.top + rect.height / 2);
+        const dist = Math.min(Math.hypot(dx, dy), 40);
+        const ang = Math.atan2(dy, dx);
+        stick.style.transform = `translate(${Math.cos(ang)*dist}px, ${Math.sin(ang)*dist}px)`;
+        callback((Math.cos(ang)*dist)/40, (Math.sin(ang)*dist)/40, true);
+      }
+    }
+
+    configurarJoystick("joy-left", "stick-left", (x, y) => { joyMove.x = x; joyMove.y = y; });
+    configurarJoystick("joy-right", "stick-right", (x, y, activo) => { joyAim = { x, y, activo }; });
+
+    function recargar() {
+      if (yo.recargando || yo.ammo === 30) return;
+      yo.recargando = true;
+      document.getElementById("hud-ammo").textContent = "Recargando...";
+      setTimeout(() => {
+        yo.ammo = 30;
+        yo.recargando = false;
+        document.getElementById("hud-ammo").textContent = yo.ammo;
+      }, 1100);
+    }
+
+    function intentarDisparar() {
+      const ahora = Date.now();
+      if (yo.recargando || ahora - yo.ultimoDisparo < 150) return;
+      if (yo.ammo <= 0) { recargar(); return; }
+
+      yo.ultimoDisparo = ahora;
+      yo.ammo--;
+      document.getElementById("hud-ammo").textContent = yo.ammo;
+
+      const bx = yo.x + Math.cos(yo.angulo) * 32;
+      const by = yo.y + Math.sin(yo.angulo) * 32;
+      crearBala(bx, by, yo.angulo, miUsuario.id, "#fbbf24");
+
+      if (canalSala) {
+        canalSala.send({
+          type: "broadcast",
+          event: "disparo",
+          payload: { id: miUsuario.id, x: bx, y: by, angulo: yo.angulo }
+        });
+      }
+    }
+
+    function crearBala(x, y, angulo, autorId, color) {
+      balas.push({
+        x, y,
+        vx: Math.cos(angulo) * 16,
+        vy: Math.sin(angulo) * 16,
+        autorId, color, vida: 65
+      });
+    }
+
+    function crearChispas(x, y, color) {
+      for (let i = 0; i < 6; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const v = 1 + Math.random() * 4;
+        particulas.push({ x, y, vx: Math.cos(a)*v, vy: Math.sin(a)*v, color, vida: 18 });
+      }
+    }
+
+    // ==========================================
+    // 3. MULTIJUGADOR SUPABASE REALTIME
+    // ==========================================
+    function entrarPartida() {
+      document.getElementById("panel-lobby").classList.add("hidden");
+      document.getElementById("hud").classList.remove("hidden");
+      enJuego = true;
+      conectarRealtime();
+      requestAnimationFrame(bucle);
+    }
+
+    function volverLobby() {
+      enJuego = false;
+      document.getElementById("hud").classList.add("hidden");
+      document.getElementById("panel-lobby").classList.remove("hidden");
+      cargarAmigos();
+    }
+
+    function conectarRealtime() {
+      if (canalSala) return;
+      canalSala = sb.channel("strike-zone-sala-1", {
+        config: { presence: { key: miUsuario.id } }
+      });
+
+      canalSala.on("presence", { event: "sync" }, () => {
+        const estado = canalSala.presenceState();
+        document.getElementById("hud-online").textContent = Object.keys(estado).length;
+        for (const id in remotos) {
+          if (!estado[id]) delete remotos[id];
+        }
+      });
+
+      canalSala.on("broadcast", { event: "estado" }, ({ payload }) => {
+        if (payload.id === miUsuario.id) return;
+        if (!remotos[payload.id]) {
+          remotos[payload.id] = { x: payload.x, y: payload.y, tx: payload.x, ty: payload.y, angulo: payload.angulo, tag: payload.tag, hp: payload.hp };
+        } else {
+          remotos[payload.id].tx = payload.x;
+          remotos[payload.id].ty = payload.y;
+          remotos[payload.id].angulo = payload.angulo;
+          remotos[payload.id].hp = payload.hp;
+        }
+      });
+
+      canalSala.on("broadcast", { event: "disparo" }, ({ payload }) => {
+        if (payload.id === miUsuario.id) return;
+        crearBala(payload.x, payload.y, payload.angulo, payload.id, "#ef4444");
+      });
+
+      canalSala.on("broadcast", { event: "baja" }, ({ payload }) => {
+        mostrarKillfeed(`🎯 ${payload.atacante} eliminó a ${payload.victima}`);
+        if (payload.atacanteId === miUsuario.id) {
+          yo.bajas++;
+          document.getElementById("hud-bajas").textContent = yo.bajas;
+        }
+      });
+
+      canalSala.subscribe(async status => {
+        if (status === "SUBSCRIBED") await canalSala.track({ tag: miGamertag });
+      });
+
+      setInterval(() => {
+        if (!canalSala || !enJuego) return;
+        canalSala.send({
+          type: "broadcast",
+          event: "estado",
+          payload: { id: miUsuario.id, tag: miGamertag, x: yo.x, y: yo.y, angulo: yo.angulo, hp: yo.hp }
+        });
+      }, 55);
+    }
+
+    function mostrarKillfeed(txt) {
+      const el = document.getElementById("killfeed");
+      el.textContent = txt;
+      setTimeout(() => { if (el.textContent === txt) el.textContent = ""; }, 3500);
+    }
+
+    // ==========================================
+    // 4. BUCLE DE FÍSICAS Y DIBUJO
+    // ==========================================
+    function chocaMuro(x, y, radio) {
+      if (x < radio || x > MAPA_W - radio || y < radio || y > MAPA_H - radio) return true;
+      for (const m of muros) {
+        const cx = Math.max(m.x, Math.min(x, m.x + m.w));
+        const cy = Math.max(m.y, Math.min(y, m.y + m.h));
+        if (Math.hypot(x - cx, y - cy) < radio) return true;
+      }
+      return false;
+    }
+
+    function dibujarSoldado(x, y, angulo, nombre, colorChaleco, hp) {
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Sombra
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.beginPath();
+      ctx.arc(3, 5, 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotación del cuerpo y arma
+      ctx.save();
+      ctx.rotate(angulo);
+
+      // Fusil táctico
+      ctx.fillStyle = "#090d16";
+      ctx.fillRect(10, 6, 26, 7);
+      ctx.fillStyle = "#64748b";
+      ctx.fillRect(28, 7, 8, 5);
+
+      // Hombros / Chaleco
+      ctx.fillStyle = colorChaleco;
+      ctx.beginPath();
+      ctx.roundRect(-14, -18, 28, 36, 10);
+      ctx.fill();
+
+      // Casco táctico
+      ctx.fillStyle = "#1e293b";
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Visor neón
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(7, -8, 6, 16);
+      ctx.restore();
+
+      // Gamertag y barra de vida encima
+      ctx.fillStyle = "rgba(15,23,42,0.75)";
+      ctx.fillRect(-40, -44, 80, 16);
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 11px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(nombre, 0, -32);
+
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(-24, -25, 48, 4);
+      ctx.fillStyle = colorChaleco;
+      ctx.fillRect(-24, -25, 48 * (Math.max(0, hp) / 100), 4);
+
+      ctx.restore();
+    }
+
+    function bucle() {
+      if (!enJuego) return;
+
+      // 1. Movimiento
+      let mx = 0, my = 0;
+      if (teclas["KeyW"] || teclas["ArrowUp"]) my -= 1;
+      if (teclas["KeyS"] || teclas["ArrowDown"]) my += 1;
+      if (teclas["KeyA"] || teclas["ArrowLeft"]) mx -= 1;
+      if (teclas["KeyD"] || teclas["ArrowRight"]) mx += 1;
+      if (Math.hypot(joyMove.x, joyMove.y) > 0.1) { mx = joyMove.x; my = joyMove.y; }
+
+      const mag = Math.hypot(mx, my);
+      if (mag > 0) {
+        const vel = 4.5;
+        const nx = yo.x + (mx / Math.max(1, mag)) * vel;
+        const ny = yo.y + (my / Math.max(1, mag)) * vel;
+        if (!chocaMuro(nx, yo.y, 20)) yo.x = nx;
+        if (!chocaMuro(yo.x, ny, 20)) yo.y = ny;
+      }
+
+      // 2. Apuntado y disparo
+      if (joyAim.activo && Math.hypot(joyAim.x, joyAim.y) > 0.25) {
+        yo.angulo = Math.atan2(joyAim.y, joyAim.x);
+        intentarDisparar();
+      } else if (!("ontouchstart" in window)) {
+        yo.angulo = Math.atan2(mouseY - canvas.height / 2, mouseX - canvas.width / 2);
+        if (mouseDisparando) intentarDisparar();
+      }
+
+      // 3. Interpolación de jugadores remotos
+      for (const id in remotos) {
+        const r = remotos[id];
+        r.x += (r.tx - r.x) * 0.25;
+        r.y += (r.ty - r.y) * 0.25;
+      }
+
+      // 4. Balas y colisiones
+      for (let i = balas.length - 1; i >= 0; i--) {
+        const b = balas[i];
+        b.x += b.vx;
+        b.y += b.vy;
+        b.vida--;
+
+        if (chocaMuro(b.x, b.y, 4)) {
+          crearChispas(b.x, b.y, b.color);
+          balas.splice(i, 1);
+          continue;
+        }
+
+        // Impacto enemigo hacia mí
+        if (b.autorId !== miUsuario.id && Math.hypot(b.x - yo.x, b.y - yo.y) < 22) {
+          crearChispas(b.x, b.y, "#ef4444");
+          balas.splice(i, 1);
+          yo.hp -= 20;
+          document.getElementById("hud-hp").style.width = Math.max(0, yo.hp) + "%";
+
+          if (yo.hp <= 0) {
+            yo.hp = 100;
+            yo.ammo = 30;
+            document.getElementById("hud-hp").style.width = "100%";
+            document.getElementById("hud-ammo").textContent = "30";
+            const atacanteTag = remotos[b.autorId]?.tag || "Rival";
+            yo.x = 200 + Math.random() * 1400;
+            yo.y = 200 + Math.random() * 1400;
+            if (canalSala) {
+              canalSala.send({
+                type: "broadcast",
+                event: "baja",
+                payload: { atacanteId: b.autorId, atacante: atacanteTag, victima: miGamertag }
+              });
+            }
+          }
+          continue;
+        }
+
+        if (b.vida <= 0) balas.splice(i, 1);
+      }
+
+      // 5. Renderizado con cámara centrada en el jugador
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.save();
+      const camX = canvas.width / 2 - yo.x;
+      const camY = canvas.height / 2 - yo.y;
+      ctx.translate(camX, camY);
+
+      // Cuadrícula táctica del suelo
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 1;
+      for (let gx = 0; gx <= MAPA_W; gx += 60) {
+        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, MAPA_H); ctx.stroke();
+      }
+      for (let gy = 0; gy <= MAPA_H; gy += 60) {
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(MAPA_W, gy); ctx.stroke();
+      }
+
+      // Borde del mapa
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 6;
+      ctx.strokeRect(0, 0, MAPA_W, MAPA_H);
+
+      // Muros y coberturas
+      for (const m of muros) {
+        ctx.fillStyle = "rgba(0,0,0,0.4)";
+        ctx.fillRect(m.x + 6, m.y + 8, m.w, m.h);
+        ctx.fillStyle = m.c;
+        ctx.fillRect(m.x, m.y, m.w, m.h);
+        ctx.strokeStyle = "rgba(255,255,255,0.12)";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(m.x, m.y, m.w, m.h);
+      }
+
+      // Balas
+      for (const b of balas) {
+        ctx.fillStyle = b.color;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Partículas
+      for (let i = particulas.length - 1; i >= 0; i--) {
+        const p = particulas[i];
+        p.x += p.vx; p.y += p.vy; p.vida--;
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, 4, 4);
+        if (p.vida <= 0) particulas.splice(i, 1);
+      }
+
+      // Jugadores remotos
+      for (const id in remotos) {
+        const r = remotos[id];
+        dibujarSoldado(r.x, r.y, r.angulo, r.tag || "Rival", "#ef4444", r.hp);
+      }
+
+      // Mi jugador
+      dibujarSoldado(yo.x, yo.y, yo.angulo, miGamertag, "#10b981", yo.hp);
+
+      ctx.restore();
+      requestAnimationFrame(bucle);
+    }
+  </script>
+</body>
+</html>
