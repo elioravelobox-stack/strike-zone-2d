@@ -140,27 +140,34 @@
 
     #crosshair {
       position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 24px; height: 24px; pointer-events: none;
+      transition: transform 0.12s;
     }
+    #crosshair.ads { transform: translate(-50%, -50%) scale(0.6); }
     #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(234, 179, 8, 0.92); }
     #crosshair::before { top: 11px; left: 0; width: 24px; height: 2px; }
     #crosshair::after { left: 11px; top: 0; width: 2px; height: 24px; }
 
+    /* CONTROLES TÁCTILES VERSÁTILES COD MOBILE */
     #joy-move {
-      position: fixed; bottom: 26px; left: 26px; width: 122px; height: 122px; border-radius: 50%;
+      position: fixed; bottom: 26px; left: 26px; width: 126px; height: 126px; border-radius: 50%;
       background: rgba(255,255,255,0.06); border: 2px solid rgba(255,255,255,0.22); pointer-events: auto; touch-action: none;
     }
     #stick-move {
-      position: absolute; top: 36px; left: 36px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,0.78);
+      position: absolute; top: 38px; left: 38px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,0.8);
+    }
+    .left-extra-btns {
+      position: fixed; bottom: 164px; left: 28px; display: flex; gap: 10px; pointer-events: auto;
     }
     .right-cluster {
       position: fixed; bottom: 24px; right: 24px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: auto;
     }
-    .top-action-row { display: flex; gap: 10px; }
+    .top-action-row { display: flex; gap: 8px; }
     .cod-touch-btn {
       width: 52px; height: 52px; border-radius: 50%; background: rgba(12,18,32,0.85);
-      border: 1px solid rgba(255,255,255,0.35); color: #fff; font-size: 10px; font-weight: 800;
-      display: flex; align-items: center; justify-content: center; cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.35); color: #fff; font-size: 9px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center; cursor: pointer; text-align: center;
     }
+    .cod-touch-btn.on { border-color: var(--gold); color: var(--gold); background: rgba(234,179,8,0.2); }
     #joy-fire {
       width: 84px; height: 84px; border-radius: 50%; background: rgba(234, 179, 8, 0.25);
       border: 2px solid var(--gold); touch-action: none; display: flex; align-items: center; justify-content: center;
@@ -171,9 +178,13 @@
       background: rgba(7, 10, 18, 0.88); border: 1px solid #334155; padding: 6px 14px;
       border-radius: 4px; display: flex; gap: 14px; align-items: center; font-size: 12px;
     }
-    .hp-bar { width: 115px; height: 8px; background: #1e293b; border-radius: 2px; overflow: hidden; }
+    .hp-bar { width: 110px; height: 8px; background: #1e293b; border-radius: 2px; overflow: hidden; }
     .hp-fill { height: 100%; width: 100%; background: var(--green); transition: width 0.15s; }
     #killfeed { position: fixed; top: 62px; right: 14px; text-align: right; font-size: 12px; color: var(--gold); font-weight: 700; }
+    .pc-hint {
+      position: fixed; top: 52px; left: 14px; font-size: 10px; color: rgba(255,255,255,0.55);
+      background: rgba(0,0,0,0.4); padding: 4px 8px; border-radius: 4px;
+    }
   </style>
 </head>
 <body>
@@ -291,7 +302,7 @@
     </div>
   </div>
 
-  <!-- 4. HUD DE COMBATE 3D -->
+  <!-- 4. HUD DE COMBATE 3D CON MOVILIDAD AVANZADA -->
   <div id="hud" class="hidden">
     <div class="hud-header">
       <div class="score-board">
@@ -306,13 +317,21 @@
       </div>
     </div>
 
+    <div class="pc-hint">PC: WASD mover · Shift Sprint · C Agachar/Deslizar · Espacio Saltar · Clic Izq Disparar · Clic Der Mira · R Recargar</div>
     <div id="killfeed"></div>
     <div id="crosshair"></div>
+
+    <!-- Botones de Sprint Táctico y Deslizamiento/Agachar -->
+    <div class="left-extra-btns">
+      <button class="cod-touch-btn" id="btn-sprint" onclick="toggleSprint()">SPRINT</button>
+      <button class="cod-touch-btn" id="btn-crouch" onclick="accionAgacharODeslizar()">SLIDE / AGACHAR</button>
+    </div>
 
     <div id="joy-move"><div id="stick-move"></div></div>
 
     <div class="right-cluster">
       <div class="top-action-row">
+        <button class="cod-touch-btn" id="btn-ads" onclick="toggleApuntar()">MIRA</button>
         <button class="cod-touch-btn" onclick="recargarArma()">RECARGA</button>
         <button class="cod-touch-btn" onclick="saltarJugador()">SALTAR</button>
       </div>
@@ -360,25 +379,25 @@
         rareza: "MÍTICA", clase: "rarity-mythic",
         dano: 25, cadencia: 130, cargador: 30,
         cuerpo: 0x18181b, energia: 0xff4500, bala: 0xff6b00, largo: 0.92,
-        efecto: "fuego", desc: "Cañón volcánico con aura de llamas y trazadoras ígneas."
+        desc: "Cañón volcánico con aura de llamas y trazadoras ígneas."
       },
       "XM4 - Gemini Cósmica": {
         rareza: "MÍTICA", clase: "rarity-mythic",
         dano: 23, cadencia: 115, cargador: 35,
         cuerpo: 0x0f172a, energia: 0x38bdf8, bala: 0x00f0ff, largo: 0.88,
-        efecto: "cosmico", desc: "Anillos orbitales de energía azul y rayos estelares."
+        desc: "Anillos orbitales de energía azul y rayos estelares."
       },
       "Man-O-War - Aries": {
         rareza: "LEGENDARIA", clase: "rarity-legend",
         dano: 34, cadencia: 190, cargador: 25,
         cuerpo: 0x2e1065, energia: 0xd946ef, bala: 0xe879f9, largo: 0.96,
-        efecto: "oscuro", desc: "Núcleo carmesí-violeta reactivo de alto impacto."
+        desc: "Núcleo carmesí-violeta reactivo de alto impacto."
       },
       "RAAL MG - Leo": {
         rareza: "MÍTICA", clase: "rarity-mythic",
         dano: 29, cadencia: 105, cargador: 50,
         cuerpo: 0x451a03, energia: 0xfacc15, bala: 0xfde047, largo: 1.08,
-        efecto: "solar", desc: "Ametralladora pesada con corona solar y chispas doradas."
+        desc: "Ametralladora pesada con corona solar y chispas doradas."
       }
     };
 
@@ -524,7 +543,6 @@
 
       let correoLogin = identificador;
       if (!identificador.includes("@")) {
-        // Mapeo rápido para tus cuentas de prueba + búsqueda en perfiles si tiene correo guardado
         if (identificador.toLowerCase() === "eliovr2") correoLogin = "jugador2@prueba.com";
         else if (identificador.toLowerCase() === "eliovr3") correoLogin = "jugador3@prueba.com";
         else {
@@ -680,13 +698,23 @@
     }
 
     // =========================================================
-    // 4. MOTOR 3D CON ARMAS ANIMADAS, EFECTOS Y SKINS COD
+    // 4. MOTOR 3D CON MOVILIDAD FLUIDA, SPRINT, SLIDE Y ADS
     // =========================================================
     let scene, camera, renderer, jugadorLocal, armaPrimeraPersona;
     let estadoApp = "menu";
     let vistaCamara = "3ra";
-    let rotacionLobbyManual = Math.PI; // Inicia mirando de frente al jugador y NO gira solo
+    let rotacionLobbyManual = Math.PI;
     let yaw = 0, pitch = 0, velY = 0, enSuelo = true;
+
+    // Variables de movilidad fluida (inercia, sprint, agachado, deslizamiento, apuntado)
+    let velActualX = 0, velActualZ = 0;
+    let modoSprint = false;
+    let agachado = false;
+    let timerSlide = 0;
+    let dirSlide = { x: 0, z: 0 };
+    let apuntandoADS = false;
+    let pasoAnim = 0;
+
     let miHp = 100, miAmmo = 30, recargando = false, ultimoDisparo = 0;
     let puntosAliados = 0, puntosEnemigos = 0;
     let relojAnim = 0;
@@ -695,7 +723,7 @@
     const proyectiles = [];
     const bots = [];
     const remotos = {};
-    const objetosAnimados = []; // Guarda anillos, núcleos y partículas de armas/trajes para animarlos
+    const objetosAnimados = [];
     let canalSala = null;
 
     function iniciarEscena3D() {
@@ -710,14 +738,12 @@
       renderer.shadowMap.enabled = true;
       document.body.insertBefore(renderer.domElement, document.body.firstChild);
 
-      // Iluminación táctica
       scene.add(new THREE.HemisphereLight(0xf1f5f9, 0x1e293b, 0.95));
       const sol = new THREE.DirectionalLight(0xfef08a, 1.1);
       sol.position.set(20, 38, 22);
       sol.castShadow = true;
       scene.add(sol);
 
-      // Plataforma / Suelo táctico
       const suelo = new THREE.Mesh(
         new THREE.PlaneGeometry(110, 110),
         new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 })
@@ -730,7 +756,7 @@
       grid.position.y = 0.02;
       scene.add(grid);
 
-      // Coberturas del mapa
+      // Coberturas tácticas
       crearBloqueMapa(0, 1.5, -14, 8, 3, 1.5, 0x334155);
       crearBloqueMapa(0, 1.5, 14, 8, 3, 1.5, 0x334155);
       crearBloqueMapa(-16, 1.5, 0, 1.5, 3, 10, 0x334155);
@@ -759,7 +785,6 @@
       obstaculos.push({ x, z, hw: w / 2 + 0.6, hd: d / 2 + 0.6 });
     }
 
-    // Construye arma 3D detallada con mira holográfica y efectos míticos animados
     function construirModeloArma3D(nombreArma) {
       const info = ARMAS[nombreArma] || ARMAS["M4 - Dragon Fuego"];
       const grupoArma = new THREE.Group();
@@ -767,21 +792,18 @@
       const matCuerpo = new THREE.MeshStandardMaterial({ color: info.cuerpo, metalness: 0.7, roughness: 0.3 });
       const matEnergia = new THREE.MeshBasicMaterial({ color: info.energia });
 
-      // Receptor / Cuerpo principal
       const cuerpo = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.14, info.largo * 0.65), matCuerpo);
-      // Cañón
       const canon = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, info.largo * 0.45, 10), matCuerpo);
       canon.rotation.x = Math.PI / 2;
       canon.position.set(0, 0.02, -info.largo * 0.45);
-      // Cargador inclinado
+
       const cargador = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.22, 0.11), matCuerpo);
       cargador.position.set(0, -0.14, -0.05);
       cargador.rotation.x = 0.22;
-      // Culata
+
       const culata = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.13, 0.24), matCuerpo);
       culata.position.set(0, -0.01, info.largo * 0.38);
 
-      // Mira holográfica superior (estilo captura 2)
       const marcoMira = new THREE.Mesh(
         new THREE.BoxGeometry(0.09, 0.08, 0.09),
         new THREE.MeshBasicMaterial({ color: info.energia, wireframe: true })
@@ -790,17 +812,14 @@
       const puntoHolo = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 8), matEnergia);
       puntoHolo.position.set(0, 0.11, 0.05);
 
-      // Núcleo energético brillante lateral
       const nucleo = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.045, info.largo * 0.48), matEnergia);
       nucleo.position.set(0, 0.02, -0.05);
 
-      // Anillos orbitales animados alrededor del cañón
       const anillo1 = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.012, 8, 24), matEnergia);
       anillo1.position.set(0, 0.02, -info.largo * 0.35);
       const anillo2 = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.009, 8, 24), matEnergia);
       anillo2.position.set(0, 0.02, -info.largo * 0.22);
 
-      // Partículas flotantes alrededor del arma
       const chispas = new THREE.Group();
       for (let i = 0; i < 6; i++) {
         const p = new THREE.Mesh(new THREE.OctahedronGeometry(0.022), matEnergia);
@@ -809,7 +828,7 @@
       }
 
       grupoArma.add(cuerpo, canon, cargador, culata, marcoMira, puntoHolo, nucleo, anillo1, anillo2, chispas);
-      objetosAnimados.push({ anillo1, anillo2, chispas, nucleo });
+      objetosAnimados.push({ anillo1, anillo2, chispas });
       return grupoArma;
     }
 
@@ -817,39 +836,53 @@
       const root = new THREE.Group();
       const traje = TRAJES[nombreTraje] || TRAJES["Ghost - Calavera Mítica"];
 
-      // Botas y piernas tácticas
+      // Pivotes articulados en caderas para animación fluida al caminar/correr
       const matPierna = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.7 });
-      const piernaI = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.74, 12), matPierna);
-      piernaI.position.set(-0.19, 0.37, 0);
-      const piernaD = piernaI.clone();
-      piernaD.position.set(0.19, 0.37, 0);
+      const pivotePiernaI = new THREE.Group();
+      pivotePiernaI.position.set(-0.19, 0.72, 0);
+      const piernaI = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.72, 12), matPierna);
+      piernaI.position.y = -0.36;
+      pivotePiernaI.add(piernaI);
+      pivotePiernaI.name = "piernaI";
 
-      // Torso con armadura y detalles metálicos
+      const pivotePiernaD = new THREE.Group();
+      pivotePiernaD.position.set(0.19, 0.72, 0);
+      const piernaD = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.72, 12), matPierna);
+      piernaD.position.y = -0.36;
+      pivotePiernaD.add(piernaD);
+      pivotePiernaD.name = "piernaD";
+
+      // Grupo superior (torso, brazos, cabeza, arma) para inclinarlo al correr o deslizarse
+      const trenSuperior = new THREE.Group();
+      trenSuperior.name = "trenSuperior";
+
       const torso = new THREE.Mesh(
         new THREE.CylinderGeometry(0.38, 0.31, 0.9, 16),
         new THREE.MeshStandardMaterial({ color: traje.armadura, roughness: 0.4, metalness: 0.35 })
       );
       torso.position.y = 1.1;
-      torso.name = "torso";
 
-      // Hombreras y placas tácticas
       const matDetalle = new THREE.MeshStandardMaterial({ color: traje.detalle, metalness: 0.6, roughness: 0.3 });
       const hombreraI = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.34), matDetalle);
       hombreraI.position.set(-0.42, 1.38, 0);
       const hombreraD = hombreraI.clone();
       hombreraD.position.set(0.42, 1.38, 0);
 
-      // Placa pectoral estilo Ghost
+      // Brazos articulados
+      const brazoI = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.6, 10), matDetalle);
+      brazoI.position.set(-0.45, 1.05, -0.15);
+      brazoI.rotation.x = 0.65;
+      brazoI.name = "brazoI";
+
+      const brazoD = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.6, 10), matDetalle);
+      brazoD.position.set(0.42, 1.08, -0.2);
+      brazoD.rotation.x = 1.1;
+
       const pecho = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.35, 0.12), matDetalle);
       pecho.position.set(0, 1.18, -0.32);
 
-      // Cabeza y máscara de calavera estilo Ghost
-      const cabeza = new THREE.Mesh(
-        new THREE.SphereGeometry(0.32, 20, 20),
-        new THREE.MeshStandardMaterial({ color: 0x111827 })
-      );
+      const cabeza = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 20), new THREE.MeshStandardMaterial({ color: 0x111827 }));
       cabeza.position.y = 1.82;
-      cabeza.name = "cabeza";
 
       const mascara = new THREE.Mesh(
         new THREE.SphereGeometry(0.33, 18, 16, -Math.PI * 0.4, Math.PI * 0.8, Math.PI * 0.25, Math.PI * 0.65),
@@ -857,25 +890,22 @@
       );
       mascara.position.set(0, 1.8, -0.04);
       mascara.rotation.y = Math.PI;
-      mascara.name = "mascara";
 
-      // Visor / Ojos brillantes
-      const visor = new THREE.Mesh(
-        new THREE.BoxGeometry(0.4, 0.11, 0.16),
-        new THREE.MeshBasicMaterial({ color: traje.visor })
-      );
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.11, 0.16), new THREE.MeshBasicMaterial({ color: traje.visor }));
       visor.position.set(0, 1.84, -0.28);
-      visor.name = "visor";
 
-      // Capucha o casco táctico
       const casco = new THREE.Mesh(
         new THREE.SphereGeometry(0.37, 20, 16, 0, Math.PI * 2, 0, traje.capucha ? Math.PI * 0.68 : Math.PI * 0.52),
         new THREE.MeshStandardMaterial({ color: traje.armadura, roughness: 0.5 })
       );
       casco.position.y = 1.85;
-      casco.name = "casco";
 
-      // Aura de humo/energía alrededor del operador (estilo Ghost mítico de captura 1)
+      const arma = construirModeloArma3D(nombreArma);
+      arma.position.set(0.38, 1.15, -0.25);
+      arma.name = "arma";
+
+      trenSuperior.add(torso, hombreraI, hombreraD, brazoI, brazoD, pecho, cabeza, mascara, visor, casco, arma);
+
       const auraGrupo = new THREE.Group();
       for (let i = 0; i < 5; i++) {
         const particulaHumo = new THREE.Mesh(
@@ -887,12 +917,6 @@
       }
       objetosAnimados.push({ chispas: auraGrupo });
 
-      // Arma equipada en mano derecha
-      const arma = construirModeloArma3D(nombreArma);
-      arma.position.set(0.38, 1.15, -0.25);
-      arma.name = "arma";
-
-      // Etiqueta Gamertag
       const c = document.createElement("canvas");
       c.width = 256; c.height = 64;
       const g = c.getContext("2d");
@@ -907,7 +931,7 @@
       sprite.scale.set(2.1, 0.52, 1);
       sprite.name = "etiqueta";
 
-      root.add(piernaI, piernaD, torso, hombreraI, hombreraD, pecho, cabeza, mascara, visor, casco, auraGrupo, arma, sprite);
+      root.add(pivotePiernaI, pivotePiernaD, trenSuperior, auraGrupo, sprite);
       return root;
     }
 
@@ -929,7 +953,7 @@
       limpiarBots();
       jugadorLocal.visible = true;
       jugadorLocal.position.set(0, 0, 0);
-      rotacionLobbyManual = Math.PI; // De frente y quieto hasta que el usuario lo gire
+      rotacionLobbyManual = Math.PI;
       jugadorLocal.rotation.y = rotacionLobbyManual;
       jugadorLocal.getObjectByName("etiqueta").visible = false;
     }
@@ -939,7 +963,6 @@
       const btn = document.getElementById("btn-cam-mode");
       btn.textContent = vistaCamara === "3ra" ? "VISTA: 3ª PERSONA" : "VISTA: 1ª PERSONA";
 
-      // En 1ra persona ocultamos el cuerpo local y mostramos el arma animada con mira frente a la cámara
       jugadorLocal.visible = vistaCamara === "3ra";
       if (vistaCamara === "1ra") {
         if (armaPrimeraPersona) camera.remove(armaPrimeraPersona);
@@ -954,7 +977,36 @@
     }
 
     // =========================================================
-    // 5. MODOS DE JUEGO: ESCUADRÓN VS BOTS (4v4) Y MULTIJUGADOR
+    // 5. ACCIONES DE MOVILIDAD VERSÁTIL (SPRINT, SLIDE, ADS)
+    // =========================================================
+    function toggleSprint() {
+      modoSprint = !modoSprint;
+      document.getElementById("btn-sprint").classList.toggle("on", modoSprint);
+    }
+
+    function toggleApuntar() {
+      apuntandoADS = !apuntandoADS;
+      document.getElementById("btn-ads").classList.toggle("on", apuntandoADS);
+      document.getElementById("crosshair").classList.toggle("ads", apuntandoADS);
+    }
+
+    function accionAgacharODeslizar() {
+      if (estadoApp !== "combate") return;
+      const rapidez = Math.hypot(velActualX, velActualZ);
+      // Si vas corriendo rápido, activa deslizamiento táctico (Slide)
+      if (rapidez > 0.14 && enSuelo && timerSlide <= 0) {
+        timerSlide = 24;
+        agachado = true;
+        const len = Math.max(0.001, rapidez);
+        dirSlide = { x: (velActualX / len) * 0.34, z: (velActualZ / len) * 0.34 };
+      } else {
+        agachado = !agachado;
+      }
+      document.getElementById("btn-crouch").classList.toggle("on", agachado);
+    }
+
+    // =========================================================
+    // 6. MODOS DE JUEGO: ESCUADRÓN VS BOTS (4v4) Y MULTIJUGADOR
     // =========================================================
     function iniciarCombate() {
       document.getElementById("screen-lobby").classList.add("hidden");
@@ -972,7 +1024,7 @@
 
       jugadorLocal.visible = true;
       jugadorLocal.position.set(0, 0, 22);
-      yaw = 0; pitch = 0;
+      yaw = 0; pitch = 0; velActualX = 0; velActualZ = 0;
       jugadorLocal.getObjectByName("etiqueta").visible = false;
 
       limpiarBots();
@@ -988,6 +1040,7 @@
       document.getElementById("hud").classList.add("hidden");
       document.getElementById("screen-lobby").classList.remove("hidden");
       if (vistaCamara === "1ra") alternarVistaCamara();
+      if (document.pointerLockElement) document.exitPointerLock();
       configurarVistaLobby3D();
     }
 
@@ -1016,7 +1069,7 @@
     }
 
     // =========================================================
-    // 6. CONTROLES PC Y MÓVIL (INCLUYE GIRO MANUAL EN LOBBY)
+    // 7. CONTROLES PC Y MÓVIL
     // =========================================================
     const teclas = {};
     let joyMoveVec = { x: 0, y: 0 };
@@ -1026,31 +1079,51 @@
       teclas[e.code] = true;
       if (e.code === "Space") saltarJugador();
       if (e.code === "KeyR") recargarArma();
+      if (e.code === "KeyC") accionAgacharODeslizar();
     });
     window.addEventListener("keyup", e => teclas[e.code] = false);
+    window.addEventListener("contextmenu", e => e.preventDefault());
 
-    // Arrastrar ratón: en Lobby gira el muñeco; en Combate gira la cámara y dispara
     let dragCam = false, lastX = 0, lastY = 0;
     window.addEventListener("mousedown", e => {
       if (e.target.tagName === "CANVAS") {
-        dragCam = true; lastX = e.clientX; lastY = e.clientY;
-        if (estadoApp === "combate") disparandoContinuo = true;
+        if (estadoApp === "lobby") {
+          dragCam = true; lastX = e.clientX; lastY = e.clientY;
+        } else if (estadoApp === "combate") {
+          if (e.button === 2) {
+            toggleApuntar();
+          } else {
+            dragCam = true; lastX = e.clientX; lastY = e.clientY;
+            disparandoContinuo = true;
+            if (renderer.domElement.requestPointerLock && document.pointerLockElement !== renderer.domElement) {
+              renderer.domElement.requestPointerLock();
+            }
+          }
+        }
       }
     });
-    window.addEventListener("mouseup", () => { dragCam = false; disparandoContinuo = false; });
+    window.addEventListener("mouseup", e => {
+      dragCam = false;
+      if (e.button === 0) disparandoContinuo = false;
+    });
     window.addEventListener("mousemove", e => {
-      if (!dragCam) return;
-      if (estadoApp === "lobby") {
+      if (estadoApp === "lobby" && dragCam) {
         rotacionLobbyManual += (e.clientX - lastX) * 0.012;
         jugadorLocal.rotation.y = rotacionLobbyManual;
-      } else if (estadoApp === "combate") {
-        yaw -= (e.clientX - lastX) * 0.005;
-        pitch = THREE.MathUtils.clamp(pitch - (e.clientY - lastY) * 0.003, -0.35, 0.35);
+        lastX = e.clientX; lastY = e.clientY;
+        return;
       }
-      lastX = e.clientX; lastY = e.clientY;
+      if (estadoApp === "combate") {
+        const movX = document.pointerLockElement === renderer.domElement ? e.movementX : (dragCam ? e.clientX - lastX : 0);
+        const movY = document.pointerLockElement === renderer.domElement ? e.movementY : (dragCam ? e.clientY - lastY : 0);
+        const sens = apuntandoADS ? 0.0025 : 0.0045;
+        yaw -= movX * sens;
+        pitch = THREE.MathUtils.clamp(pitch - movY * (sens * 0.7), -0.45, 0.45);
+        lastX = e.clientX; lastY = e.clientY;
+      }
     });
 
-    // Touch en pantalla libre: en Lobby gira el muñeco; en Combate gira la cámara
+    // Touch en pantalla libre
     let touchLookId = null, lookX = 0, lookY = 0;
     window.addEventListener("touchstart", e => {
       for (const t of e.changedTouches) {
@@ -1068,15 +1141,16 @@
             rotacionLobbyManual += (t.clientX - lookX) * 0.015;
             jugadorLocal.rotation.y = rotacionLobbyManual;
           } else if (estadoApp === "combate") {
-            yaw -= (t.clientX - lookX) * 0.007;
-            pitch = THREE.MathUtils.clamp(pitch - (t.clientY - lookY) * 0.004, -0.35, 0.35);
+            const sens = apuntandoADS ? 0.004 : 0.007;
+            yaw -= (t.clientX - lookX) * sens;
+            pitch = THREE.MathUtils.clamp(pitch - (t.clientY - lookY) * (sens * 0.65), -0.45, 0.45);
           }
           lookX = t.clientX; lookY = t.clientY;
         }
       }
     });
 
-    // Joystick Izquierdo (Movimiento)
+    // Joystick Izquierdo (Movimiento + Sprint automático al empujar al borde)
     const joyMoveEl = document.getElementById("joy-move");
     const stickMoveEl = document.getElementById("stick-move");
     let touchMoveId = null;
@@ -1089,10 +1163,10 @@
           const r = joyMoveEl.getBoundingClientRect();
           const dx = t.clientX - (r.left + r.width / 2);
           const dy = t.clientY - (r.top + r.height / 2);
-          const d = Math.min(Math.hypot(dx, dy), 40);
+          const d = Math.min(Math.hypot(dx, dy), 42);
           const a = Math.atan2(dy, dx);
           stickMoveEl.style.transform = `translate(${Math.cos(a)*d}px, ${Math.sin(a)*d}px)`;
-          joyMoveVec = { x: (Math.cos(a)*d)/40, y: (Math.sin(a)*d)/40 };
+          joyMoveVec = { x: (Math.cos(a)*d)/42, y: (Math.sin(a)*d)/42 };
         }
       }
     }, { passive: false });
@@ -1114,7 +1188,7 @@
       for (const t of e.changedTouches) {
         if (t.identifier === touchFireId) {
           yaw -= (t.clientX - fireLastX) * 0.008;
-          pitch = THREE.MathUtils.clamp(pitch - (t.clientY - fireLastY) * 0.005, -0.35, 0.35);
+          pitch = THREE.MathUtils.clamp(pitch - (t.clientY - fireLastY) * 0.005, -0.45, 0.45);
           fireLastX = t.clientX; fireLastY = t.clientY;
         }
       }
@@ -1122,7 +1196,13 @@
     joyFireEl.addEventListener("touchend", () => { touchFireId = null; disparandoContinuo = false; });
 
     function saltarJugador() {
-      if (estadoApp === "combate" && enSuelo) { velY = 0.22; enSuelo = false; }
+      if (estadoApp === "combate" && enSuelo) {
+        velY = 0.23;
+        enSuelo = false;
+        agachado = false;
+        timerSlide = 0;
+        document.getElementById("btn-crouch").classList.remove("on");
+      }
     }
 
     function recargarArma() {
@@ -1147,11 +1227,11 @@
       miAmmo--;
       document.getElementById("hud-ammo").textContent = `${miAmmo} / ∞`;
 
-      // Retroceso visual del arma en 1ra persona
-      if (armaPrimeraPersona) armaPrimeraPersona.position.z = -0.37;
+      if (armaPrimeraPersona) armaPrimeraPersona.position.z = apuntandoADS ? -0.34 : -0.37;
 
-      const origen = jugadorLocal.position.clone().add(new THREE.Vector3(0, 1.35, 0));
-      const dir = new THREE.Vector3(-Math.sin(yaw), pitch * 0.4, -Math.cos(yaw)).normalize();
+      const alturaDisparo = agachado ? 0.95 : 1.35;
+      const origen = jugadorLocal.position.clone().add(new THREE.Vector3(0, alturaDisparo, 0));
+      const dir = new THREE.Vector3(-Math.sin(yaw), pitch * 0.45, -Math.cos(yaw)).normalize();
       lanzarBala(origen, dir, usuarioActual.id, "aliado", armaData.dano, armaData.bala);
 
       if (canalSala && modoSeleccionado === "multi") {
@@ -1170,7 +1250,7 @@
     }
 
     // =========================================================
-    // 7. MULTIJUGADOR REALTIME SUPABASE
+    // 8. MULTIJUGADOR REALTIME SUPABASE
     // =========================================================
     function conectarMultijugadorRealtime() {
       if (canalSala) return;
@@ -1217,13 +1297,42 @@
     }
 
     // =========================================================
-    // 8. BUCLE PRINCIPAL 3D (ANIMACIÓN DE SKINS + COMBATE)
+    // 9. BUCLE PRINCIPAL 3D (MOVILIDAD VERSÁTIL + ANIMACIÓN)
     // =========================================================
+    function animarExtremidades(mesh, velocidad, agachadoFlag, deslizandoFlag) {
+      const pI = mesh.getObjectByName("piernaI");
+      const pD = mesh.getObjectByName("piernaD");
+      const sup = mesh.getObjectByName("trenSuperior");
+      if (!pI || !pD || !sup) return;
+
+      if (deslizandoFlag) {
+        sup.position.y = THREE.MathUtils.lerp(sup.position.y, -0.45, 0.3);
+        sup.rotation.x = THREE.MathUtils.lerp(sup.rotation.x, -0.35, 0.3);
+        pI.rotation.x = 1.1;
+        pD.rotation.x = -0.6;
+        return;
+      }
+
+      const targetY = agachadoFlag ? -0.32 : 0;
+      sup.position.y = THREE.MathUtils.lerp(sup.position.y, targetY, 0.25);
+
+      if (velocidad > 0.015) {
+        pasoAnim += velocidad * 1.45;
+        const swing = Math.sin(pasoAnim) * Math.min(0.85, velocidad * 3.8);
+        pI.rotation.x = swing;
+        pD.rotation.x = -swing;
+        sup.rotation.x = THREE.MathUtils.lerp(sup.rotation.x, velocidad * 0.65, 0.2);
+      } else {
+        pI.rotation.x = THREE.MathUtils.lerp(pI.rotation.x, 0, 0.2);
+        pD.rotation.x = THREE.MathUtils.lerp(pD.rotation.x, 0, 0.2);
+        sup.rotation.x = THREE.MathUtils.lerp(sup.rotation.x, 0, 0.2);
+      }
+    }
+
     function bucle3D() {
       requestAnimationFrame(bucle3D);
       relojAnim += 0.04;
 
-      // Animar efectos reactivos de todas las armas míticas y auras de operadores
       for (const obj of objetosAnimados) {
         if (obj.anillo1) { obj.anillo1.rotation.z += 0.07; obj.anillo1.rotation.x = Math.sin(relojAnim) * 0.35; }
         if (obj.anillo2) { obj.anillo2.rotation.z -= 0.05; obj.anillo2.rotation.y = Math.cos(relojAnim) * 0.35; }
@@ -1235,21 +1344,19 @@
         }
       }
 
-      if (armaPrimeraPersona) {
-        armaPrimeraPersona.position.z = THREE.MathUtils.lerp(armaPrimeraPersona.position.z, -0.45, 0.2);
-      }
-
       if (!jugadorLocal) return;
 
-      // LOBBY: Quieto hasta que el jugador lo gire manualmente con el ratón
+      // LOBBY
       if (estadoApp === "lobby") {
+        camera.fov = THREE.MathUtils.lerp(camera.fov, 68, 0.15);
+        camera.updateProjectionMatrix();
         camera.position.lerp(new THREE.Vector3(0, 1.62, 3.45), 0.15);
         camera.lookAt(0, 1.25, 0);
         renderer.render(scene, camera);
         return;
       }
 
-      // COMBATE
+      // COMBATE: Movimiento con inercia suave, sprint y deslizamiento
       let adel = 0, lado = 0;
       if (teclas["KeyW"] || teclas["ArrowUp"]) adel += 1;
       if (teclas["KeyS"] || teclas["ArrowDown"]) adel -= 1;
@@ -1258,27 +1365,64 @@
       if (teclas["ArrowLeft"]) yaw += 0.04;
       if (teclas["ArrowRight"]) yaw -= 0.04;
 
-      if (Math.abs(joyMoveVec.y) > 0.1) adel = -joyMoveVec.y;
-      if (Math.abs(joyMoveVec.x) > 0.1) lado = joyMoveVec.x;
+      if (Math.abs(joyMoveVec.y) > 0.08) adel = -joyMoveVec.y;
+      if (Math.abs(joyMoveVec.x) > 0.08) lado = joyMoveVec.x;
 
-      const vel = 0.17;
-      const dx = (-Math.sin(yaw) * adel + Math.cos(yaw) * lado) * vel;
-      const dz = (-Math.cos(yaw) * adel - Math.sin(yaw) * lado) * vel;
+      const sprintActivo = teclas["ShiftLeft"] || modoSprint || (Math.hypot(joyMoveVec.x, joyMoveVec.y) > 0.88 && adel > 0.4);
+      let velMax = 0.17;
+      if (sprintActivo && !agachado && !apuntandoADS) velMax = 0.27;
+      if (agachado && timerSlide <= 0) velMax = 0.10;
+      if (apuntandoADS) velMax = 0.11;
 
-      const nx = THREE.MathUtils.clamp(jugadorLocal.position.x + dx, -48, 48);
-      const nz = THREE.MathUtils.clamp(jugadorLocal.position.z + dz, -48, 48);
+      const magInput = Math.min(1, Math.hypot(adel, lado));
+      const normAdel = magInput > 0 ? (adel / Math.hypot(adel, lado)) * magInput : 0;
+      const normLado = magInput > 0 ? (lado / Math.hypot(adel, lado)) * magInput : 0;
 
-      let choca = false;
-      for (const o of obstaculos) {
-        if (Math.abs(nx - o.x) < o.hw && Math.abs(nz - o.z) < o.hd) { choca = true; break; }
+      let targetVX = (-Math.sin(yaw) * normAdel + Math.cos(yaw) * normLado) * velMax;
+      let targetVZ = (-Math.cos(yaw) * normAdel - Math.sin(yaw) * normLado) * velMax;
+
+      if (timerSlide > 0) {
+        timerSlide--;
+        targetVX = dirSlide.x * (timerSlide / 24 + 0.35);
+        targetVZ = dirSlide.z * (timerSlide / 24 + 0.35);
+        if (timerSlide === 0) {
+          agachado = false;
+          document.getElementById("btn-crouch").classList.remove("on");
+        }
       }
-      if (!choca) { jugadorLocal.position.x = nx; jugadorLocal.position.z = nz; }
+
+      // Aceleración y desaceleración orgánica (sin frenado robótico)
+      velActualX = THREE.MathUtils.lerp(velActualX, targetVX, 0.18);
+      velActualZ = THREE.MathUtils.lerp(velActualZ, targetVZ, 0.18);
+
+      const nx = THREE.MathUtils.clamp(jugadorLocal.position.x + velActualX, -48, 48);
+      const nz = THREE.MathUtils.clamp(jugadorLocal.position.z + velActualZ, -48, 48);
+
+      let chocaX = false, chocaZ = false;
+      for (const o of obstaculos) {
+        if (Math.abs(nx - o.x) < o.hw && Math.abs(jugadorLocal.position.z - o.z) < o.hd) chocaX = true;
+        if (Math.abs(jugadorLocal.position.x - o.x) < o.hw && Math.abs(nz - o.z) < o.hd) chocaZ = true;
+      }
+      if (!chocaX) jugadorLocal.position.x = nx;
+      if (!chocaZ) jugadorLocal.position.z = nz;
 
       jugadorLocal.position.y += velY;
       if (jugadorLocal.position.y > 0) velY -= 0.012;
       else { jugadorLocal.position.y = 0; velY = 0; enSuelo = true; }
 
       jugadorLocal.rotation.y = yaw;
+      const rapidezActual = Math.hypot(velActualX, velActualZ);
+      animarExtremidades(jugadorLocal, rapidezActual, agachado, timerSlide > 0);
+
+      // Posición dinámica del arma en 1ra persona (centrada al apuntar + balanceo al caminar)
+      if (armaPrimeraPersona) {
+        const targetWeaponX = apuntandoADS ? 0.0 : 0.24;
+        const targetWeaponY = apuntandoADS ? -0.15 : -0.22 + Math.sin(pasoAnim * 2) * 0.008;
+        const targetWeaponZ = apuntandoADS ? -0.36 : -0.45;
+        armaPrimeraPersona.position.x = THREE.MathUtils.lerp(armaPrimeraPersona.position.x, targetWeaponX, 0.25);
+        armaPrimeraPersona.position.y = THREE.MathUtils.lerp(armaPrimeraPersona.position.y, targetWeaponY, 0.25);
+        armaPrimeraPersona.position.z = THREE.MathUtils.lerp(armaPrimeraPersona.position.z, targetWeaponZ, 0.22);
+      }
 
       if (disparandoContinuo) intentarDispararJugador();
 
@@ -1305,9 +1449,13 @@
           bot.mesh.rotation.y = ang;
 
           if (minDist > 11) {
-            bot.mesh.position.x += Math.sin(-ang) * 0.07;
-            bot.mesh.position.z += Math.cos(-ang) * -0.07;
+            bot.mesh.position.x += Math.sin(-ang) * 0.075;
+            bot.mesh.position.z += Math.cos(-ang) * -0.075;
+            animarExtremidades(bot.mesh, 0.08, false, false);
+          } else {
+            animarExtremidades(bot.mesh, 0, false, false);
           }
+
           if (minDist < 28 && bot.cooldown <= 0) {
             bot.cooldown = 55 + Math.floor(Math.random() * 40);
             const origB = bot.mesh.position.clone().add(new THREE.Vector3(0, 1.3, 0));
@@ -1319,8 +1467,10 @@
 
       for (const id in remotos) {
         const r = remotos[id];
+        const prevPos = r.mesh.position.clone();
         r.mesh.position.lerp(new THREE.Vector3(r.tx, r.ty, r.tz), 0.25);
         r.mesh.rotation.y = r.rotY;
+        animarExtremidades(r.mesh, r.mesh.position.distanceTo(prevPos), false, false);
       }
 
       for (let i = proyectiles.length - 1; i >= 0; i--) {
@@ -1352,7 +1502,7 @@
           }
         }
 
-        if (p.bando === "enemigo" && p.mesh.position.distanceTo(jugadorLocal.position.clone().add(new THREE.Vector3(0, 1.1, 0))) < 0.85) {
+        if (p.bando === "enemigo" && p.mesh.position.distanceTo(jugadorLocal.position.clone().add(new THREE.Vector3(0, agachado ? 0.8 : 1.1, 0))) < 0.85) {
           p.vida = 0;
           miHp -= p.dano;
           document.getElementById("hud-hp").style.width = Math.max(0, miHp) + "%";
@@ -1369,13 +1519,23 @@
         if (p.vida <= 0) { scene.remove(p.mesh); proyectiles.splice(i, 1); }
       }
 
+      // Zoom suave (FOV) al apuntar con mira o esprintar
+      const targetFov = apuntandoADS ? 48 : (sprintActivo && rapidezActual > 0.18 ? 76 : 68);
+      camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 0.2);
+      camera.updateProjectionMatrix();
+
+      // Cámara 3ra Persona (sobre hombro táctico) vs 1ra Persona
+      const alturaCam = agachado ? 1.15 : 1.65;
       if (vistaCamara === "3ra") {
-        const offset = new THREE.Vector3(Math.sin(yaw) * 3.8, 2.35 - pitch * 1.5, Math.cos(yaw) * 3.8);
+        const distCam = apuntandoADS ? 2.1 : 3.7;
+        const hombroX = apuntandoADS ? Math.cos(yaw) * 0.55 : Math.cos(yaw) * 0.35;
+        const hombroZ = apuntandoADS ? -Math.sin(yaw) * 0.55 : -Math.sin(yaw) * 0.35;
+        const offset = new THREE.Vector3(Math.sin(yaw) * distCam + hombroX, (agachado ? 1.75 : 2.25) - pitch * 1.5, Math.cos(yaw) * distCam + hombroZ);
         camera.position.lerp(jugadorLocal.position.clone().add(offset), 0.25);
-        camera.lookAt(jugadorLocal.position.clone().add(new THREE.Vector3(-Math.sin(yaw) * 4, 1.45 + pitch * 3, -Math.cos(yaw) * 4)));
+        camera.lookAt(jugadorLocal.position.clone().add(new THREE.Vector3(-Math.sin(yaw) * 6, alturaCam + pitch * 4, -Math.cos(yaw) * 6)));
       } else {
-        camera.position.copy(jugadorLocal.position.clone().add(new THREE.Vector3(0, 1.65, 0)));
-        camera.lookAt(jugadorLocal.position.clone().add(new THREE.Vector3(-Math.sin(yaw) * 10, 1.65 + pitch * 8, -Math.cos(yaw) * 10)));
+        camera.position.copy(jugadorLocal.position.clone().add(new THREE.Vector3(0, alturaCam, 0)));
+        camera.lookAt(jugadorLocal.position.clone().add(new THREE.Vector3(-Math.sin(yaw) * 10, alturaCam + pitch * 8, -Math.cos(yaw) * 10)));
       }
 
       renderer.render(scene, camera);
