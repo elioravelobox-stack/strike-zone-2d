@@ -3,15 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>CALL OF OPS: MOBILE 3D</title>
+  <title>CALL OF OPS: TACTICAL WARFARE 3D</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
   <style>
     :root {
       --gold: #eab308;
       --bg-dark: #070a12;
-      --panel: rgba(12, 18, 32, 0.88);
-      --border: rgba(234, 179, 8, 0.4);
+      --panel: rgba(10, 15, 26, 0.9);
+      --border: rgba(234, 179, 8, 0.42);
       --text: #f8fafc;
       --muted: #94a3b8;
       --green: #10b981;
@@ -82,7 +84,7 @@
     }
     .rotate-hint {
       position: fixed; bottom: 98px; left: 50%; transform: translateX(-50%);
-      font-size: 11px; color: rgba(255,255,255,0.65); background: rgba(0,0,0,0.45);
+      font-size: 11px; color: rgba(255,255,255,0.75); background: rgba(0,0,0,0.55);
       padding: 4px 12px; border-radius: 99px; pointer-events: none; letter-spacing: 0.5px;
     }
 
@@ -142,12 +144,12 @@
       position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 24px; height: 24px; pointer-events: none;
       transition: transform 0.12s;
     }
-    #crosshair.ads { transform: translate(-50%, -50%) scale(0.6); }
+    #crosshair.ads { transform: translate(-50%, -50%) scale(0.55); }
     #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(234, 179, 8, 0.92); }
     #crosshair::before { top: 11px; left: 0; width: 24px; height: 2px; }
     #crosshair::after { left: 11px; top: 0; width: 2px; height: 24px; }
 
-    /* CONTROLES TÁCTILES VERSÁTILES COD MOBILE */
+    /* CONTROLES TÁCTILES COD MOBILE */
     #joy-move {
       position: fixed; bottom: 26px; left: 26px; width: 126px; height: 126px; border-radius: 50%;
       background: rgba(255,255,255,0.06); border: 2px solid rgba(255,255,255,0.22); pointer-events: auto; touch-action: none;
@@ -182,8 +184,8 @@
     .hp-fill { height: 100%; width: 100%; background: var(--green); transition: width 0.15s; }
     #killfeed { position: fixed; top: 62px; right: 14px; text-align: right; font-size: 12px; color: var(--gold); font-weight: 700; }
     .pc-hint {
-      position: fixed; top: 52px; left: 14px; font-size: 10px; color: rgba(255,255,255,0.55);
-      background: rgba(0,0,0,0.4); padding: 4px 8px; border-radius: 4px;
+      position: fixed; top: 52px; left: 14px; font-size: 10px; color: rgba(255,255,255,0.65);
+      background: rgba(0,0,0,0.45); padding: 4px 8px; border-radius: 4px;
     }
   </style>
 </head>
@@ -195,7 +197,7 @@
   <div id="screen-login" class="screen">
     <div class="cod-card">
       <div class="cod-logo">CALL OF <span>OPS</span></div>
-      <div class="cod-sub">Tactical Mobile & Web Combat</div>
+      <div class="cod-sub">Tactical Realistic 3D Combat</div>
 
       <div class="field-group">
         <label class="field-label">Usuario o Correo Electrónico</label>
@@ -265,20 +267,20 @@
         <div class="avatar-badge" id="lobby-avatar-letra">E</div>
         <div>
           <div style="font-weight:900; font-size:14px; letter-spacing:1px;" id="lobby-gamertag">OPERADOR</div>
-          <div style="font-size:11px; color:var(--gold);">NVL 120 · SARGENTO TÁCTICO · <span id="lobby-bajas-top">0</span> BAJAS</div>
+          <div style="font-size:11px; color:var(--gold);">NVL 150 · FUERZAS ESPECIALES · <span id="lobby-bajas-top">0</span> BAJAS</div>
         </div>
       </div>
       <button class="mini-btn" onclick="cerrarSesion()">SALIR</button>
     </div>
 
-    <div class="rotate-hint">↔ Arrastra sobre tu operador para girarlo 360°</div>
+    <div class="rotate-hint">↔ Arrastra sobre el operador para girarlo 360°</div>
 
     <div class="lobby-body">
       <div class="lobby-menu-left">
         <button class="menu-tab active" id="tab-perfil" onclick="abrirSeccionLobby('perfil')">👤 MI PERFIL</button>
         <button class="menu-tab" id="tab-armario" onclick="abrirSeccionLobby('armario')">🔥 ARMAMENTO</button>
-        <button class="menu-tab" id="tab-trajes" onclick="abrirSeccionLobby('trajes')">💀 OPERADORES</button>
-        <button class="menu-tab" id="tab-amigos" onclick="abrirSeccionLobby('amigos')">🎖️ ESCUADRÓN</button>
+        <button class="menu-tab" id="tab-trajes" onclick="abrirSeccionLobby('trajes')">🎖️ OPERADORES</button>
+        <button class="menu-tab" id="tab-amigos" onclick="abrirSeccionLobby('amigos')">🛡️ ESCUADRÓN</button>
       </div>
 
       <div class="lobby-drawer" id="lobby-drawer"></div>
@@ -287,9 +289,9 @@
     <div class="lobby-bottom">
       <div class="mode-selector">
         <div class="mode-card selected" id="mode-bots" onclick="seleccionarModo('bots')">
-          <div style="font-size:10px; color:var(--gold); font-weight:800;">MODO TÁCTICO 4v4</div>
+          <div style="font-size:10px; color:var(--gold); font-weight:800;">BASE MILITAR 4v4</div>
           <div style="font-size:13px; font-weight:900;">ESCUADRÓN VS BOTS</div>
-          <div style="font-size:10px; color:var(--muted);">Tú + 3 Bots vs 4 Enemigos</div>
+          <div style="font-size:10px; color:var(--muted);">Tú + 3 Operadores vs 4 Enemigos</div>
         </div>
         <div class="mode-card" id="mode-multi" onclick="seleccionarModo('multi')">
           <div style="font-size:10px; color:#38bdf8; font-weight:800;">EN LÍNEA</div>
@@ -302,7 +304,7 @@
     </div>
   </div>
 
-  <!-- 4. HUD DE COMBATE 3D CON MOVILIDAD AVANZADA -->
+  <!-- 4. HUD DE COMBATE 3D -->
   <div id="hud" class="hidden">
     <div class="hud-header">
       <div class="score-board">
@@ -317,11 +319,10 @@
       </div>
     </div>
 
-    <div class="pc-hint">PC: WASD mover · Shift Sprint · C Agachar/Deslizar · Espacio Saltar · Clic Izq Disparar · Clic Der Mira · R Recargar</div>
+    <div class="pc-hint">PC: WASD mover · Shift Sprint · C Deslizar/Agachar · Espacio Saltar · Clic Izq Disparar · Clic Der Mira · R Recargar</div>
     <div id="killfeed"></div>
     <div id="crosshair"></div>
 
-    <!-- Botones de Sprint Táctico y Deslizamiento/Agachar -->
     <div class="left-extra-btns">
       <button class="cod-touch-btn" id="btn-sprint" onclick="toggleSprint()">SPRINT</button>
       <button class="cod-touch-btn" id="btn-crouch" onclick="accionAgacharODeslizar()">SLIDE / AGACHAR</button>
@@ -344,7 +345,7 @@
         <div class="hp-bar"><div class="hp-fill" id="hud-hp"></div></div>
       </div>
       <div>
-        <div style="font-size:10px; color:var(--muted);" id="hud-arma-nombre">M4 - DRAGON FUEGO</div>
+        <div style="font-size:10px; color:var(--muted);" id="hud-arma-nombre">M4A1 - DRAGON FUEGO</div>
         <div style="font-weight:900; color:var(--gold);" id="hud-ammo">30 / ∞</div>
       </div>
       <div>
@@ -356,7 +357,7 @@
 
   <script>
     // =========================================================
-    // 1. SUPABASE Y CATÁLOGO DE SKINS ANIMADAS / OPERADORES
+    // 1. SUPABASE Y CATÁLOGO DE OPERADORES Y ARMAS
     // =========================================================
     const SUPABASE_URL = "https://ipqalvtaahzzeisklqph.supabase.co";
     const SUPABASE_KEY = "sb_publishable_7trakZkoWJ7agMYnxbR_Kw_mokAVGqv";
@@ -366,8 +367,8 @@
     let perfilActual = {
       gamertag: "Operador",
       correo: "",
-      arma_equipada: "M4 - Dragon Fuego",
-      traje_equipado: "Ghost - Calavera Mítica",
+      arma_equipada: "M4A1 - Dragon Fuego",
+      traje_equipado: "Operador Ghost - Sombra",
       bajas: 0
     };
     let modoSeleccionado = "bots";
@@ -375,52 +376,52 @@
     let registroPendiente = { email: "", password: "", gamertag: "" };
 
     const ARMAS = {
-      "M4 - Dragon Fuego": {
+      "M4A1 - Dragon Fuego": {
         rareza: "MÍTICA", clase: "rarity-mythic",
         dano: 25, cadencia: 130, cargador: 30,
-        cuerpo: 0x18181b, energia: 0xff4500, bala: 0xff6b00, largo: 0.92,
-        desc: "Cañón volcánico con aura de llamas y trazadoras ígneas."
+        cuerpo: 0x18181b, metal: 0x52525b, energia: 0xff4500, bala: 0xff6b00, largo: 0.96,
+        desc: "Fusil táctico con riel Picatinny, silenciador y núcleo de magma animado."
       },
       "XM4 - Gemini Cósmica": {
         rareza: "MÍTICA", clase: "rarity-mythic",
         dano: 23, cadencia: 115, cargador: 35,
-        cuerpo: 0x0f172a, energia: 0x38bdf8, bala: 0x00f0ff, largo: 0.88,
-        desc: "Anillos orbitales de energía azul y rayos estelares."
+        cuerpo: 0x0f172a, metal: 0x38bdf8, energia: 0x00f0ff, bala: 0x38bdf8, largo: 0.92,
+        desc: "Carabina de precisión con anillos orbitales de plasma azul."
       },
       "Man-O-War - Aries": {
         rareza: "LEGENDARIA", clase: "rarity-legend",
-        dano: 34, cadencia: 190, cargador: 25,
-        cuerpo: 0x2e1065, energia: 0xd946ef, bala: 0xe879f9, largo: 0.96,
-        desc: "Núcleo carmesí-violeta reactivo de alto impacto."
+        dano: 35, cadencia: 190, cargador: 25,
+        cuerpo: 0x2e1065, metal: 0xa855f7, energia: 0xe879f9, bala: 0xd946ef, largo: 1.02,
+        desc: "Rifle pesado con mira reflex y descarga de energía oscura."
       },
       "RAAL MG - Leo": {
         rareza: "MÍTICA", clase: "rarity-mythic",
         dano: 29, cadencia: 105, cargador: 50,
-        cuerpo: 0x451a03, energia: 0xfacc15, bala: 0xfde047, largo: 1.08,
-        desc: "Ametralladora pesada con corona solar y chispas doradas."
+        cuerpo: 0x451a03, metal: 0xd97706, energia: 0xfacc15, bala: 0xfde047, largo: 1.15,
+        desc: "Ametralladora de apoyo con tambor de munición y aura solar."
       }
     };
 
     const TRAJES = {
-      "Ghost - Calavera Mítica": {
+      "Operador Ghost - Sombra": {
         rareza: "MÍTICO", clase: "rarity-mythic",
-        armadura: 0x111827, detalle: 0xdc2626, calavera: 0xeab308, visor: 0xef4444, capucha: true, humo: 0xdc2626,
-        desc: "Armadura negra con placas carmesí, calavera dorada y aura oscura."
+        tinteUniforme: 0x334155, auraColor: 0xef4444,
+        desc: "Uniforme táctico negro carbón con aura de combate carmesí."
       },
-      "Ghost - Clásico": {
+      "Fuerzas Especiales - Urbano": {
         rareza: "LEGENDARIO", clase: "rarity-legend",
-        armadura: 0x1f2937, detalle: 0x9ca3af, calavera: 0xf8fafc, visor: 0x38bdf8, capucha: false, humo: 0x38bdf8,
-        desc: "Chaleco táctico con cuchillos de combate y máscara blanca."
+        tinteUniforme: 0x94a3b8, auraColor: 0x38bdf8,
+        desc: "Equipo militar estándar de infantería con óptica azul."
       },
-      "Vanguardia Encapuchada": {
+      "Comando Desierto - Price": {
         rareza: "LEGENDARIO", clase: "rarity-legend",
-        armadura: 0x365314, detalle: 0x854d0e, calavera: 0xfde68a, visor: 0x10b981, capucha: true, humo: 0x10b981,
-        desc: "Gabardina de reconocimiento verde oliva con capucha táctica."
+        tinteUniforme: 0xd6b88d, auraColor: 0xfacc15,
+        desc: "Camuflaje árido de operaciones especiales en zona de guerra."
       },
-      "Capitán Price - Asalto": {
+      "Infiltración Nocturna - Makarov": {
         rareza: "ÉPICO", clase: "rarity-legend",
-        armadura: 0x3f3f46, detalle: 0x713f12, calavera: 0xfcd34d, visor: 0x60a5fa, capucha: false, humo: 0xfacc15,
-        desc: "Equipo pesado de fuerzas especiales con auriculares tácticos."
+        tinteUniforme: 0x475569, auraColor: 0x10b981,
+        desc: "Blindaje táctico oscuro para operaciones de sigilo."
       }
     };
 
@@ -575,7 +576,7 @@
     }
 
     // =========================================================
-    // 3. LOBBY 3D CON ROTACIÓN MANUAL POR RATÓN / DEDO
+    // 3. LOBBY 3D CON OPERADORES HUMANOS REALES
     // =========================================================
     async function entrarAlLobby() {
       const { data: perf } = await sb.from("perfiles").select("*").eq("id", usuarioActual.id).single();
@@ -596,7 +597,7 @@
       document.getElementById("lobby-avatar-letra").textContent = perfilActual.gamertag[0].toUpperCase();
       document.getElementById("lobby-bajas-top").textContent = perfilActual.bajas;
 
-      iniciarEscena3D();
+      await iniciarEscena3D();
       configurarVistaLobby3D();
       abrirSeccionLobby("armario");
     }
@@ -612,11 +613,11 @@
           <div class="item-card"><span>Operador</span><strong>${perfilActual.gamertag}</strong></div>
           <div class="item-card"><span>Correo</span><strong style="font-size:11px;">${perfilActual.correo}</strong></div>
           <div class="item-card"><span>Arma Mítica</span><strong style="color:var(--gold);">${perfilActual.arma_equipada}</strong></div>
-          <div class="item-card"><span>Aspecto</span><strong style="color:#38bdf8;">${perfilActual.traje_equipado}</strong></div>
+          <div class="item-card"><span>Uniforme</span><strong style="color:#38bdf8;">${perfilActual.traje_equipado}</strong></div>
           <div class="item-card"><span>Bajas Totales</span><strong style="color:var(--green);">${perfilActual.bajas}</strong></div>
         `;
       } else if (tab === "armario") {
-        drawer.innerHTML = `<div class="field-label" style="font-size:12px; margin-bottom:10px;">ARMAMENTO ANIMADO</div>` +
+        drawer.innerHTML = `<div class="field-label" style="font-size:12px; margin-bottom:10px;">ARMAMENTO TÁCTICO</div>` +
           Object.entries(ARMAS).map(([nombre, info]) => `
             <div class="item-card ${perfilActual.arma_equipada === nombre ? 'equipped' : ''}" onclick="equiparArma('${nombre}')">
               <div>
@@ -628,7 +629,7 @@
             </div>
           `).join("");
       } else if (tab === "trajes") {
-        drawer.innerHTML = `<div class="field-label" style="font-size:12px; margin-bottom:10px;">SKINS DE OPERADORES</div>` +
+        drawer.innerHTML = `<div class="field-label" style="font-size:12px; margin-bottom:10px;">OPERADORES REALES</div>` +
           Object.entries(TRAJES).map(([nombre, info]) => `
             <div class="item-card ${perfilActual.traje_equipado === nombre ? 'equipped' : ''}" onclick="equiparTraje('${nombre}')">
               <div>
@@ -698,26 +699,26 @@
     }
 
     // =========================================================
-    // 4. MOTOR 3D CON MOVILIDAD FLUIDA, SPRINT, SLIDE Y ADS
+    // 4. MOTOR 3D REALISTA: MODELO HUMANO GLB + MAPA MILITAR
     // =========================================================
     let scene, camera, renderer, jugadorLocal, armaPrimeraPersona;
+    let modeloSoldierBase = null;
+    let animacionesSoldierBase = [];
+    const mixers = [];
+
     let estadoApp = "menu";
     let vistaCamara = "3ra";
     let rotacionLobbyManual = Math.PI;
     let yaw = 0, pitch = 0, velY = 0, enSuelo = true;
 
-    // Variables de movilidad fluida (inercia, sprint, agachado, deslizamiento, apuntado)
     let velActualX = 0, velActualZ = 0;
-    let modoSprint = false;
-    let agachado = false;
-    let timerSlide = 0;
-    let dirSlide = { x: 0, z: 0 };
-    let apuntandoADS = false;
-    let pasoAnim = 0;
+    let modoSprint = false, agachado = false, timerSlide = 0, dirSlide = { x: 0, z: 0 };
+    let apuntandoADS = false, pasoAnim = 0;
 
     let miHp = 100, miAmmo = 30, recargando = false, ultimoDisparo = 0;
     let puntosAliados = 0, puntosEnemigos = 0;
     let relojAnim = 0;
+    const clockThree = new THREE.Clock();
 
     const obstaculos = [];
     const proyectiles = [];
@@ -726,46 +727,125 @@
     const objetosAnimados = [];
     let canalSala = null;
 
-    function iniciarEscena3D() {
+    // Genera texturas procedurales realistas (asfalto, contenedores corrugados, hormigón)
+    function crearTexturaProcedural(tipo) {
+      const c = document.createElement("canvas");
+      c.width = 256; c.height = 256;
+      const g = c.getContext("2d");
+
+      if (tipo === "asfalto") {
+        g.fillStyle = "#2b303a";
+        g.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 3500; i++) {
+          g.fillStyle = Math.random() > 0.5 ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.12)";
+          g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+        }
+        g.strokeStyle = "rgba(234, 179, 8, 0.25)";
+        g.lineWidth = 4;
+        g.strokeRect(2, 2, 252, 252);
+      } else if (tipo === "contenedor") {
+        g.fillStyle = "#1e3a5f";
+        g.fillRect(0, 0, 256, 256);
+        for (let x = 0; x < 256; x += 16) {
+          g.fillStyle = "rgba(0,0,0,0.28)";
+          g.fillRect(x, 0, 6, 256);
+          g.fillStyle = "rgba(255,255,255,0.08)";
+          g.fillRect(x + 6, 0, 4, 256);
+        }
+      } else if (tipo === "hormigon") {
+        g.fillStyle = "#52525b";
+        g.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 1800; i++) {
+          g.fillStyle = Math.random() > 0.5 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.08)";
+          g.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
+        }
+        g.fillStyle = "#eab308";
+        g.fillRect(0, 210, 256, 16);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function cargarModeloSoldadoReal() {
+      return new Promise(resolve => {
+        if (!THREE.GLTFLoader) { resolve(null); return; }
+        const loader = new THREE.GLTFLoader();
+        loader.load(
+          "https://threejs.org/examples/models/gltf/Soldier.glb",
+          gltf => {
+            modeloSoldierBase = gltf.scene;
+            animacionesSoldierBase = gltf.animations || [];
+            resolve(gltf);
+          },
+          undefined,
+          () => resolve(null) // Si falla la red, usa respaldo inmediato
+        );
+      });
+    }
+
+    async function iniciarEscena3D() {
       if (scene) return;
       scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x0b1120);
-      scene.fog = new THREE.Fog(0x0b1120, 24, 95);
+      scene.background = new THREE.Color(0x87a2b8); // Cielo diurno táctico estilo Firing Range
+      scene.fog = new THREE.FogExp2(0x87a2b8, 0.011);
 
-      camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 160);
+      camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 180);
       renderer = new THREE.WebGLRenderer({ antialias: true });
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.05;
       document.body.insertBefore(renderer.domElement, document.body.firstChild);
 
-      scene.add(new THREE.HemisphereLight(0xf1f5f9, 0x1e293b, 0.95));
-      const sol = new THREE.DirectionalLight(0xfef08a, 1.1);
-      sol.position.set(20, 38, 22);
+      // Iluminación natural realista
+      scene.add(new THREE.HemisphereLight(0xdbeafe, 0x3f3f46, 0.9));
+      const sol = new THREE.DirectionalLight(0xfffbeb, 1.35);
+      sol.position.set(35, 55, 25);
       sol.castShadow = true;
+      sol.shadow.mapSize.width = 1024;
+      sol.shadow.mapSize.height = 1024;
       scene.add(sol);
 
+      // Suelo de base militar texturizado
+      const texAsfalto = crearTexturaProcedural("asfalto");
+      texAsfalto.repeat.set(22, 22);
       const suelo = new THREE.Mesh(
         new THREE.PlaneGeometry(110, 110),
-        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 })
+        new THREE.MeshStandardMaterial({ map: texAsfalto, roughness: 0.85, metalness: 0.1 })
       );
       suelo.rotation.x = -Math.PI / 2;
       suelo.receiveShadow = true;
       scene.add(suelo);
 
-      const grid = new THREE.GridHelper(110, 55, 0x334155, 0x0f172a);
-      grid.position.y = 0.02;
-      scene.add(grid);
+      // Construir Mapa Militar Realista (Contenedores marítimos, almacenes, barricadas y torres)
+      const texContenedor = crearTexturaProcedural("contenedor");
+      const texHormigon = crearTexturaProcedural("hormigon");
 
-      // Coberturas tácticas
-      crearBloqueMapa(0, 1.5, -14, 8, 3, 1.5, 0x334155);
-      crearBloqueMapa(0, 1.5, 14, 8, 3, 1.5, 0x334155);
-      crearBloqueMapa(-16, 1.5, 0, 1.5, 3, 10, 0x334155);
-      crearBloqueMapa(16, 1.5, 0, 1.5, 3, 10, 0x334155);
-      crearBloqueMapa(-8, 0.9, -6, 2.2, 1.8, 2.2, 0xb45309);
-      crearBloqueMapa(8, 0.9, 6, 2.2, 1.8, 2.2, 0xb45309);
-      crearBloqueMapa(-8, 0.9, 6, 2.2, 1.8, 2.2, 0x475569);
-      crearBloqueMapa(8, 0.9, -6, 2.2, 1.8, 2.2, 0x475569);
+      // Contenedores estilo Shipment / Firing Range
+      crearEstructuraMapa(0, 1.6, -15, 7.5, 3.2, 2.8, texContenedor, 0x1e3a5f);
+      crearEstructuraMapa(0, 1.6, 15, 7.5, 3.2, 2.8, texContenedor, 0x7f1d1d);
+      crearEstructuraMapa(-16, 1.6, -4, 2.8, 3.2, 7.5, texContenedor, 0x365314);
+      crearEstructuraMapa(16, 1.6, 4, 2.8, 3.2, 7.5, texContenedor, 0x1e3a5f);
 
+      // Muros de hormigón con franja táctica amarilla
+      crearEstructuraMapa(-9, 1.1, -9, 4.5, 2.2, 0.8, texHormigon, 0xffffff);
+      crearEstructuraMapa(9, 1.1, 9, 4.5, 2.2, 0.8, texHormigon, 0xffffff);
+      crearEstructuraMapa(-9, 1.1, 9, 4.5, 2.2, 0.8, texHormigon, 0xffffff);
+      crearEstructuraMapa(9, 1.1, -9, 4.5, 2.2, 0.8, texHormigon, 0xffffff);
+
+      // Cajas de suministros y barricadas centrales
+      crearEstructuraMapa(-4.5, 0.65, 0, 1.4, 1.3, 1.4, texHormigon, 0xb45309);
+      crearEstructuraMapa(4.5, 0.65, 0, 1.4, 1.3, 1.4, texHormigon, 0xb45309);
+
+      // Perímetro de la base militar
+      crearEstructuraMapa(0, 2.5, -50, 102, 5, 1.5, texHormigon, 0x71717a);
+      crearEstructuraMapa(0, 2.5, 50, 102, 5, 1.5, texHormigon, 0x71717a);
+      crearEstructuraMapa(-50, 2.5, 0, 1.5, 5, 102, texHormigon, 0x71717a);
+      crearEstructuraMapa(50, 2.5, 0, 1.5, 5, 102, texHormigon, 0x71717a);
+
+      await cargarModeloSoldadoReal();
       reconstruirJugadorLocal();
 
       window.addEventListener("resize", () => {
@@ -777,168 +857,175 @@
       bucle3D();
     }
 
-    function crearBloqueMapa(x, y, z, w, h, d, color) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color, roughness: 0.65 }));
+    function crearEstructuraMapa(x, y, z, w, h, d, textura, colorTinte) {
+      const m = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, d),
+        new THREE.MeshStandardMaterial({ map: textura, color: colorTinte, roughness: 0.65, metalness: 0.25 })
+      );
       m.position.set(x, y, z);
-      m.castShadow = true; m.receiveShadow = true;
+      m.castShadow = true;
+      m.receiveShadow = true;
       scene.add(m);
       obstaculos.push({ x, z, hw: w / 2 + 0.6, hd: d / 2 + 0.6 });
     }
 
+    // Arma 3D gráfica detallada (cañón estriado, riel Picatinny, cargador curvo, mira reflex y núcleo reactivo)
     function construirModeloArma3D(nombreArma) {
-      const info = ARMAS[nombreArma] || ARMAS["M4 - Dragon Fuego"];
+      const info = ARMAS[nombreArma] || ARMAS["M4A1 - Dragon Fuego"];
       const grupoArma = new THREE.Group();
 
-      const matCuerpo = new THREE.MeshStandardMaterial({ color: info.cuerpo, metalness: 0.7, roughness: 0.3 });
+      const matCuerpo = new THREE.MeshStandardMaterial({ color: info.cuerpo, metalness: 0.78, roughness: 0.25 });
+      const matMetal = new THREE.MeshStandardMaterial({ color: info.metal, metalness: 0.85, roughness: 0.2 });
       const matEnergia = new THREE.MeshBasicMaterial({ color: info.energia });
 
-      const cuerpo = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.14, info.largo * 0.65), matCuerpo);
-      const canon = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, info.largo * 0.45, 10), matCuerpo);
+      // Receptor superior e inferior
+      const receptor = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.12, info.largo * 0.45), matCuerpo);
+      // Guardamanos táctico con rieles
+      const guardamanos = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.09, info.largo * 0.38), matMetal);
+      guardamanos.position.set(0, 0.01, -info.largo * 0.35);
+
+      // Cañón y supresor táctico
+      const canon = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.02, info.largo * 0.32, 12), matMetal);
       canon.rotation.x = Math.PI / 2;
-      canon.position.set(0, 0.02, -info.largo * 0.45);
+      canon.position.set(0, 0.015, -info.largo * 0.62);
 
-      const cargador = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.22, 0.11), matCuerpo);
-      cargador.position.set(0, -0.14, -0.05);
-      cargador.rotation.x = 0.22;
+      const silenciador = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.18, 12), matCuerpo);
+      silenciador.rotation.x = Math.PI / 2;
+      silenciador.position.set(0, 0.015, -info.largo * 0.76);
 
-      const culata = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.13, 0.24), matCuerpo);
-      culata.position.set(0, -0.01, info.largo * 0.38);
+      // Cargador curvo y empuñadura
+      const cargador = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.22, 0.09), matMetal);
+      cargador.position.set(0, -0.13, -0.06);
+      cargador.rotation.x = 0.26;
 
-      const marcoMira = new THREE.Mesh(
-        new THREE.BoxGeometry(0.09, 0.08, 0.09),
-        new THREE.MeshBasicMaterial({ color: info.energia, wireframe: true })
+      const empunadura = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14, 0.065), matCuerpo);
+      empunadura.position.set(0, -0.1, 0.1);
+      empunadura.rotation.x = -0.25;
+
+      // Culata ajustable
+      const culata = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.13, 0.24), matCuerpo);
+      culata.position.set(0, -0.01, info.largo * 0.32);
+
+      // Mira holográfica realista con lente y punto láser
+      const baseMira = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.025, 0.09), matMetal);
+      baseMira.position.set(0, 0.072, 0.02);
+      const arcoMira = new THREE.Mesh(
+        new THREE.TorusGeometry(0.036, 0.006, 8, 20, Math.PI),
+        matMetal
       );
-      marcoMira.position.set(0, 0.11, 0.05);
-      const puntoHolo = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 8), matEnergia);
-      puntoHolo.position.set(0, 0.11, 0.05);
+      arcoMira.position.set(0, 0.085, 0.02);
+      const reticulo = new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 8), matEnergia);
+      reticulo.position.set(0, 0.1, 0.02);
 
-      const nucleo = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.045, info.largo * 0.48), matEnergia);
-      nucleo.position.set(0, 0.02, -0.05);
+      // Núcleo mítico brillante + anillos reactivos
+      const nucleo = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.032, info.largo * 0.42), matEnergia);
+      nucleo.position.set(0, 0.015, -0.08);
 
-      const anillo1 = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.012, 8, 24), matEnergia);
-      anillo1.position.set(0, 0.02, -info.largo * 0.35);
-      const anillo2 = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.009, 8, 24), matEnergia);
-      anillo2.position.set(0, 0.02, -info.largo * 0.22);
+      const anillo1 = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.008, 8, 24), matEnergia);
+      anillo1.position.set(0, 0.015, -info.largo * 0.42);
+      const anillo2 = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.006, 8, 24), matEnergia);
+      anillo2.position.set(0, 0.015, -info.largo * 0.28);
 
-      const chispas = new THREE.Group();
-      for (let i = 0; i < 6; i++) {
-        const p = new THREE.Mesh(new THREE.OctahedronGeometry(0.022), matEnergia);
-        p.position.set((Math.random()-0.5)*0.28, (Math.random()-0.5)*0.28, -Math.random()*info.largo*0.5);
-        chispas.add(p);
-      }
+      // Fogonazo de disparo (invisible hasta que dispara)
+      const fogonazo = new THREE.Mesh(
+        new THREE.ConeGeometry(0.09, 0.26, 8),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.9 })
+      );
+      fogonazo.rotation.x = -Math.PI / 2;
+      fogonazo.position.set(0, 0.015, -info.largo * 0.92);
+      fogonazo.visible = false;
+      fogonazo.name = "fogonazo";
 
-      grupoArma.add(cuerpo, canon, cargador, culata, marcoMira, puntoHolo, nucleo, anillo1, anillo2, chispas);
-      objetosAnimados.push({ anillo1, anillo2, chispas });
+      grupoArma.add(receptor, guardamanos, canon, silenciador, cargador, empunadura, culata, baseMira, arcoMira, reticulo, nucleo, anillo1, anillo2, fogonazo);
+      objetosAnimados.push({ anillo1, anillo2 });
       return grupoArma;
     }
 
-    function crearSoldado3D(nombre, nombreTraje, nombreArma) {
+    // Crea el Operador Humano Real (Soldier.glb clonado con esqueleto y animaciones reales)
+    function crearOperadorReal3D(nombre, nombreTraje, nombreArma) {
       const root = new THREE.Group();
-      const traje = TRAJES[nombreTraje] || TRAJES["Ghost - Calavera Mítica"];
+      const traje = TRAJES[nombreTraje] || TRAJES["Operador Ghost - Sombra"];
 
-      // Pivotes articulados en caderas para animación fluida al caminar/correr
-      const matPierna = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.7 });
-      const pivotePiernaI = new THREE.Group();
-      pivotePiernaI.position.set(-0.19, 0.72, 0);
-      const piernaI = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.72, 12), matPierna);
-      piernaI.position.y = -0.36;
-      pivotePiernaI.add(piernaI);
-      pivotePiernaI.name = "piernaI";
+      if (modeloSoldierBase && THREE.SkeletonUtils) {
+        const modelo = THREE.SkeletonUtils.clone(modeloSoldierBase);
+        modelo.scale.set(1.05, 1.05, 1.05);
+        modelo.traverse(nodo => {
+          if (nodo.isMesh) {
+            nodo.castShadow = true;
+            nodo.receiveShadow = true;
+            if (nodo.material) {
+              nodo.material = nodo.material.clone();
+              nodo.material.color.lerp(new THREE.Color(traje.tinteUniforme), 0.45);
+            }
+          }
+        });
+        modelo.name = "modeloHumano";
+        root.add(modelo);
 
-      const pivotePiernaD = new THREE.Group();
-      pivotePiernaD.position.set(0.19, 0.72, 0);
-      const piernaD = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.72, 12), matPierna);
-      piernaD.position.y = -0.36;
-      pivotePiernaD.add(piernaD);
-      pivotePiernaD.name = "piernaD";
-
-      // Grupo superior (torso, brazos, cabeza, arma) para inclinarlo al correr o deslizarse
-      const trenSuperior = new THREE.Group();
-      trenSuperior.name = "trenSuperior";
-
-      const torso = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.38, 0.31, 0.9, 16),
-        new THREE.MeshStandardMaterial({ color: traje.armadura, roughness: 0.4, metalness: 0.35 })
-      );
-      torso.position.y = 1.1;
-
-      const matDetalle = new THREE.MeshStandardMaterial({ color: traje.detalle, metalness: 0.6, roughness: 0.3 });
-      const hombreraI = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.34), matDetalle);
-      hombreraI.position.set(-0.42, 1.38, 0);
-      const hombreraD = hombreraI.clone();
-      hombreraD.position.set(0.42, 1.38, 0);
-
-      // Brazos articulados
-      const brazoI = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.6, 10), matDetalle);
-      brazoI.position.set(-0.45, 1.05, -0.15);
-      brazoI.rotation.x = 0.65;
-      brazoI.name = "brazoI";
-
-      const brazoD = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.6, 10), matDetalle);
-      brazoD.position.set(0.42, 1.08, -0.2);
-      brazoD.rotation.x = 1.1;
-
-      const pecho = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.35, 0.12), matDetalle);
-      pecho.position.set(0, 1.18, -0.32);
-
-      const cabeza = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 20), new THREE.MeshStandardMaterial({ color: 0x111827 }));
-      cabeza.position.y = 1.82;
-
-      const mascara = new THREE.Mesh(
-        new THREE.SphereGeometry(0.33, 18, 16, -Math.PI * 0.4, Math.PI * 0.8, Math.PI * 0.25, Math.PI * 0.65),
-        new THREE.MeshStandardMaterial({ color: traje.calavera, roughness: 0.35 })
-      );
-      mascara.position.set(0, 1.8, -0.04);
-      mascara.rotation.y = Math.PI;
-
-      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.11, 0.16), new THREE.MeshBasicMaterial({ color: traje.visor }));
-      visor.position.set(0, 1.84, -0.28);
-
-      const casco = new THREE.Mesh(
-        new THREE.SphereGeometry(0.37, 20, 16, 0, Math.PI * 2, 0, traje.capucha ? Math.PI * 0.68 : Math.PI * 0.52),
-        new THREE.MeshStandardMaterial({ color: traje.armadura, roughness: 0.5 })
-      );
-      casco.position.y = 1.85;
-
-      const arma = construirModeloArma3D(nombreArma);
-      arma.position.set(0.38, 1.15, -0.25);
-      arma.name = "arma";
-
-      trenSuperior.add(torso, hombreraI, hombreraD, brazoI, brazoD, pecho, cabeza, mascara, visor, casco, arma);
-
-      const auraGrupo = new THREE.Group();
-      for (let i = 0; i < 5; i++) {
-        const particulaHumo = new THREE.Mesh(
-          new THREE.DodecahedronGeometry(0.11),
-          new THREE.MeshBasicMaterial({ color: traje.humo, transparent: true, opacity: 0.45 })
+        // Configurar animaciones reales (Idle, Walk, Run)
+        const mixer = new THREE.AnimationMixer(modelo);
+        const acciones = {};
+        animacionesSoldierBase.forEach(clip => {
+          acciones[clip.name] = mixer.clipAction(clip);
+        });
+        if (acciones["Idle"]) acciones["Idle"].play();
+        mixers.push(mixer);
+        root.userData.mixer = mixer;
+        root.userData.acciones = acciones;
+        root.userData.accionActual = "Idle";
+      } else {
+        // Respaldo anatómico articulado en caso de que el navegador bloquee la descarga externa
+        const torso = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.32, 0.28, 0.9, 16),
+          new THREE.MeshStandardMaterial({ color: traje.tinteUniforme, roughness: 0.5 })
         );
-        particulaHumo.position.set((Math.random()-0.5)*1.1, 0.6 + Math.random()*1.3, (Math.random()-0.5)*0.8);
-        auraGrupo.add(particulaHumo);
+        torso.position.y = 1.1;
+        const cabeza = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 16), new THREE.MeshStandardMaterial({ color: 0xd4a373 }));
+        cabeza.position.y = 1.75;
+        root.add(torso, cabeza);
       }
-      objetosAnimados.push({ chispas: auraGrupo });
 
+      // Arma gráfica equipada en posición táctica
+      const arma = construirModeloArma3D(nombreArma);
+      arma.position.set(0.24, 1.18, -0.32);
+      arma.name = "arma";
+      root.add(arma);
+
+      // Etiqueta Gamertag
       const c = document.createElement("canvas");
       c.width = 256; c.height = 64;
       const g = c.getContext("2d");
-      g.fillStyle = "rgba(7, 10, 18, 0.8)";
+      g.fillStyle = "rgba(7, 10, 18, 0.82)";
       g.fillRect(20, 12, 216, 40);
       g.fillStyle = "#fff";
       g.font = "bold 24px sans-serif";
       g.textAlign = "center";
       g.fillText(nombre, 128, 39);
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c) }));
-      sprite.position.set(0, 2.5, 0);
-      sprite.scale.set(2.1, 0.52, 1);
+      sprite.position.set(0, 2.25, 0);
+      sprite.scale.set(2.0, 0.5, 1);
       sprite.name = "etiqueta";
+      root.add(sprite);
 
-      root.add(pivotePiernaI, pivotePiernaD, trenSuperior, auraGrupo, sprite);
       return root;
+    }
+
+    function cambiarAnimacionOperador(root, nombreAnim) {
+      if (!root || !root.userData.acciones) return;
+      if (root.userData.accionActual === nombreAnim) return;
+      const anterior = root.userData.acciones[root.userData.accionActual];
+      const nueva = root.userData.acciones[nombreAnim];
+      if (nueva) {
+        if (anterior) anterior.fadeOut(0.2);
+        nueva.reset().fadeIn(0.2).play();
+        root.userData.accionActual = nombreAnim;
+      }
     }
 
     function reconstruirJugadorLocal() {
       const posAnterior = jugadorLocal ? jugadorLocal.position.clone() : new THREE.Vector3(0, 0, 0);
       if (jugadorLocal) scene.remove(jugadorLocal);
-      jugadorLocal = crearSoldado3D(perfilActual.gamertag, perfilActual.traje_equipado, perfilActual.arma_equipada);
+      jugadorLocal = crearOperadorReal3D(perfilActual.gamertag, perfilActual.traje_equipado, perfilActual.arma_equipada);
       jugadorLocal.position.copy(posAnterior);
       scene.add(jugadorLocal);
 
@@ -956,6 +1043,7 @@
       rotacionLobbyManual = Math.PI;
       jugadorLocal.rotation.y = rotacionLobbyManual;
       jugadorLocal.getObjectByName("etiqueta").visible = false;
+      cambiarAnimacionOperador(jugadorLocal, "Idle");
     }
 
     function alternarVistaCamara() {
@@ -967,7 +1055,7 @@
       if (vistaCamara === "1ra") {
         if (armaPrimeraPersona) camera.remove(armaPrimeraPersona);
         armaPrimeraPersona = construirModeloArma3D(perfilActual.arma_equipada);
-        armaPrimeraPersona.position.set(0.24, -0.22, -0.45);
+        armaPrimeraPersona.position.set(0.22, -0.2, -0.42);
         camera.add(armaPrimeraPersona);
         scene.add(camera);
       } else if (armaPrimeraPersona) {
@@ -993,7 +1081,6 @@
     function accionAgacharODeslizar() {
       if (estadoApp !== "combate") return;
       const rapidez = Math.hypot(velActualX, velActualZ);
-      // Si vas corriendo rápido, activa deslizamiento táctico (Slide)
       if (rapidez > 0.14 && enSuelo && timerSlide <= 0) {
         timerSlide = 24;
         agachado = true;
@@ -1016,7 +1103,7 @@
       puntosAliados = 0; puntosEnemigos = 0;
       actualizarMarcador();
 
-      const armaActual = ARMAS[perfilActual.arma_equipada] || ARMAS["M4 - Dragon Fuego"];
+      const armaActual = ARMAS[perfilActual.arma_equipada] || ARMAS["M4A1 - Dragon Fuego"];
       miHp = 100; miAmmo = armaActual.cargador;
       document.getElementById("hud-hp").style.width = "100%";
       document.getElementById("hud-arma-nombre").textContent = perfilActual.arma_equipada.toUpperCase();
@@ -1045,9 +1132,9 @@
     }
 
     function crearBot(nombre, bando, x, z) {
-      const traje = bando === "aliado" ? "Ghost - Clásico" : "Ghost - Calavera Mítica";
-      const arma = bando === "aliado" ? "XM4 - Gemini Cósmica" : "M4 - Dragon Fuego";
-      const mesh = crearSoldado3D(nombre, traje, arma);
+      const traje = bando === "aliado" ? "Fuerzas Especiales - Urbano" : "Operador Ghost - Sombra";
+      const arma = bando === "aliado" ? "XM4 - Gemini Cósmica" : "M4A1 - Dragon Fuego";
+      const mesh = crearOperadorReal3D(nombre, traje, arma);
       mesh.position.set(x, 0, z);
       scene.add(mesh);
       bots.push({ nombre, bando, mesh, hp: 100, cooldown: 0 });
@@ -1123,7 +1210,6 @@
       }
     });
 
-    // Touch en pantalla libre
     let touchLookId = null, lookX = 0, lookY = 0;
     window.addEventListener("touchstart", e => {
       for (const t of e.changedTouches) {
@@ -1150,7 +1236,6 @@
       }
     });
 
-    // Joystick Izquierdo (Movimiento + Sprint automático al empujar al borde)
     const joyMoveEl = document.getElementById("joy-move");
     const stickMoveEl = document.getElementById("stick-move");
     let touchMoveId = null;
@@ -1174,7 +1259,6 @@
       touchMoveId = null; stickMoveEl.style.transform = "translate(0,0)"; joyMoveVec = { x: 0, y: 0 };
     });
 
-    // Botón/Joystick Derecho de Fuego
     const joyFireEl = document.getElementById("joy-fire");
     let touchFireId = null, fireLastX = 0, fireLastY = 0;
     joyFireEl.addEventListener("touchstart", e => {
@@ -1206,7 +1290,7 @@
     }
 
     function recargarArma() {
-      const armaData = ARMAS[perfilActual.arma_equipada] || ARMAS["M4 - Dragon Fuego"];
+      const armaData = ARMAS[perfilActual.arma_equipada] || ARMAS["M4A1 - Dragon Fuego"];
       if (recargando || miAmmo === armaData.cargador) return;
       recargando = true;
       document.getElementById("hud-ammo").textContent = "RECARGANDO...";
@@ -1217,8 +1301,18 @@
       }, 1050);
     }
 
+    function mostrarFogonazo(armaRoot) {
+      if (!armaRoot) return;
+      const fg = armaRoot.getObjectByName("fogonazo");
+      if (fg) {
+        fg.visible = true;
+        fg.rotation.z = Math.random() * Math.PI;
+        setTimeout(() => { fg.visible = false; }, 45);
+      }
+    }
+
     function intentarDispararJugador() {
-      const armaData = ARMAS[perfilActual.arma_equipada] || ARMAS["M4 - Dragon Fuego"];
+      const armaData = ARMAS[perfilActual.arma_equipada] || ARMAS["M4A1 - Dragon Fuego"];
       const ahora = Date.now();
       if (recargando || ahora - ultimoDisparo < armaData.cadencia) return;
       if (miAmmo <= 0) { recargarArma(); return; }
@@ -1227,7 +1321,11 @@
       miAmmo--;
       document.getElementById("hud-ammo").textContent = `${miAmmo} / ∞`;
 
-      if (armaPrimeraPersona) armaPrimeraPersona.position.z = apuntandoADS ? -0.34 : -0.37;
+      if (armaPrimeraPersona) {
+        armaPrimeraPersona.position.z = apuntandoADS ? -0.32 : -0.35;
+        mostrarFogonazo(armaPrimeraPersona);
+      }
+      mostrarFogonazo(jugadorLocal.getObjectByName("arma"));
 
       const alturaDisparo = agachado ? 0.95 : 1.35;
       const origen = jugadorLocal.position.clone().add(new THREE.Vector3(0, alturaDisparo, 0));
@@ -1243,7 +1341,7 @@
     }
 
     function lanzarBala(origen, dir, autorId, bando, dano, color) {
-      const b = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), new THREE.MeshBasicMaterial({ color }));
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), new THREE.MeshBasicMaterial({ color }));
       b.position.copy(origen);
       scene.add(b);
       proyectiles.push({ mesh: b, dir: new THREE.Vector3(dir.x, dir.y, dir.z), autorId, bando, dano, vida: 65 });
@@ -1266,7 +1364,7 @@
       canalSala.on("broadcast", { event: "estado" }, ({ payload }) => {
         if (payload.id === usuarioActual.id) return;
         if (!remotos[payload.id]) {
-          const mesh = crearSoldado3D(payload.tag, payload.traje || "Ghost - Clásico", payload.arma || "XM4 - Gemini Cósmica");
+          const mesh = crearOperadorReal3D(payload.tag, payload.traje || "Fuerzas Especiales - Urbano", payload.arma || "XM4 - Gemini Cósmica");
           mesh.position.set(payload.x, payload.y, payload.z);
           scene.add(mesh);
           remotos[payload.id] = { mesh, tx: payload.x, ty: payload.y, tz: payload.z, rotY: payload.rotY };
@@ -1297,66 +1395,33 @@
     }
 
     // =========================================================
-    // 9. BUCLE PRINCIPAL 3D (MOVILIDAD VERSÁTIL + ANIMACIÓN)
+    // 9. BUCLE PRINCIPAL 3D
     // =========================================================
-    function animarExtremidades(mesh, velocidad, agachadoFlag, deslizandoFlag) {
-      const pI = mesh.getObjectByName("piernaI");
-      const pD = mesh.getObjectByName("piernaD");
-      const sup = mesh.getObjectByName("trenSuperior");
-      if (!pI || !pD || !sup) return;
-
-      if (deslizandoFlag) {
-        sup.position.y = THREE.MathUtils.lerp(sup.position.y, -0.45, 0.3);
-        sup.rotation.x = THREE.MathUtils.lerp(sup.rotation.x, -0.35, 0.3);
-        pI.rotation.x = 1.1;
-        pD.rotation.x = -0.6;
-        return;
-      }
-
-      const targetY = agachadoFlag ? -0.32 : 0;
-      sup.position.y = THREE.MathUtils.lerp(sup.position.y, targetY, 0.25);
-
-      if (velocidad > 0.015) {
-        pasoAnim += velocidad * 1.45;
-        const swing = Math.sin(pasoAnim) * Math.min(0.85, velocidad * 3.8);
-        pI.rotation.x = swing;
-        pD.rotation.x = -swing;
-        sup.rotation.x = THREE.MathUtils.lerp(sup.rotation.x, velocidad * 0.65, 0.2);
-      } else {
-        pI.rotation.x = THREE.MathUtils.lerp(pI.rotation.x, 0, 0.2);
-        pD.rotation.x = THREE.MathUtils.lerp(pD.rotation.x, 0, 0.2);
-        sup.rotation.x = THREE.MathUtils.lerp(sup.rotation.x, 0, 0.2);
-      }
-    }
-
     function bucle3D() {
       requestAnimationFrame(bucle3D);
-      relojAnim += 0.04;
+      const delta = clockThree.getDelta();
+      relojAnim += delta * 2.5;
+
+      for (const m of mixers) m.update(delta);
 
       for (const obj of objetosAnimados) {
         if (obj.anillo1) { obj.anillo1.rotation.z += 0.07; obj.anillo1.rotation.x = Math.sin(relojAnim) * 0.35; }
         if (obj.anillo2) { obj.anillo2.rotation.z -= 0.05; obj.anillo2.rotation.y = Math.cos(relojAnim) * 0.35; }
-        if (obj.chispas) {
-          obj.chispas.children.forEach((p, idx) => {
-            p.position.y += Math.sin(relojAnim * 2 + idx) * 0.004;
-            p.rotation.y += 0.06;
-          });
-        }
       }
 
       if (!jugadorLocal) return;
 
       // LOBBY
       if (estadoApp === "lobby") {
-        camera.fov = THREE.MathUtils.lerp(camera.fov, 68, 0.15);
+        camera.fov = THREE.MathUtils.lerp(camera.fov, 65, 0.15);
         camera.updateProjectionMatrix();
-        camera.position.lerp(new THREE.Vector3(0, 1.62, 3.45), 0.15);
-        camera.lookAt(0, 1.25, 0);
+        camera.position.lerp(new THREE.Vector3(0, 1.45, 3.1), 0.15);
+        camera.lookAt(0, 1.05, 0);
         renderer.render(scene, camera);
         return;
       }
 
-      // COMBATE: Movimiento con inercia suave, sprint y deslizamiento
+      // COMBATE
       let adel = 0, lado = 0;
       if (teclas["KeyW"] || teclas["ArrowUp"]) adel += 1;
       if (teclas["KeyS"] || teclas["ArrowDown"]) adel -= 1;
@@ -1391,7 +1456,6 @@
         }
       }
 
-      // Aceleración y desaceleración orgánica (sin frenado robótico)
       velActualX = THREE.MathUtils.lerp(velActualX, targetVX, 0.18);
       velActualZ = THREE.MathUtils.lerp(velActualZ, targetVZ, 0.18);
 
@@ -1412,13 +1476,18 @@
 
       jugadorLocal.rotation.y = yaw;
       const rapidezActual = Math.hypot(velActualX, velActualZ);
-      animarExtremidades(jugadorLocal, rapidezActual, agachado, timerSlide > 0);
+      pasoAnim += rapidezActual * 1.4;
 
-      // Posición dinámica del arma en 1ra persona (centrada al apuntar + balanceo al caminar)
+      // Activar animación real de esqueleto (Run / Walk / Idle) y postura agachada
+      jugadorLocal.scale.y = THREE.MathUtils.lerp(jugadorLocal.scale.y, agachado ? 0.72 : 1.0, 0.25);
+      if (rapidezActual > 0.19) cambiarAnimacionOperador(jugadorLocal, "Run");
+      else if (rapidezActual > 0.02) cambiarAnimacionOperador(jugadorLocal, "Walk");
+      else cambiarAnimacionOperador(jugadorLocal, "Idle");
+
       if (armaPrimeraPersona) {
-        const targetWeaponX = apuntandoADS ? 0.0 : 0.24;
-        const targetWeaponY = apuntandoADS ? -0.15 : -0.22 + Math.sin(pasoAnim * 2) * 0.008;
-        const targetWeaponZ = apuntandoADS ? -0.36 : -0.45;
+        const targetWeaponX = apuntandoADS ? 0.0 : 0.22;
+        const targetWeaponY = apuntandoADS ? -0.14 : -0.2 + Math.sin(pasoAnim * 2) * 0.007;
+        const targetWeaponZ = apuntandoADS ? -0.34 : -0.42;
         armaPrimeraPersona.position.x = THREE.MathUtils.lerp(armaPrimeraPersona.position.x, targetWeaponX, 0.25);
         armaPrimeraPersona.position.y = THREE.MathUtils.lerp(armaPrimeraPersona.position.y, targetWeaponY, 0.25);
         armaPrimeraPersona.position.z = THREE.MathUtils.lerp(armaPrimeraPersona.position.z, targetWeaponZ, 0.22);
@@ -1448,16 +1517,17 @@
           const ang = Math.atan2(-dxB, -dzB);
           bot.mesh.rotation.y = ang;
 
-          if (minDist > 11) {
+          if (minDist > 12) {
             bot.mesh.position.x += Math.sin(-ang) * 0.075;
             bot.mesh.position.z += Math.cos(-ang) * -0.075;
-            animarExtremidades(bot.mesh, 0.08, false, false);
+            cambiarAnimacionOperador(bot.mesh, "Walk");
           } else {
-            animarExtremidades(bot.mesh, 0, false, false);
+            cambiarAnimacionOperador(bot.mesh, "Idle");
           }
 
           if (minDist < 28 && bot.cooldown <= 0) {
             bot.cooldown = 55 + Math.floor(Math.random() * 40);
+            mostrarFogonazo(bot.mesh.getObjectByName("arma"));
             const origB = bot.mesh.position.clone().add(new THREE.Vector3(0, 1.3, 0));
             const dirB = objetivoPos.clone().sub(bot.mesh.position).normalize();
             lanzarBala(origB, dirB, bot.nombre, bot.bando, 14, bot.bando === "aliado" ? 0x38bdf8 : 0xff4500);
@@ -1470,7 +1540,8 @@
         const prevPos = r.mesh.position.clone();
         r.mesh.position.lerp(new THREE.Vector3(r.tx, r.ty, r.tz), 0.25);
         r.mesh.rotation.y = r.rotY;
-        animarExtremidades(r.mesh, r.mesh.position.distanceTo(prevPos), false, false);
+        const velRem = r.mesh.position.distanceTo(prevPos);
+        cambiarAnimacionOperador(r.mesh, velRem > 0.02 ? "Run" : "Idle");
       }
 
       for (let i = proyectiles.length - 1; i >= 0; i--) {
@@ -1479,7 +1550,7 @@
         p.vida--;
 
         for (const bot of bots) {
-          if (bot.bando !== p.bando && p.mesh.position.distanceTo(bot.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0))) < 0.9) {
+          if (bot.bando !== p.bando && p.mesh.position.distanceTo(bot.mesh.position.clone().add(new THREE.Vector3(0, 1.0, 0))) < 0.9) {
             p.vida = 0;
             bot.hp -= p.dano;
             if (bot.hp <= 0) {
@@ -1502,7 +1573,7 @@
           }
         }
 
-        if (p.bando === "enemigo" && p.mesh.position.distanceTo(jugadorLocal.position.clone().add(new THREE.Vector3(0, agachado ? 0.8 : 1.1, 0))) < 0.85) {
+        if (p.bando === "enemigo" && p.mesh.position.distanceTo(jugadorLocal.position.clone().add(new THREE.Vector3(0, agachado ? 0.75 : 1.05, 0))) < 0.85) {
           p.vida = 0;
           miHp -= p.dano;
           document.getElementById("hud-hp").style.width = Math.max(0, miHp) + "%";
@@ -1519,18 +1590,16 @@
         if (p.vida <= 0) { scene.remove(p.mesh); proyectiles.splice(i, 1); }
       }
 
-      // Zoom suave (FOV) al apuntar con mira o esprintar
-      const targetFov = apuntandoADS ? 48 : (sprintActivo && rapidezActual > 0.18 ? 76 : 68);
+      const targetFov = apuntandoADS ? 46 : (sprintActivo && rapidezActual > 0.18 ? 74 : 65);
       camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 0.2);
       camera.updateProjectionMatrix();
 
-      // Cámara 3ra Persona (sobre hombro táctico) vs 1ra Persona
-      const alturaCam = agachado ? 1.15 : 1.65;
+      const alturaCam = agachado ? 1.15 : 1.62;
       if (vistaCamara === "3ra") {
-        const distCam = apuntandoADS ? 2.1 : 3.7;
+        const distCam = apuntandoADS ? 2.0 : 3.5;
         const hombroX = apuntandoADS ? Math.cos(yaw) * 0.55 : Math.cos(yaw) * 0.35;
         const hombroZ = apuntandoADS ? -Math.sin(yaw) * 0.55 : -Math.sin(yaw) * 0.35;
-        const offset = new THREE.Vector3(Math.sin(yaw) * distCam + hombroX, (agachado ? 1.75 : 2.25) - pitch * 1.5, Math.cos(yaw) * distCam + hombroZ);
+        const offset = new THREE.Vector3(Math.sin(yaw) * distCam + hombroX, (agachado ? 1.65 : 2.15) - pitch * 1.5, Math.cos(yaw) * distCam + hombroZ);
         camera.position.lerp(jugadorLocal.position.clone().add(offset), 0.25);
         camera.lookAt(jugadorLocal.position.clone().add(new THREE.Vector3(-Math.sin(yaw) * 6, alturaCam + pitch * 4, -Math.cos(yaw) * 6)));
       } else {
