@@ -510,9 +510,9 @@
       const msg = document.getElementById("usuario-disponible-msg");
       const nombre = input.value.trim();
 
-      if (nombre.length < 3) {
+      if (!/^[A-Za-z0-9_]{3,16}$/.test(nombre)) {
         input.classList.remove("valid", "invalid");
-        msg.textContent = "Escribe al menos 3 caracteres.";
+        msg.textContent = "Usa de 3 a 16 letras, números o guion bajo.";
         msg.className = "user-check-msg txt-info";
         usuarioDisponible = false;
         return;
@@ -522,8 +522,14 @@
       msg.className = "user-check-msg txt-info";
 
       timerCheckUser = setTimeout(async () => {
-        const { data } = await sb.from("perfiles").select("gamertag").ilike("gamertag", nombre);
-        if (data && data.length > 0) {
+        // Con la base protegida solo responde la función; la consulta directa queda de respaldo.
+        const libre = await sb.rpc("gamertag_disponible", { nombre });
+        let ocupado = libre.data === false;
+        if (libre.error) {
+          const { data } = await sb.from("perfiles").select("gamertag").ilike("gamertag", nombre);
+          ocupado = !!data && data.length > 0;
+        }
+        if (ocupado) {
           input.classList.remove("valid");
           input.classList.add("invalid");
           msg.textContent = "✖ Este usuario no está disponible";

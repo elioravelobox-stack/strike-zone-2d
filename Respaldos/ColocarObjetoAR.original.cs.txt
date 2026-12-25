@@ -1,0 +1,39 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.XR.ARFoundation;
+using UnityEngine.XR.ARSubsystems;
+
+public class ColocarObjetoAR : MonoBehaviour
+{
+    [Header("Componentes AR")]
+    public ARRaycastManager raycastManager;
+    public GameObject objeto3DPrefab;
+
+    private GameObject objetoInstanciado;
+    private static List<ARRaycastHit> hits = new List<ARRaycastHit>();
+
+    void Update()
+    {
+        if (Input.touchCount == 0)
+            return;
+
+        Touch toque = Input.GetTouch(0);
+
+        if (toque.phase == TouchPhase.Began)
+        {
+            if (raycastManager.Raycast(toque.position, hits, TrackableType.PlaneWithinPolygon))
+            {
+                Pose poseImpacto = hits[0].pose;
+
+                if (objetoInstanciado == null)
+                {
+                    objetoInstanciado = Instantiate(objeto3DPrefab, poseImpacto.position, poseImpacto.rotation);
+                }
+                else
+                {
+                    objetoInstanciado.transform.position = poseImpacto.position;
+                }
+            }
+        }
+    }
+}
