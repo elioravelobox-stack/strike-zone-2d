@@ -8,18 +8,20 @@ namespace LightWars.Vision
     {
         public const int Persona = 0;
         const int ValoresPorCasilla = 85;
-        const float ConfianzaMinima = 0.3f;
+        const float ConfianzaMinima = 0.25f;
 
         // Se apunta con la mano: se admite rozar el borde del cuerpo.
         const float Margen = 0.12f;
 
         static readonly int[] Pasos = { 8, 16, 32 };
 
-        public static Rect? PersonaEnCentro(ReadOnlySpan<float> salida, int lado) =>
-            Mejor(salida, lado, Persona, new Vector2(lado, lado) / 2f)?.caja;
+        /// <param name="margenMinimo">Píxeles que se admiten fuera del cuerpo, para rivales lejanos y muy finos.</param>
+        public static Rect? PersonaEnCentro(ReadOnlySpan<float> salida, int lado, float margenMinimo = 0f) =>
+            Mejor(salida, lado, Persona, new Vector2(lado, lado) / 2f, margenMinimo)?.caja;
 
         /// <summary>Objeto de esa clase con más confianza que contiene el punto.</summary>
-        public static (Rect caja, float confianza)? Mejor(ReadOnlySpan<float> salida, int lado, int clase, Vector2 punto)
+        public static (Rect caja, float confianza)? Mejor(ReadOnlySpan<float> salida, int lado, int clase, Vector2 punto,
+            float margenMinimo = 0f)
         {
             (Rect, float)? mejor = null;
             var maxima = ConfianzaMinima;
@@ -42,7 +44,8 @@ namespace LightWars.Vision
                         var caja = new Rect(
                             (salida[i] + columna) * paso - ancho / 2f,
                             (salida[i + 1] + fila) * paso - alto / 2f, ancho, alto);
-                        var amplia = new Rect(caja.x - ancho * Margen, caja.y, ancho * (1f + 2f * Margen), alto);
+                        var margen = Mathf.Max(ancho * Margen, margenMinimo);
+                        var amplia = new Rect(caja.x - margen, caja.y, ancho + 2f * margen, alto);
                         if (!amplia.Contains(punto))
                             continue;
 

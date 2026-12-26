@@ -10,6 +10,7 @@ namespace LightWars.AR
     public sealed class CamaraTrasera
     {
         const string PrefUltima = "lightwars_camara";
+        const string PrefSinDetalle = "lightwars_camara_sin_detalle";
         const float SegundosPorIntento = 2.5f;
 
         // Una imagen de verdad, aunque sea de noche, tiene algo de ruido. El negro defectuoso no.
@@ -17,6 +18,7 @@ namespace LightWars.AR
 
         // El último deja que el teléfono elija su propio tamaño.
         static readonly Vector2Int[] Tamanos = { new(1280, 720), new(640, 480), Vector2Int.zero };
+        static readonly Vector2Int TamanoDetallado = new(1920, 1080);
 
         readonly List<(string nombre, Vector2Int tamano)> intentos;
         Color32[] pixeles;
@@ -34,7 +36,8 @@ namespace LightWars.AR
         CamaraTrasera(List<(string, Vector2Int)> intentos) => this.intentos = intentos;
 
         /// <summary>Null si el teléfono no tiene cámara trasera.</summary>
-        public static CamaraTrasera Abrir()
+        /// <param name="masDetalle">Prueba primero en Full HD, salvo que ya se sepa que este teléfono no puede.</param>
+        public static CamaraTrasera Abrir(bool masDetalle)
         {
             var nombres = new List<string>();
             foreach (var dispositivo in WebCamTexture.devices)
@@ -45,7 +48,10 @@ namespace LightWars.AR
             if (nombres.Count == 0)
                 return null;
 
-            var camara = new CamaraTrasera(Ordenar(nombres, PlayerPrefs.GetString(PrefUltima, "")));
+            var intentos = Ordenar(nombres, PlayerPrefs.GetString(PrefUltima, ""));
+            if (masDetalle && PlayerPrefs.GetInt(PrefSinDetalle, 0) == 0)
+                intentos.Insert(0, (intentos[0].nombre, TamanoDetallado));
+            var camara = new CamaraTrasera(intentos);
             camara.Encender();
             return camara;
         }
@@ -80,8 +86,13 @@ namespace LightWars.AR
             if (luz >= LuzMinima)
             {
                 confirmada = true;
-                PlayerPrefs.SetString(PrefUltima, Clave(intentos[intento]));
-                PlayerPrefs.Save();
+                if (intentos[intento].tamano != TamanoDetallado)
+                {
+                    PlayerPrefs.SetString(PrefUltima, Clave(intentos[intento]));
+                    if (intentos[0].tamano == TamanoDetallado)
+                        PlayerPrefs.SetInt(PrefSinDetalle, 1);
+                    PlayerPrefs.Save();
+                }
                 return false;
             }
 

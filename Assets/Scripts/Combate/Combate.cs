@@ -40,7 +40,7 @@ namespace LightWars.Combate
             derribados = 0;
             finAyuda = 0f;
 
-            arma = Arma.Crear(camara.transform, materialBase, datosArma);
+            arma = Arma.Crear(camara.transform, datosArma);
             hud = new GameObject("HudCombate").AddComponent<HudCombate>();
             hud.MostrarArma(datosArma.Nombre);
             hud.AlRecargar = arma.Recargar;

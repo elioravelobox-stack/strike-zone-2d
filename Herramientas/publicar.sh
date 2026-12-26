@@ -1,0 +1,35 @@
+#!/bin/bash
+# Publica Builds/JuegoAR.apk en la rama "apk" y avisa a la app de que hay versión nueva.
+# Uso, desde la carpeta del proyecto y con los cambios ya guardados en main: bash Herramientas/publicar.sh
+#
+# version.json apunta al APK de un commit concreto: así, aunque GitHub tarde unos minutos en refrescar el
+# enlace de siempre, el botón "Actualizar" de la app nunca descarga la versión vieja.
+set -e
+REPO=elioravelobox-stack/strike-zone-2d
+APK=Builds/JuegoAR.apk
+FIRMA=$'\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>'
+
+version=$(sed -n 's/^  bundleVersion: //p' ProjectSettings/ProjectSettings.asset | tr -d '\r')
+git fetch -q origin
+if [ "$(git rev-parse origin/apk)" != "$(git rev-parse refs/heads/apk)" ] || [ -n "$(git log --oneline main..origin/main)" ]; then
+  echo "GitHub tiene cambios que faltan aquí. No se publica nada."
+  exit 1
+fi
+
+# guardar <mensaje> <contenido de la rama>: añade un commit a la rama apk sin tocar los archivos del proyecto.
+guardar() {
+  local arbol
+  arbol=$(printf "$2" | git mktree)
+  git update-ref refs/heads/apk "$(git commit-tree "$arbol" -p refs/heads/apk -m "$1$FIRMA")"
+}
+
+apk=$(git hash-object -w --no-filters "$APK")
+json_viejo=$(git rev-parse -q --verify refs/heads/apk:version.json || true)
+guardar "APK $version" "100644 blob $apk\tJuegoAR.apk\n${json_viejo:+100644 blob $json_viejo\tversion.json\n}"
+
+url="https://raw.githubusercontent.com/$REPO/$(git rev-parse refs/heads/apk)/JuegoAR.apk"
+json=$(printf '{"version":"%s","apk":"%s","bytes":%s}\n' "$version" "$url" "$(stat -c %s "$APK")" | git hash-object -w --stdin)
+guardar "Anuncia la versión $version" "100644 blob $apk\tJuegoAR.apk\n100644 blob $json\tversion.json\n"
+
+git push origin main apk
+git show refs/heads/apk:version.json

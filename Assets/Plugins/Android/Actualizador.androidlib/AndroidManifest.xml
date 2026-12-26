@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Deja que la app abra el instalador de Android con el APK nuevo que descarga BotonActualizar.
+     Google Play no lo permite: si se publica ahí, hay que quitar esta carpeta y ese botón. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.elioravelobox.juegoar.actualizador">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <application>
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.actualizador"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/rutas_actualizador" />
+        </provider>
+    </application>
+</manifest>

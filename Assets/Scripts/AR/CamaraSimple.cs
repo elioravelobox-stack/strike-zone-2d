@@ -48,7 +48,8 @@ namespace LightWars.AR
         public bool Encender(bool seguirGiro)
         {
             Apagar();
-            trasera = CamaraTrasera.Abrir();
+            // Con más detalle se reconoce a un rival más lejos; para practicar solo haría ir más lento al teléfono.
+            trasera = CamaraTrasera.Abrir(masDetalle: !seguirGiro);
             if (trasera == null)
                 return false;
 
@@ -80,15 +81,15 @@ namespace LightWars.AR
                 InputSystem.DisableDevice(Accelerometer.current);
         }
 
-        /// <summary>Copia el cuadrado central de lo que se ve, derecho. Devuelve false si aún no hay imagen.</summary>
-        public bool FotografiarCentro(Color32[] destino)
+        /// <summary>Copia el centro de lo que se ve, derecho y ampliado. Devuelve false si aún no hay imagen.</summary>
+        public bool FotografiarCentro(Color32[] destino, float zoom)
         {
             if (!encendida || !trasera.Leer(out var pixeles))
                 return false;
 
             var video = trasera.Video;
             Recorte.CuadrarCentro(pixeles, video.width, video.height, video.videoRotationAngle,
-                video.videoVerticallyMirrored, destino, DetectorPersonas.Lado);
+                video.videoVerticallyMirrored, destino, DetectorPersonas.Lado, zoom, promediar: true);
             return true;
         }
 

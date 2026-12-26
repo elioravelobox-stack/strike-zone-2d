@@ -5,19 +5,15 @@ namespace LightWars.Combate
     /// <summary>Arma en primera persona: munición, cadencia, recarga, retroceso, fogonazo y sonido.</summary>
     public sealed class Arma : MonoBehaviour
     {
-        const float SegundosDeFogonazo = 0.05f;
-
         // Suficientes para que un disparo no corte el eco del anterior.
-        const int Altavoces = 4;
+        const int Altavoces = 6;
 
         // En vertical la cámara ve poco a los lados: el arma va cerca del centro, algo girada para que se vea de perfil.
-        static readonly Vector3 Reposo = new(0.085f, -0.13f, 0.44f);
-        const float GiroDeReposo = -11f;
+        static readonly Vector3 Reposo = new(0.09f, -0.17f, 0.45f);
+        const float GiroDeReposo = -7f;
 
         readonly AudioSource[] altavoces = new AudioSource[Altavoces];
         ModeloArma modelo;
-        Material fuego;
-        GameObject fogonazo;
         AudioClip sonidoDisparo;
         AudioClip sonidoRecarga;
         int siguienteAltavoz;
@@ -29,13 +25,12 @@ namespace LightWars.Combate
         public int Balas { get; private set; }
         public bool Recargando { get; private set; }
 
-        public static Arma Crear(Transform camara, Material materialBase, DatosArma datos)
+        public static Arma Crear(Transform camara, DatosArma datos)
         {
             var arma = new GameObject("Arma").AddComponent<Arma>();
             arma.transform.SetParent(camara, false);
-            arma.transform.localPosition = Reposo;
-            arma.transform.localRotation = Quaternion.Euler(0f, GiroDeReposo, 0f);
-            arma.Construir(materialBase, datos);
+            arma.Construir(datos);
+            arma.Colocar();
             return arma;
         }
 
@@ -48,7 +43,7 @@ namespace LightWars.Combate
             ultimoDisparo = Time.time;
             Balas--;
             retroceso = Datos.Retroceso;
-            fogonazo.transform.localRotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 90f));
+            modelo.GirarFogonazo();
             Sonar(sonidoDisparo, Random.Range(0.96f, 1.04f));
             if (Balas == 0)
                 Recargar();
@@ -73,28 +68,30 @@ namespace LightWars.Combate
             }
 
             retroceso = Mathf.MoveTowards(retroceso, 0f, Time.deltaTime * 8f);
-            fogonazo.SetActive(Time.time < ultimoDisparo + SegundosDeFogonazo);
-
-            // Al recargar, el arma baja y vuelve a subir.
-            var bajada = Recargando ? Mathf.Sin(Mathf.PI * (finRecarga - Time.time) / Datos.SegundosDeRecarga) : 0f;
-            transform.localPosition = Reposo + new Vector3(0f, -0.08f * bajada, -0.03f * retroceso);
-            transform.localRotation = Quaternion.Euler(-4f * retroceso + 35f * bajada, GiroDeReposo, 0f);
+            Colocar();
         }
 
-        void OnDestroy()
+        void Colocar()
         {
-            modelo.Soltar();
-            Destroy(fuego);
+            float? recarga = Recargando ? 1f - (finRecarga - Time.time) / Datos.SegundosDeRecarga : null;
+            modelo.Mover(Time.time - ultimoDisparo, recarga);
+
+            // Al recargar, el arma se ladea para enseñar el cargador y da un tirón al montarla.
+            var ladeo = recarga == null ? 0f
+                : ModeloArma.Tramo(recarga.Value, 0f, 0.14f) - ModeloArma.Tramo(recarga.Value, 0.86f, 1f);
+            var tiron = recarga == null ? 0f
+                : ModeloArma.Tramo(recarga.Value, 0.74f, 0.8f) - ModeloArma.Tramo(recarga.Value, 0.8f, 0.9f);
+            transform.localPosition = Reposo
+                + new Vector3(-0.02f, 0.03f, -0.02f) * ladeo + Vector3.back * (0.03f * retroceso + 0.02f * tiron);
+            transform.localRotation = Quaternion.Euler(
+                -4f * retroceso - 14f * ladeo + 4f * tiron, GiroDeReposo - 8f * ladeo, 24f * ladeo);
         }
 
-        void Construir(Material materialBase, DatosArma datos)
+        void Construir(DatosArma datos)
         {
             Datos = datos;
             Balas = datos.Cargador;
-            modelo = new ModeloArma(transform, materialBase, datos.Clave);
-            fuego = Bloques.Pintar(materialBase, new Color(1f, 0.85f, 0.35f));
-            fogonazo = Bloques.Cubo(transform, "Fogonazo", modelo.Boca, new Vector3(0.04f, 0.04f, 0.03f), fuego);
-            fogonazo.SetActive(false);
+            modelo = new ModeloArma(transform, datos.Clave);
 
             for (var i = 0; i < Altavoces; i++)
             {

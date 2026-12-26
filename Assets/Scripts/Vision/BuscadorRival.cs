@@ -6,20 +6,31 @@ namespace LightWars.Vision
 {
     /// <summary>
     /// Mira continuamente el centro de la cámara y dice a qué rival se apunta:
-    /// primero busca una persona y luego compara el color de su camiseta.
+    /// primero busca una persona y luego compara el color de su camiseta. Para alcanzar lejos amplía el
+    /// centro de la imagen, y se queda en la ampliación en la que mejor se ve a quien está en la mira.
     /// </summary>
     public sealed class BuscadorRival : MonoBehaviour
     {
         const float SegundosMinimosValido = 0.35f;
         const float PresenciaMinima = 0.25f;
 
+        static readonly float[] Ampliaciones = { 1f, 2f, 4f };
+
+        // Parte de la imagen que ocupa el cuerpo: por debajo conviene ampliar más, y por encima, menos.
+        const float CuerpoPequeno = 0.4f;
+        const float CuerpoGrande = 0.9f;
+
+        // Lo que puede temblar la mano, en píxeles de la imagen sin ampliar. Son unos 0,7 grados.
+        const float MargenDePulso = 6f;
+
         readonly Color32[] imagen = new Color32[DetectorPersonas.Lado * DetectorPersonas.Lado];
         IDetectorPersonas detector;
-        Func<Color32[], bool> fotografiar;
+        Func<Color32[], float, bool> fotografiar;
         Func<EstadoSala> leerSala;
         string yoId;
         string rivalId;
         float validoHasta;
+        int nivel;
         bool ocupado;
 
         /// <summary>Id del rival vivo que está en la mira, o null.</summary>
@@ -28,8 +39,12 @@ namespace LightWars.Vision
         /// <summary>Cuánto tardó el último análisis, para saber si el teléfono va sobrado.</summary>
         public int Milisegundos { get; private set; }
 
-        /// <param name="fotografiar">Copia el centro de la cámara. Devuelve false si aún no hay imagen.</param>
-        public void Iniciar(IDetectorPersonas detector, Func<Color32[], bool> fotografiar, Func<EstadoSala> leerSala, string yoId)
+        /// <summary>Cuánto se amplía ahora el centro de la imagen.</summary>
+        public float Ampliacion => Ampliaciones[nivel];
+
+        /// <param name="fotografiar">Copia el centro de la cámara con esa ampliación. Devuelve false si aún no hay imagen.</param>
+        public void Iniciar(IDetectorPersonas detector, Func<Color32[], float, bool> fotografiar,
+            Func<EstadoSala> leerSala, string yoId)
         {
             this.detector = detector;
             this.fotografiar = fotografiar;
@@ -48,15 +63,16 @@ namespace LightWars.Vision
             ocupado = true;
             try
             {
-                if (!fotografiar(imagen))
+                if (!fotografiar(imagen, Ampliacion))
                     return;
 
                 var inicio = Time.unscaledTime;
-                var persona = await detector.BuscarEnCentroAsync(imagen);
+                var persona = await detector.BuscarEnCentroAsync(imagen, MargenDePulso * Ampliacion);
                 if (this == null)
                     return;
                 var duracion = Time.unscaledTime - inicio;
                 Milisegundos = Mathf.RoundToInt(duracion * 1000f);
+                nivel = SiguienteNivel(nivel, persona?.height / DetectorPersonas.Lado);
 
                 var rival = persona == null ? null : Reconocer(imagen, persona.Value, leerSala(), yoId);
                 if (rival == null)
@@ -77,6 +93,18 @@ namespace LightWars.Vision
                 if (this == null)
                     detector.Dispose();
             }
+        }
+
+        /// <summary>Qué ampliación usar en el próximo análisis.</summary>
+        /// <param name="cuerpo">Parte del alto de la imagen que ocupa la persona, o null si no se vio a nadie.</param>
+        public static int SiguienteNivel(int nivel, float? cuerpo)
+        {
+            // Nadie en la mira: se alternan las dos primeras, que juntas ven a cualquiera de cerca y de lejos.
+            if (cuerpo == null)
+                return nivel == 1 ? 0 : 1;
+            if (cuerpo < CuerpoPequeno)
+                return Mathf.Min(nivel + 1, Ampliaciones.Length - 1);
+            return cuerpo > CuerpoGrande ? Mathf.Max(nivel - 1, 0) : nivel;
         }
 
         void OnDestroy()

@@ -9,7 +9,8 @@ namespace LightWars.Vision
     public interface IDetectorPersonas : IDisposable
     {
         /// <summary>Recuadro en píxeles, con el origen arriba a la izquierda, o null si no hay nadie en el centro.</summary>
-        Task<Rect?> BuscarEnCentroAsync(Color32[] imagen);
+        /// <param name="margen">Píxeles que puede fallar la puntería a los lados del cuerpo.</param>
+        Task<Rect?> BuscarEnCentroAsync(Color32[] imagen, float margen);
     }
 
     /// <summary>Detector YOLOX-nano dentro del teléfono: las imágenes no salen de él.</summary>
@@ -28,22 +29,23 @@ namespace LightWars.Vision
             trabajador = new Worker(modelo, BackendType.CPU);
         }
 
-        public async Task<Rect?> BuscarEnCentroAsync(Color32[] imagen)
+        public async Task<Rect?> BuscarEnCentroAsync(Color32[] imagen, float margen)
         {
             using var salida = await AnalizarAsync(imagen);
-            return LectorYolox.PersonaEnCentro(salida.AsReadOnlySpan(), Lado);
+            return LectorYolox.PersonaEnCentro(salida.AsReadOnlySpan(), Lado, margen);
         }
 
         internal async Task<Tensor<float>> AnalizarAsync(Color32[] imagen)
         {
             // El modelo espera azul, verde y rojo por separado, con valores de 0 a 255.
             const int plano = Lado * Lado;
+            var aclarado = Recorte.Aclarado(imagen);
             for (var i = 0; i < plano; i++)
             {
                 var pixel = imagen[i];
-                canales[i] = pixel.b;
-                canales[plano + i] = pixel.g;
-                canales[2 * plano + i] = pixel.r;
+                canales[i] = Mathf.Min(pixel.b * aclarado, 255f);
+                canales[plano + i] = Mathf.Min(pixel.g * aclarado, 255f);
+                canales[2 * plano + i] = Mathf.Min(pixel.r * aclarado, 255f);
             }
 
             entrada.Upload(canales);

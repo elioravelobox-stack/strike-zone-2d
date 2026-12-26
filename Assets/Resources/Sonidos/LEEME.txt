@@ -1,2 +1,11 @@
-Sonidos originales del proyecto, creados por síntesis con Herramientas/sonidos-armas.js.
-No usan grabaciones de terceros.
+Sonidos de las armas, hechos con grabaciones reales de dominio público (CC0) de OpenGameArt.
+Los mezcla Herramientas/sonidos-armas.js.
+
+Disparos: The Free Firearm Sound Library, de Ben Jaszczak, Brian Nelson, Kevin Heras y Matthew Nanney.
+  https://opengameart.org/content/the-free-firearm-sound-library
+  ak47: AK-47.  m4: AR-15.  uzi: subfusil de 9 mm Carl Gustav M45.  escopeta: Benelli Nova.  rifle: Tikka T3.
+
+Recargas:
+  https://opengameart.org/content/gun-reload-sounds            (SpringySpringo)
+  https://opengameart.org/content/handgun-reload-sound-effect  (zer0_sol)
+  https://opengameart.org/content/shotgun-reload-sound-effects

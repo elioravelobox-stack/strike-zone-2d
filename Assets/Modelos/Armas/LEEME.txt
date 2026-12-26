@@ -1,0 +1,13 @@
+Modelos de las armas. Todos los originales son de dominio público (CC0) y se descargaron de OpenGameArt:
+
+ak47      "AK", de loafbrr:                          https://opengameart.org/content/ak
+m4        "M4A1 Assault Rifle", de 3dmodelscc0.com:  https://opengameart.org/content/m4a1-assault-rifle
+uzi       "Micro Uzi - Untextured":                  https://opengameart.org/content/micro-uzi-untextured
+escopeta  "Shotgun" (Remington 870):                 https://opengameart.org/content/shotgun-1
+rifle     "Various Small Arms" (G3A3):               https://opengameart.org/content/various-small-arms-assault-rifles-sniper-pistol
+
+Cambios: la uzi, la escopeta y el rifle no traían pintura; se les hizo aquí, con sombras y desgaste.
+A la AK se le oscureció la madera. fogonazo.png se creó para el juego.
+
+*_color: color.  *_metal: metal en RGB y brillo en el canal alfa.  *_relieve: relieve.
+Los materiales (.mat) y los prefabs de Assets/Resources/Armas los crea el menú LightWars > Preparar armas.

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solo se comparte la carpeta de las descargas, que está dentro de la caché de la app. -->
+<paths>
+    <external-cache-path name="externa" path="actualizacion/" />
+    <cache-path name="interna" path="actualizacion/" />
+</paths>

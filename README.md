@@ -8,5 +8,6 @@ Dos versiones del juego que comparten cuentas y amigos en Supabase:
   - Compilar: menú **LightWars > Compilar APK**. Con ARCore detecta el suelo; en los demás teléfonos usa la cámara normal y el sensor de giro.
   - Salas de hasta 6 amigos, último en pie: la cámara reconoce a la persona y el color de su camiseta. El detector es YOLOX-nano (Apache 2.0) y corre en el teléfono; las imágenes no se envían.
   - Sin giroscopio, el giro se mide con el movimiento de la imagen de la cámara.
-  - Armas: se ganan con logros (drones, partidas, eliminaciones y victorias) que lleva el servidor. Sus sonidos y la música son originales, creados con los programas de `Herramientas/`.
+  - Armas: se ganan con logros (drones, partidas, eliminaciones y victorias) que lleva el servidor. Los modelos y los sonidos salen de obras de dominio público (créditos en `Assets/Modelos/Armas/LEEME.txt` y `Assets/Resources/Sonidos/LEEME.txt`); la música es original.
+  - Actualizaciones: la app consulta `version.json` en la rama `apk` y ofrece instalar la versión nueva con un botón. Lo publica `Herramientas/publicar.sh`. Google Play no permite que una app se actualice sola: antes de subirla allí hay que quitar `BotonActualizar` y `Assets/Plugins/Android/Actualizador.androidlib`.
   - Base de datos: ejecutar en orden los archivos de `supabase/`.

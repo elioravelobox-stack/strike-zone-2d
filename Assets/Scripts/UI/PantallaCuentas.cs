@@ -57,11 +57,15 @@ namespace LightWars.UI
             armas = gameObject.AddComponent<ControlArmas>();
             armas.Iniciar(backend);
             musica = gameObject.AddComponent<MusicaLobby>();
-            musica.Iniciar(() => !vistaAR.activeSelf && sala.Sala is not { Jugando: true });
+            musica.Iniciar(EnLobby);
             ConstruirInterfaz();
+            gameObject.AddComponent<BotonActualizar>().Iniciar(ui, EnLobby);
             MostrarPanel(false);
             sala.AlCambiar += AlCambiarSala;
         }
+
+        // Si se ven los menús, y no la cámara.
+        bool EnLobby() => !vistaAR.activeSelf && sala.Sala is not { Jugando: true };
 
         void AlCambiarSala()
         {
