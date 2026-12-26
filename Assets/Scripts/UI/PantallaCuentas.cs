@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using LightWars.AR;
 using LightWars.Backend;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -23,6 +24,7 @@ namespace LightWars.UI
         static readonly Color Conectado = new(0.35f, 0.85f, 0.5f);
 
         BackendJuego backend;
+        VistaAR camaraAR;
         Font fuente;
         CanvasGroup grupo;
         GameObject menu;
@@ -47,6 +49,7 @@ namespace LightWars.UI
             if (backend == null)
                 backend = new GameObject("BackendJuego").AddComponent<BackendJuego>();
 
+            camaraAR = FindAnyObjectByType<VistaAR>();
             fuente = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             ConstruirInterfaz();
             MostrarPanel(false);
@@ -159,11 +162,28 @@ namespace LightWars.UI
             }
         }
 
-        Task MostrarARAsync(bool visible)
+        async Task AbrirARAsync()
+        {
+            var problema = camaraAR == null
+                ? "Falta usar el menú LightWars > Preparar escena."
+                : await camaraAR.AbrirAsync();
+            if (problema == null)
+                MostrarAR(true);
+            else
+                aviso.text = problema;
+        }
+
+        Task CerrarARAsync()
+        {
+            camaraAR.Cerrar();
+            MostrarAR(false);
+            return Task.CompletedTask;
+        }
+
+        void MostrarAR(bool visible)
         {
             menu.SetActive(!visible);
             vistaAR.SetActive(visible);
-            return Task.CompletedTask;
         }
 
         /// <summary>Ejecuta una acción de red, evita toques dobles y muestra el error si lo hay.</summary>
@@ -318,7 +338,7 @@ namespace LightWars.UI
             busqueda.GetComponent<LayoutElement>().flexibleWidth = 1;
             Boton(barra.transform, "Buscar", Acento, BuscarAsync, ancho: 220);
             lista = ListaDesplazable(panelSocial.transform);
-            Boton(panelSocial.transform, "Entrar a AR", Acento, () => MostrarARAsync(true));
+            Boton(panelSocial.transform, "Entrar a AR", Acento, AbrirARAsync);
             Boton(panelSocial.transform, "Cerrar sesión", Secundario, SalirAsync);
 
             vistaAR = Contenedor(lienzo.transform, "VistaAR", vertical: false);
@@ -326,7 +346,7 @@ namespace LightWars.UI
             var bordes = vistaAR.GetComponent<HorizontalLayoutGroup>();
             bordes.padding = new RectOffset(40, 40, 40, 40);
             bordes.childAlignment = TextAnchor.UpperLeft;
-            Boton(vistaAR.transform, "Volver", Secundario, () => MostrarARAsync(false), ancho: 220);
+            Boton(vistaAR.transform, "Volver", Secundario, CerrarARAsync, ancho: 220);
             vistaAR.SetActive(false);
         }
 

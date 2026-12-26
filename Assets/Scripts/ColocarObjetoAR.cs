@@ -43,7 +43,7 @@ public class ColocarObjetoAR : MonoBehaviour
     }
 
     // Evita colocar el objeto al pulsar un botón o con el menú abierto.
-    static bool TocaInterfaz(Vector2 posicion)
+    public static bool TocaInterfaz(Vector2 posicion)
     {
         EventSystem eventos = EventSystem.current;
         if (eventos == null)

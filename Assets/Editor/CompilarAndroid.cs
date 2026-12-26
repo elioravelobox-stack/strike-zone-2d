@@ -4,6 +4,7 @@ using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
+using UnityEditor.XR.ARCore;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -74,6 +75,14 @@ namespace LightWars.EditorTools
 
             // La interfaz está diseñada en vertical.
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
+            // Opcional: la app también se instala y funciona en teléfonos sin ARCore.
+            var arcore = ARCoreSettings.GetOrCreateSettings();
+            arcore.requirement = ARCoreSettings.Requirement.Optional;
+            arcore.depth = ARCoreSettings.Requirement.Optional;
+            EditorUtility.SetDirty(arcore);
+
+            // ARMv7 cubre los teléfonos económicos con Android de 32 bits.
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64;
             // Con Vulkan, ARCore exige Android 10. OpenGL ES 3 permite llegar hasta Android 8.
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
             PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3 });
