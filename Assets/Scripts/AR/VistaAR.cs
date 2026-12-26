@@ -21,6 +21,9 @@ namespace LightWars.AR
         [SerializeField] CamaraSimple camaraSimple;
 
         bool? usaARCore;
+        Combate.Combate combate;
+
+        void Awake() => combate = gameObject.AddComponent<Combate.Combate>();
 
         /// <summary>Devuelve null si se abrió, o el mensaje para el jugador si no se pudo.</summary>
         public async Task<string> AbrirAsync()
@@ -31,22 +34,27 @@ namespace LightWars.AR
             usaARCore ??= await ARCoreListoAsync();
             Debug.Log("Vista AR con " + (usaARCore.Value ? "ARCore" : "cámara y sensor de giro"));
 
-            if (!usaARCore.Value)
-            {
-                var prefab = origenAR.GetComponent<ColocarObjetoAR>().objeto3DPrefab;
-                if (!camaraSimple.Encender(prefab))
-                    return "No se encontró la cámara trasera.";
-            }
+            if (!usaARCore.Value && !camaraSimple.Encender())
+                return "No se encontró la cámara trasera.";
 
             camaraSimple.gameObject.SetActive(!usaARCore.Value);
             sesionAR.SetActive(usaARCore.Value);
             origenAR.SetActive(usaARCore.Value);
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
+
+            // Tocar la pantalla ahora dispara; colocar objetos queda apagado durante el combate.
+            var colocador = origenAR.GetComponent<ColocarObjetoAR>();
+            colocador.enabled = false;
+            var camara = usaARCore.Value
+                ? origenAR.GetComponentInChildren<Camera>()
+                : camaraSimple.GetComponent<Camera>();
+            combate.Iniciar(camara, colocador.objeto3DPrefab.GetComponent<MeshRenderer>().sharedMaterial);
             return null;
         }
 
         public void Cerrar()
         {
+            combate.Detener();
             sesionAR.SetActive(false);
             origenAR.SetActive(false);
             camaraSimple.Apagar();

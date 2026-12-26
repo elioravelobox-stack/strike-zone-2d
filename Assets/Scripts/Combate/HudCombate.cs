@@ -1,0 +1,123 @@
+using System;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace LightWars.Combate
+{
+    /// <summary>Mira, munición, marcador y botones de disparo y recarga.</summary>
+    public sealed class HudCombate : MonoBehaviour
+    {
+        const float SegundosDeMarca = 0.12f;
+
+        static readonly Color Acento = new(0.05f, 0.45f, 0.75f, 0.85f);
+        static readonly Color Oscuro = new(0.1f, 0.13f, 0.19f, 0.8f);
+
+        Font fuente;
+        Text municion;
+        Text marcador;
+        Image[] mira;
+        BotonMantener gatillo;
+        float finMarca;
+
+        public Action AlRecargar { get; set; }
+        public bool Disparando => gatillo.Pulsado;
+
+        public void MarcarImpacto() => finMarca = Time.time + SegundosDeMarca;
+
+        public void Mostrar(int balas, bool recargando, int derribados)
+        {
+            municion.text = recargando ? "Recargando..." : $"{balas} / {Arma.Cargador}";
+            marcador.text = $"Drones: {derribados}";
+            var color = Time.time < finMarca ? Color.red : Color.white;
+            foreach (var trazo in mira)
+                trazo.color = color;
+        }
+
+        void Awake()
+        {
+            fuente = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+
+            var lienzo = gameObject.AddComponent<Canvas>();
+            lienzo.renderMode = RenderMode.ScreenSpaceOverlay;
+            var escala = gameObject.AddComponent<CanvasScaler>();
+            escala.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            escala.referenceResolution = new Vector2(1080, 1920);
+            gameObject.AddComponent<GraphicRaycaster>();
+
+            var centro = new Vector2(0.5f, 0.5f);
+            mira = new[]
+            {
+                Rectangulo("MiraIzquierda", centro, new Vector2(-34, 0), new Vector2(32, 5), Color.white),
+                Rectangulo("MiraDerecha", centro, new Vector2(34, 0), new Vector2(32, 5), Color.white),
+                Rectangulo("MiraArriba", centro, new Vector2(0, 34), new Vector2(5, 32), Color.white),
+                Rectangulo("MiraAbajo", centro, new Vector2(0, -34), new Vector2(5, 32), Color.white),
+                Rectangulo("MiraPunto", centro, Vector2.zero, new Vector2(6, 6), Color.white)
+            };
+
+            var abajoDerecha = new Vector2(1, 0);
+            gatillo = Boton("DISPARAR", abajoDerecha, new Vector2(-190, 260), new Vector2(280, 280), Acento);
+            var recarga = Boton("RECARGAR", abajoDerecha, new Vector2(-490, 190), new Vector2(240, 140), Oscuro);
+            recarga.AlPulsar = () => AlRecargar?.Invoke();
+
+            municion = Texto(Rectangulo("Municion", abajoDerecha, new Vector2(-190, 450), new Vector2(300, 70), Oscuro), "", 42);
+            marcador = Texto(Rectangulo("Marcador", new Vector2(1, 1), new Vector2(-190, -150), new Vector2(300, 80), Oscuro), "", 42);
+        }
+
+        Image Rectangulo(string nombre, Vector2 ancla, Vector2 posicion, Vector2 tamano, Color color)
+        {
+            var imagen = new GameObject(nombre, typeof(Image)).GetComponent<Image>();
+            var rect = imagen.rectTransform;
+            rect.SetParent(transform, false);
+            rect.anchorMin = rect.anchorMax = ancla;
+            rect.anchoredPosition = posicion;
+            rect.sizeDelta = tamano;
+            imagen.color = color;
+            imagen.raycastTarget = false;
+            return imagen;
+        }
+
+        BotonMantener Boton(string texto, Vector2 ancla, Vector2 posicion, Vector2 tamano, Color color)
+        {
+            var imagen = Rectangulo(texto, ancla, posicion, tamano, color);
+            imagen.raycastTarget = true;
+            Texto(imagen, texto, 36);
+            return imagen.gameObject.AddComponent<BotonMantener>();
+        }
+
+        Text Texto(Image fondo, string contenido, int tamano)
+        {
+            var texto = new GameObject("Texto", typeof(Text)).GetComponent<Text>();
+            var rect = texto.rectTransform;
+            rect.SetParent(fondo.transform, false);
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            texto.font = fuente;
+            texto.fontSize = tamano;
+            texto.fontStyle = FontStyle.Bold;
+            texto.alignment = TextAnchor.MiddleCenter;
+            texto.color = Color.white;
+            texto.text = contenido;
+            texto.raycastTarget = false;
+            return texto;
+        }
+    }
+
+    /// <summary>Botón que informa si se mantiene pulsado, para el disparo continuo.</summary>
+    public sealed class BotonMantener : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
+    {
+        public bool Pulsado { get; private set; }
+        public Action AlPulsar { get; set; }
+
+        public void OnPointerDown(PointerEventData datos)
+        {
+            Pulsado = true;
+            AlPulsar?.Invoke();
+        }
+
+        public void OnPointerUp(PointerEventData datos) => Pulsado = false;
+
+        void OnDisable() => Pulsado = false;
+    }
+}

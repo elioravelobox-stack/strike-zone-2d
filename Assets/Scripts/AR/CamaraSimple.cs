@@ -11,15 +11,12 @@ namespace LightWars.AR
     [RequireComponent(typeof(Camera))]
     public sealed class CamaraSimple : MonoBehaviour
     {
-        const float DistanciaObjeto = 2f;
         const float Suavizado = 20f;
         const float GradosPorPantalla = 90f;
 
         Camera camara;
         RawImage fondo;
         WebCamTexture video;
-        GameObject prefab;
-        GameObject objeto;
         Vector2 giroManual;
         bool encendida;
 
@@ -35,13 +32,12 @@ namespace LightWars.AR
         }
 
         /// <summary>Devuelve false si el teléfono no tiene cámara trasera.</summary>
-        public bool Encender(GameObject prefabObjeto)
+        public bool Encender()
         {
             video = AbrirCamaraTrasera();
             if (video == null)
                 return false;
 
-            prefab = prefabObjeto;
             fondo.texture = video;
             video.Play();
             if (AttitudeSensor.current != null)
@@ -62,8 +58,6 @@ namespace LightWars.AR
             Destroy(video);
             if (AttitudeSensor.current != null)
                 InputSystem.DisableDevice(AttitudeSensor.current);
-            if (objeto != null)
-                Destroy(objeto);
         }
 
         void OnApplicationPause(bool enPausa)
@@ -79,7 +73,6 @@ namespace LightWars.AR
                 return;
             Girar();
             AjustarFondo();
-            ColocarObjeto();
         }
 
         void Girar()
@@ -128,22 +121,6 @@ namespace LightWars.AR
             rect.localRotation = Quaternion.Euler(0f, 0f, -giro);
             fondo.uvRect = video.videoVerticallyMirrored ? new Rect(0f, 1f, 1f, -1f) : new Rect(0f, 0f, 1f, 1f);
             fondo.enabled = true;
-        }
-
-        void ColocarObjeto()
-        {
-            var puntero = Pointer.current;
-            if (puntero == null || !puntero.press.wasPressedThisFrame)
-                return;
-            var posicion = puntero.position.ReadValue();
-            if (ColocarObjetoAR.TocaInterfaz(posicion))
-                return;
-
-            var punto = camara.ScreenPointToRay(posicion).GetPoint(DistanciaObjeto);
-            if (objeto == null)
-                objeto = Instantiate(prefab, punto, Quaternion.identity);
-            else
-                objeto.transform.position = punto;
         }
 
         static WebCamTexture AbrirCamaraTrasera()

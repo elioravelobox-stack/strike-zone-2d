@@ -37,7 +37,7 @@ namespace LightWars.Backend
             "over_request_rate_limit" => "Demasiados intentos. Espera unos minutos.",
             "23505" => "Ya existe una solicitud o amistad con ese jugador.",
             "42501" or "PGRST202" or "PGRST205" => "Falta ejecutar 01_seguridad_y_amigos.sql en Supabase.",
-            _ => "Algo falló en el servidor. Intenta de nuevo."
+            _ => $"Algo falló en el servidor ({(string.IsNullOrEmpty(Codigo) ? Http.ToString() : Codigo)}). Intenta de nuevo."
         };
     }
 }
