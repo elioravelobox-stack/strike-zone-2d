@@ -13,6 +13,7 @@ namespace LightWars.Combate
         const int DronesALaVez = 3;
         const float SegundosParaEmpezar = 0.8f;
         const float SegundosParaReaparecer = 1.2f;
+        const float SegundosDeAyuda = 8f;
         const float Alcance = 100f;
 
         readonly List<Dron> drones = new();
@@ -20,20 +21,28 @@ namespace LightWars.Combate
         Material materialBase;
         Arma arma;
         HudCombate hud;
+        System.Action alDerribar;
         int derribados;
+        float finAyuda;
 
         /// <summary>Datos de cámara que se muestran en pequeño durante las pruebas.</summary>
         public System.Func<string> Diagnostico { get; set; }
 
+        /// <summary>Dice si el teléfono no tiene giroscopio y hay que ayudar al jugador a apuntar.</summary>
+        public System.Func<bool> SinSensorDeGiro { get; set; }
+
         /// <param name="materialBase">Material de la escena que se copia para el arma y los drones.</param>
-        public void Iniciar(Camera camara, Material materialBase)
+        public void Iniciar(Camera camara, Material materialBase, DatosArma datosArma, System.Action alDerribar)
         {
             this.camara = camara;
             this.materialBase = materialBase;
+            this.alDerribar = alDerribar;
             derribados = 0;
+            finAyuda = 0f;
 
-            arma = Arma.Crear(camara.transform, materialBase);
+            arma = Arma.Crear(camara.transform, materialBase, datosArma);
             hud = new GameObject("HudCombate").AddComponent<HudCombate>();
+            hud.MostrarArma(datosArma.Nombre);
             hud.AlRecargar = arma.Recargar;
             StartCoroutine(Repartir());
         }
@@ -61,7 +70,20 @@ namespace LightWars.Combate
             if (hud.Disparando && arma.IntentarDisparar())
                 ResolverDisparo();
             hud.MostrarDiagnostico(Diagnostico?.Invoke() ?? "");
-            hud.Mostrar(arma.Balas, arma.Recargando, $"Drones: {derribados}");
+            hud.Mostrar(arma.Balas, arma.Datos.Cargador, arma.Recargando, $"Drones: {derribados}");
+            MostrarAyuda();
+        }
+
+        void MostrarAyuda()
+        {
+            if (SinSensorDeGiro?.Invoke() != true)
+                return;
+            // Puede saberse un rato después de empezar, al comprobar que el sensor no responde.
+            if (finAyuda == 0f)
+                finAyuda = Time.time + SegundosDeAyuda;
+            hud.MostrarAyuda(Time.time < finAyuda
+                ? "Este teléfono no tiene giroscopio: se guía por la cámara.\nGira despacio, o arrastra el dedo para apuntar."
+                : "");
         }
 
         void ResolverDisparo()
@@ -75,10 +97,11 @@ namespace LightWars.Combate
                 return;
 
             hud.MarcarImpacto();
-            if (!dron.RecibirImpacto())
+            if (!dron.RecibirImpacto(arma.Datos.Dano))
                 return;
 
             derribados++;
+            alDerribar?.Invoke();
             drones.Remove(dron);
             Destroy(dron.gameObject);
             StartCoroutine(Reaparecer());

@@ -77,8 +77,9 @@ namespace LightWars.Partida
                 return;
 
             var camara = vista.CamaraPartida;
-            arma = Arma.Crear(camara.transform, vista.MaterialBase);
+            arma = Arma.Crear(camara.transform, vista.MaterialBase, CatalogoArmas.Buscar(sala.Yo.arma));
             hudArma = new GameObject("HudCombate").AddComponent<HudCombate>();
+            hudArma.MostrarArma(arma.Datos.Nombre);
             hudArma.AlRecargar = arma.Recargar;
             buscador = gameObject.AddComponent<BuscadorRival>();
             buscador.Iniciar(crearDetector(), camara.FotografiarCentro, () => sala.Sala, sala.YoId);
@@ -122,7 +123,7 @@ namespace LightWars.Partida
 
             hudArma.MostrarRival(rivalId == null ? null : sala.Sala.Buscar(rivalId)?.gamertag);
             hudArma.MostrarDiagnostico($"Detector {buscador.Milisegundos} ms · {vista.CamaraPartida.Descripcion}");
-            hudArma.Mostrar(arma.Balas, arma.Recargando, $"Bajas: {sala.Yo.bajas}");
+            hudArma.Mostrar(arma.Balas, arma.Datos.Cargador, arma.Recargando, $"Bajas: {sala.Yo.bajas}");
 
             if (!enviando && impactosPorEnviar.Count > 0 && Time.unscaledTime >= proximoEnvio)
                 Enviar();

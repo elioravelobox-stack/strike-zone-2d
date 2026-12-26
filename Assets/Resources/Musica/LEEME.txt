@@ -1,0 +1,2 @@
+Música original del proyecto, creada con Herramientas/musica-lobby.js.
+No usa grabaciones ni melodías de terceros.

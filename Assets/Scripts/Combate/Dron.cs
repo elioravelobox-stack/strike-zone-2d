@@ -2,10 +2,10 @@ using UnityEngine;
 
 namespace LightWars.Combate
 {
-    /// <summary>Blanco de práctica que flota mirando al jugador. Cae con tres impactos.</summary>
+    /// <summary>Blanco de práctica que flota mirando al jugador. Cae con tres impactos del rifle.</summary>
     public sealed class Dron : MonoBehaviour
     {
-        const int VidaInicial = 3;
+        const int VidaInicial = 30;
         const float SegundosDeDestello = 0.1f;
 
         static readonly Color ColorCuerpo = new(0.75f, 0.16f, 0.14f);
@@ -38,9 +38,9 @@ namespace LightWars.Combate
         }
 
         /// <summary>Devuelve true si este impacto lo derribó.</summary>
-        public bool RecibirImpacto()
+        public bool RecibirImpacto(int dano)
         {
-            vida--;
+            vida -= dano;
             finDestello = Time.time + SegundosDeDestello;
             return vida <= 0;
         }

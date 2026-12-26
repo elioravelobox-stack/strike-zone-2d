@@ -35,6 +35,15 @@ namespace LightWars.Partida
 
         public Task CrearAsync(string color) => AplicarAsync(() => backend.Salas.CrearAsync(color));
         public Task UnirseAsync(string salaId, string color) => AplicarAsync(() => backend.Salas.UnirseAsync(salaId, color));
+
+        /// <summary>Colores que ya eligieron en la sala de un amigo. Null si ya no se puede entrar.</summary>
+        public async Task<string[]> ColoresOcupadosAsync(string salaId)
+        {
+            var salas = await backend.Salas.DeAmigosAsync();
+            var buscada = Array.Find(salas, s => s.sala_id == salaId);
+            return buscada == null ? null : buscada.colores ?? Array.Empty<string>();
+        }
+
         public Task EmpezarAsync() => AplicarAsync(backend.Salas.EmpezarAsync);
         public Task RevanchaAsync() => AplicarAsync(backend.Salas.RevanchaAsync);
         public Task ImpactarAsync(string victimaId, int impactos) =>

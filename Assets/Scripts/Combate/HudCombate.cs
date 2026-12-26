@@ -16,6 +16,8 @@ namespace LightWars.Combate
 
         Font fuente;
         Text municion;
+        Text nombreArma;
+        Text ayuda;
         Text marcador;
         Image[] mira;
         BotonMantener gatillo;
@@ -39,9 +41,14 @@ namespace LightWars.Combate
         /// <summary>Datos de cámara y detector, solo mientras el juego está en pruebas.</summary>
         public void MostrarDiagnostico(string datos) => diagnostico.text = datos;
 
-        public void Mostrar(int balas, bool recargando, string puntos)
+        public void MostrarArma(string nombre) => nombreArma.text = nombre;
+
+        /// <summary>Consejo para el jugador en la parte alta. "" para quitarlo.</summary>
+        public void MostrarAyuda(string texto) => ayuda.text = texto;
+
+        public void Mostrar(int balas, int cargador, bool recargando, string puntos)
         {
-            municion.text = recargando ? "Recargando..." : $"{balas} / {Arma.Cargador}";
+            municion.text = recargando ? "Recargando..." : $"{balas} / {cargador}";
             marcador.text = puntos;
             var color = Time.time < finMarca ? Color.red : hayRival ? EnLaMira : Color.white;
             foreach (var trazo in mira)
@@ -75,6 +82,8 @@ namespace LightWars.Combate
             recarga.AlPulsar = () => AlRecargar?.Invoke();
 
             municion = Texto(Rectangulo("Municion", abajoDerecha, new Vector2(-190, 450), new Vector2(300, 70), Oscuro), "", 42);
+            nombreArma = Texto(Rectangulo("NombreArma", abajoDerecha, new Vector2(-190, 512), new Vector2(300, 50), Oscuro), "", 32);
+            ayuda = Texto(Rectangulo("Ayuda", centro, new Vector2(0, 420), new Vector2(980, 160), Color.clear), "", 38);
             rival = Texto(Rectangulo("Rival", centro, new Vector2(0, -90), new Vector2(500, 50), Color.clear), "", 34);
             rival.color = EnLaMira;
             diagnostico = Texto(Rectangulo("Diagnostico", new Vector2(0, 0), new Vector2(500, 30), new Vector2(960, 36), Color.clear), "", 24);

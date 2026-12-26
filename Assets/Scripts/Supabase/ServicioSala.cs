@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace LightWars.Backend
 {
-    /// <summary>Estado completo de una sala. Los nombres coinciden con el JSON de 02_salas.sql.</summary>
+    /// <summary>Estado completo de una sala. Los nombres coinciden con el JSON de 03_armas_y_logros.sql.</summary>
     [Serializable]
     public sealed class EstadoSala
     {
@@ -21,6 +21,10 @@ namespace LightWars.Backend
         public int Vivos => Array.FindAll(jugadores, j => j.Vivo).Length;
 
         public JugadorSala Buscar(string jugadorId) => Array.Find(jugadores, j => j.id == jugadorId);
+
+        /// <summary>Gamertag de quien eliminó a ese jugador en esta ronda. Null o "" si nadie.</summary>
+        public string QuienElimino(JugadorSala jugador) =>
+            Array.Find(bajas, b => b.victima == jugador.gamertag)?.asesino;
     }
 
     [Serializable]
@@ -29,6 +33,7 @@ namespace LightWars.Backend
         public string id;
         public string gamertag;
         public string color;
+        public string arma;
         public int vida;
         public int bajas;
         public bool revancha;
@@ -50,6 +55,7 @@ namespace LightWars.Backend
     {
         public string amigo_id;
         public string sala_id;
+        public string[] colores;
     }
 
     /// <summary>Salas "último en pie". El servidor lleva las vidas y decide quién gana.</summary>

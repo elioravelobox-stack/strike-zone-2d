@@ -1,0 +1,2 @@
+Sonidos originales del proyecto, creados por síntesis con Herramientas/sonidos-armas.js.
+No usan grabaciones de terceros.

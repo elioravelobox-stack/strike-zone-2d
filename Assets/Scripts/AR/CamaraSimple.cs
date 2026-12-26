@@ -6,8 +6,9 @@ using UnityEngine.UI;
 namespace LightWars.AR
 {
     /// <summary>
-    /// Vista de cámara para teléfonos sin ARCore: muestra la cámara trasera de fondo y gira
-    /// la escena con el sensor del teléfono. No detecta el suelo ni cuánto camina el jugador.
+    /// Vista de cámara para teléfonos sin ARCore: muestra la cámara trasera de fondo y gira la escena
+    /// con el sensor del teléfono o, si no tiene o no funciona, siguiendo el movimiento de la imagen.
+    /// No detecta el suelo ni cuánto camina el jugador.
     /// </summary>
     [RequireComponent(typeof(Camera))]
     public sealed class CamaraSimple : MonoBehaviour
@@ -18,11 +19,18 @@ namespace LightWars.AR
         Camera camara;
         RawImage fondo;
         CamaraTrasera trasera;
-        Vector2 giroManual;
+        readonly ComprobadorSensor comprobador = new();
+        readonly GiroPorImagen giro = new();
+        float rumboSensor;
+        bool seguirGiro;
         bool encendida;
 
-        /// <summary>Qué cámara se usa y si llega luz, para diagnosticar fallos.</summary>
-        public string Descripcion => encendida ? trasera.Descripcion : "";
+        /// <summary>Qué cámara se usa, si llega luz y con qué se mide el giro, para diagnosticar fallos.</summary>
+        public string Descripcion => !encendida ? "" : !seguirGiro ? trasera.Descripcion
+            : trasera.Descripcion + (GiraConImagen ? " · guía imagen" : comprobador.Fiable == true ? " · guía sensor" : " · guía sensor?");
+
+        /// <summary>True si el teléfono no tiene un sensor de giro que funcione y se usa la imagen.</summary>
+        public bool GiraConImagen { get; private set; }
 
         void Awake()
         {
@@ -36,7 +44,8 @@ namespace LightWars.AR
         }
 
         /// <summary>Devuelve false si el teléfono no tiene cámara trasera.</summary>
-        public bool Encender()
+        /// <param name="seguirGiro">Si hay objetos en la escena que deben quedarse en su sitio al girar.</param>
+        public bool Encender(bool seguirGiro)
         {
             Apagar();
             trasera = CamaraTrasera.Abrir();
@@ -46,6 +55,12 @@ namespace LightWars.AR
             fondo.texture = trasera.Video;
             if (AttitudeSensor.current != null)
                 InputSystem.EnableDevice(AttitudeSensor.current);
+            if (Accelerometer.current != null)
+                InputSystem.EnableDevice(Accelerometer.current);
+
+            this.seguirGiro = seguirGiro;
+            GiraConImagen = AttitudeSensor.current == null || comprobador.Fiable == false;
+            giro.Empezar(transform.localRotation);
             encendida = true;
             return true;
         }
@@ -61,6 +76,8 @@ namespace LightWars.AR
             trasera.Cerrar();
             if (AttitudeSensor.current != null)
                 InputSystem.DisableDevice(AttitudeSensor.current);
+            if (Accelerometer.current != null)
+                InputSystem.DisableDevice(Accelerometer.current);
         }
 
         /// <summary>Copia el cuadrado central de lo que se ve, derecho. Devuelve false si aún no hay imagen.</summary>
@@ -94,22 +111,61 @@ namespace LightWars.AR
 
         void Girar()
         {
-            var sensor = AttitudeSensor.current;
-            if (sensor != null)
+            var rumboAnterior = giro.Rumbo;
+            // Una vez comprobado el sensor ya no hace falta gastar batería en analizar la imagen.
+            if (seguirGiro && (GiraConImagen || comprobador.Fiable == null))
+                VerImagen();
+
+            if (GiraConImagen)
             {
-                var destino = OrientacionUnity(sensor.attitude.ReadValue());
-                transform.localRotation = Quaternion.Slerp(transform.localRotation, destino,
-                    1f - Mathf.Exp(-Suavizado * Time.unscaledDeltaTime));
+                GirarConImagen();
                 return;
             }
 
-            // Sin sensor de giro se mira alrededor arrastrando el dedo.
-            var puntero = Pointer.current;
-            if (puntero == null || !puntero.press.isPressed)
+            var destino = OrientacionUnity(AttitudeSensor.current.attitude.ReadValue());
+            transform.localRotation = Quaternion.Slerp(transform.localRotation, destino,
+                1f - Mathf.Exp(-Suavizado * Time.unscaledDeltaTime));
+            if (seguirGiro)
+                ComprobarSensor(destino, giro.Rumbo - rumboAnterior);
+        }
+
+        void ComprobarSensor(Quaternion orientacion, float gradosImagen)
+        {
+            var frente = orientacion * Vector3.forward;
+            var rumbo = Mathf.Atan2(frente.x, frente.z) * Mathf.Rad2Deg;
+            comprobador.Anotar(Mathf.DeltaAngle(rumboSensor, rumbo), gradosImagen, Time.unscaledTime);
+            rumboSensor = rumbo;
+            if (comprobador.Fiable != false)
                 return;
-            giroManual += puntero.delta.ReadValue() * (GradosPorPantalla / Screen.height);
-            giroManual.y = Mathf.Clamp(giroManual.y, -85f, 85f);
-            transform.localRotation = Quaternion.Euler(giroManual.y, -giroManual.x, 0f);
+
+            Debug.LogWarning("El sensor de giro no responde: se usa la imagen de la cámara.");
+            GiraConImagen = true;
+            giro.Empezar(transform.localRotation);
+        }
+
+        void GirarConImagen()
+        {
+            if (Accelerometer.current != null)
+                giro.Inclinar(Accelerometer.current.acceleration.ReadValue(), Time.unscaledTime, Time.unscaledDeltaTime);
+
+            var puntero = Pointer.current;
+            if (puntero != null && puntero.press.isPressed)
+                giro.Arrastrar(puntero.delta.ReadValue() * (GradosPorPantalla / Screen.height));
+            transform.localRotation = giro.Orientacion;
+        }
+
+        void VerImagen()
+        {
+            var video = trasera.Video;
+            if (!video.didUpdateThisFrame || !trasera.Leer(out var pixeles))
+                return;
+
+            // Parte de la altura de la pantalla que ocupa el cuadrado central de la cámara.
+            var (pantalla, escala) = MedirFondo();
+            var parte = Mathf.Min(video.width, video.height) * escala / pantalla.y;
+            var campo = 2f * Mathf.Tan(camara.fieldOfView * 0.5f * Mathf.Deg2Rad) * parte;
+            giro.VerImagen(pixeles, video.width, video.height, video.videoRotationAngle,
+                video.videoVerticallyMirrored, campo, Time.unscaledTime);
         }
 
         /// <summary>
@@ -128,16 +184,21 @@ namespace LightWars.AR
             if (!fondo.enabled)
                 return;
 
-            var giro = video.videoRotationAngle;
-            var deLado = giro % 180 != 0;
-            var tamano = new Vector2(video.width, video.height);
-            var visible = deLado ? new Vector2(tamano.y, tamano.x) : tamano;
-            var pantalla = ((RectTransform)fondo.transform.parent).rect.size;
-
             var rect = fondo.rectTransform;
-            rect.sizeDelta = tamano * Mathf.Max(pantalla.x / visible.x, pantalla.y / visible.y);
-            rect.localRotation = Quaternion.Euler(0f, 0f, -giro);
+            rect.sizeDelta = new Vector2(video.width, video.height) * MedirFondo().escala;
+            rect.localRotation = Quaternion.Euler(0f, 0f, -video.videoRotationAngle);
             fondo.uvRect = video.videoVerticallyMirrored ? new Rect(0f, 1f, 1f, -1f) : new Rect(0f, 0f, 1f, 1f);
+        }
+
+        // Tamaño del lienzo y cuánto hay que ampliar la imagen para cubrirlo.
+        (Vector2 pantalla, float escala) MedirFondo()
+        {
+            var video = trasera.Video;
+            var deLado = video.videoRotationAngle % 180 != 0;
+            var ancho = deLado ? video.height : video.width;
+            var alto = deLado ? video.width : video.height;
+            var pantalla = ((RectTransform)fondo.transform.parent).rect.size;
+            return (pantalla, Mathf.Max(pantalla.x / ancho, pantalla.y / alto));
         }
 
         void CrearFondo()

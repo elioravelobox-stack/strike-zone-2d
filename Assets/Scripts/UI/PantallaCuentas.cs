@@ -2,6 +2,7 @@ using System;
 using System.Threading.Tasks;
 using LightWars.AR;
 using LightWars.Backend;
+using LightWars.Combate;
 using LightWars.Partida;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -22,6 +23,9 @@ namespace LightWars.UI
         VistaAR camaraAR;
         ControlSala sala;
         PantallaSala pantallaSala;
+        ControlArmas armas;
+        PantallaArmas pantallaArmas;
+        MusicaLobby musica;
         EjecutorUI ejecutor;
         ConstructorUI ui;
         GameObject menu;
@@ -39,6 +43,7 @@ namespace LightWars.UI
         SalaAmigo[] salas = Array.Empty<SalaAmigo>();
         float proximoRefresco;
         bool refrescando;
+        bool jugaba;
 
         void Awake()
         {
@@ -49,9 +54,23 @@ namespace LightWars.UI
             camaraAR = FindAnyObjectByType<VistaAR>();
             sala = gameObject.AddComponent<ControlSala>();
             sala.Iniciar(backend);
+            armas = gameObject.AddComponent<ControlArmas>();
+            armas.Iniciar(backend);
+            musica = gameObject.AddComponent<MusicaLobby>();
+            musica.Iniciar(() => !vistaAR.activeSelf && sala.Sala is not { Jugando: true });
             ConstruirInterfaz();
             MostrarPanel(false);
-            sala.AlCambiar += () => menu.SetActive(sala.Sala == null);
+            sala.AlCambiar += AlCambiarSala;
+        }
+
+        void AlCambiarSala()
+        {
+            menu.SetActive(sala.Sala == null);
+            var jugando = sala.Sala is { Jugando: true };
+            // Al acabar una partida puede haber un arma nueva.
+            if (jugaba && !jugando && backend.HaySesion)
+                armas.CargarEnSegundoPlano();
+            jugaba = jugando;
         }
 
         void Start() => ejecutor.Ejecutar(async () =>
@@ -90,6 +109,7 @@ namespace LightWars.UI
             titulo.text = backend.Cuenta.Gamertag;
             MostrarPanel(true);
             await RefrescarAsync();
+            await armas.CargarAsync();
         }
 
         async Task SalirAsync()
@@ -97,6 +117,7 @@ namespace LightWars.UI
             if (sala.Sala != null)
                 await sala.SalirAsync();
             await backend.Cuenta.CerrarSesionAsync();
+            armas.Olvidar();
             resultados = Array.Empty<Jugador>();
             busqueda.text = "";
             MostrarPanel(false);
@@ -181,7 +202,7 @@ namespace LightWars.UI
         {
             var problema = camaraAR == null
                 ? "Falta usar el menú LightWars > Preparar escena."
-                : await camaraAR.AbrirAsync();
+                : await camaraAR.AbrirAsync(armas.Equipada, armas.SumarDron);
             if (problema == null)
                 MostrarAR(true);
             else
@@ -208,9 +229,15 @@ namespace LightWars.UI
                 MostrarPanel(false);
         }
 
-        Task ElegirColorAsync(string titulo, Func<string, Task> alElegir)
+        Task CrearSalaAsync()
         {
-            pantallaSala.ElegirColor(titulo, alElegir);
+            pantallaSala.ElegirColorParaCrear();
+            return Task.CompletedTask;
+        }
+
+        Task UnirseAsync(string amigo, SalaAmigo destino)
+        {
+            pantallaSala.ElegirColorParaUnirse(amigo, destino);
             return Task.CompletedTask;
         }
 
@@ -258,8 +285,7 @@ namespace LightWars.UI
                 var salaAmigo = Array.Find(salas, x => x.amigo_id == a.jugador_id);
                 if (salaAmigo != null)
                     Fila(a.gamertag, "Te espera en su sala", Conectado,
-                        ("Unirse", Acento, () => ElegirColorAsync("Entrar en la sala de " + a.gamertag,
-                            color => sala.UnirseAsync(salaAmigo.sala_id, color))));
+                        ("Unirse", Acento, () => UnirseAsync(a.gamertag, salaAmigo)));
                 else
                     Fila(a.gamertag, a.en_linea ? "En línea" : "Desconectado", a.en_linea ? Conectado : Apagado,
                         ("Eliminar", Secundario, () => EliminarAsync(a.amistad_id)));
@@ -305,7 +331,10 @@ namespace LightWars.UI
             margen.padding = new RectOffset(50, 50, 60, 40);
             margen.spacing = 24;
 
-            titulo = ui.Texto(raiz.transform, "", 60, Color.white, 90, FontStyle.Bold);
+            var cabecera = Contenedor(raiz.transform, "Cabecera", vertical: false, alto: 90);
+            titulo = ui.Texto(cabecera.transform, "", 60, Color.white, 90, FontStyle.Bold);
+            titulo.GetComponent<LayoutElement>().flexibleWidth = 1;
+            musica.CrearBoton(ui, cabecera.transform);
             aviso = ui.Texto(raiz.transform, "", 34, new Color(1f, 0.8f, 0.4f), 90);
 
             panelAcceso = Contenedor(raiz.transform, "Acceso", vertical: true);
@@ -324,9 +353,11 @@ namespace LightWars.UI
             busqueda.GetComponent<LayoutElement>().flexibleWidth = 1;
             ui.Boton(barra.transform, "Buscar", Acento, BuscarAsync, ancho: 220);
             lista = ListaDesplazable(panelSocial.transform);
-            ui.Boton(panelSocial.transform, "Crear sala", Acento, () => ElegirColorAsync("Crear una sala", sala.CrearAsync));
+            ui.Boton(panelSocial.transform, "Crear sala", Acento, CrearSalaAsync);
             ui.Boton(panelSocial.transform, "Practicar con drones", Secundario, AbrirARAsync);
-            ui.Boton(panelSocial.transform, "Cerrar sesión", Secundario, SalirAsync);
+            var pie = Contenedor(panelSocial.transform, "Pie", vertical: false, alto: 110);
+            ui.Boton(pie.transform, "Armas", Secundario, () => pantallaArmas.AbrirAsync());
+            ui.Boton(pie.transform, "Cerrar sesión", Secundario, SalirAsync);
 
             vistaAR = Contenedor(lienzo.transform, "VistaAR", vertical: false);
             AjustarAZonaSegura(Estirar(vistaAR, lienzo.transform));
@@ -337,7 +368,10 @@ namespace LightWars.UI
             vistaAR.SetActive(false);
 
             pantallaSala = gameObject.AddComponent<PantallaSala>();
-            pantallaSala.Construir(lienzo.transform, sala, camaraAR);
+            pantallaSala.Construir(lienzo.transform, sala, camaraAR, musica, () => pantallaArmas.AbrirAsync());
+            // La última, para que quede por encima de las demás.
+            pantallaArmas = gameObject.AddComponent<PantallaArmas>();
+            pantallaArmas.Construir(lienzo.transform, armas, sala);
         }
 
         void MostrarPanel(bool social)

@@ -118,7 +118,8 @@ namespace LightWars.UI
             return campo;
         }
 
-        public void Boton(Transform padre, string etiqueta, Color color, Func<Task> accion, float ancho = -1, float alto = 110)
+        /// <summary>Sin ancho, ocupa el que quede libre. Devuelve su texto, por si hay que cambiarlo.</summary>
+        public Text Boton(Transform padre, string etiqueta, Color color, Func<Task> accion, float ancho = -1, float alto = 110)
         {
             var objeto = new GameObject(etiqueta, typeof(Image), typeof(Button), typeof(LayoutElement));
             objeto.transform.SetParent(padre, false);
@@ -126,12 +127,14 @@ namespace LightWars.UI
             var medidas = objeto.GetComponent<LayoutElement>();
             medidas.preferredHeight = alto;
             medidas.preferredWidth = ancho;
+            medidas.flexibleWidth = ancho < 0 ? 1 : 0;
 
             var texto = Texto(objeto.transform, etiqueta, 36, Color.white, alto, FontStyle.Bold);
             texto.alignment = TextAnchor.MiddleCenter;
             Estirar(texto.gameObject, objeto.transform);
 
             objeto.GetComponent<Button>().onClick.AddListener(() => ejecutor.Ejecutar(accion));
+            return texto;
         }
 
         /// <summary>Tarjeta con un nombre, un detalle y botones a la derecha. Devuelve su fondo.</summary>

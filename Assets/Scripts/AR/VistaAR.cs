@@ -1,5 +1,7 @@
+using System;
 using System.Collections;
 using System.Threading.Tasks;
+using LightWars.Combate;
 using UnityEngine;
 using UnityEngine.XR.ARFoundation;
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -27,10 +29,11 @@ namespace LightWars.AR
         {
             combate = gameObject.AddComponent<Combate.Combate>();
             combate.Diagnostico = () => camaraSimple.Descripcion;
+            combate.SinSensorDeGiro = () => usaARCore == false && camaraSimple.GiraConImagen;
         }
 
-        /// <summary>Devuelve null si se abrió, o el mensaje para el jugador si no se pudo.</summary>
-        public async Task<string> AbrirAsync()
+        /// <summary>Práctica con drones. Devuelve null si se abrió, o el mensaje para el jugador si no se pudo.</summary>
+        public async Task<string> AbrirAsync(DatosArma arma, Action alDerribar)
         {
             if (!await PedirPermisoAsync())
                 return "Da permiso a la cámara para usar la vista AR.";
@@ -38,7 +41,7 @@ namespace LightWars.AR
             usaARCore ??= await ARCoreListoAsync();
             Debug.Log("Vista AR con " + (usaARCore.Value ? "ARCore" : "cámara y sensor de giro"));
 
-            if (!usaARCore.Value && !camaraSimple.Encender())
+            if (!usaARCore.Value && !camaraSimple.Encender(seguirGiro: true))
                 return "No se encontró la cámara trasera.";
 
             camaraSimple.gameObject.SetActive(!usaARCore.Value);
@@ -52,7 +55,7 @@ namespace LightWars.AR
             var camara = usaARCore.Value
                 ? origenAR.GetComponentInChildren<Camera>()
                 : camaraSimple.GetComponent<Camera>();
-            combate.Iniciar(camara, MaterialBase);
+            combate.Iniciar(camara, MaterialBase, arma, alDerribar);
             return null;
         }
 
@@ -64,7 +67,8 @@ namespace LightWars.AR
         {
             if (!await PedirPermisoAsync())
                 return "Da permiso a la cámara para poder disparar.";
-            if (!camaraSimple.Encender())
+            // Al rival se le ve en la propia imagen: aquí no hay objetos que mantener en su sitio.
+            if (!camaraSimple.Encender(seguirGiro: false))
                 return "No se encontró la cámara trasera.";
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             return null;

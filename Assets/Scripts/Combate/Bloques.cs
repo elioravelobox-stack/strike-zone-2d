@@ -18,6 +18,20 @@ namespace LightWars.Combate
             return cubo;
         }
 
+        /// <summary>Cilindro tumbado a lo largo de Z, para cañones.</summary>
+        public static GameObject Tubo(Transform padre, string nombre, Vector3 posicion, float grosor, float largo, Material material)
+        {
+            var tubo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            tubo.name = nombre;
+            tubo.transform.SetParent(padre, false);
+            tubo.transform.localPosition = posicion;
+            tubo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            tubo.transform.localScale = new Vector3(grosor, largo * 0.5f, grosor);
+            tubo.GetComponent<MeshRenderer>().sharedMaterial = material;
+            tubo.GetComponent<CapsuleCollider>().enabled = false;
+            return tubo;
+        }
+
         public static Material Pintar(Material original, Color color) => new(original) { color = color };
     }
 }

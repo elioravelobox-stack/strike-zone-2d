@@ -25,6 +25,7 @@ namespace LightWars.Partida
         Text textoVida;
         Text textoVivos;
         Text cartel;
+        Text verdugo;
         GameObject panelVida;
         string problema = "";
         long ultimaBaja;
@@ -64,18 +65,19 @@ namespace LightWars.Partida
             barraVida.color = yo.vida > 30 ? ConstructorUI.Conectado : Color.red;
 
             if (!yo.Vivo)
-                MostrarEspectador(sala);
+                MostrarEspectador(sala, yo);
             else if (sinConexion)
                 cartel.text = "Sin conexión. Reintentando...";
             else
                 cartel.text = problema;
         }
 
-        void MostrarEspectador(EstadoSala sala)
+        void MostrarEspectador(EstadoSala sala, JugadorSala yo)
         {
             panelVida.SetActive(false);
+            verdugo.text = "Te eliminó " + sala.QuienElimino(yo);
             var vivos = Array.FindAll(sala.jugadores, j => j.Vivo);
-            cartel.text = "Te eliminaron. Estás de espectador.\n\n"
+            cartel.text = "Estás de espectador.\n\n"
                           + string.Join("\n", Array.ConvertAll(vivos, j => $"{j.gamertag}: {j.vida} de vida"));
         }
 
@@ -140,6 +142,9 @@ namespace LightWars.Partida
 
             cartel = Rellenar(Rectangulo("Cartel", new Vector2(0.5f, 0.5f), new Vector2(0, 330),
                 new Vector2(960, 420), Color.clear).transform, "", 44, TextAnchor.MiddleCenter);
+            verdugo = Rellenar(Rectangulo("Verdugo", new Vector2(0.5f, 0.5f), new Vector2(0, 600),
+                new Vector2(1000, 110), Color.clear).transform, "", 68, TextAnchor.MiddleCenter);
+            verdugo.color = new Color(1f, 0.3f, 0.25f);
         }
 
         Image Rectangulo(string nombre, Vector2 ancla, Vector2 posicion, Vector2 tamano, Color color)
