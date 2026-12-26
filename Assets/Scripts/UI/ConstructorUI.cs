@@ -9,10 +9,10 @@ namespace LightWars.UI
     public sealed class ConstructorUI
     {
         public static readonly Color Fondo = new(0.05f, 0.07f, 0.11f);
-        public static readonly Color Tarjeta = new(0.11f, 0.14f, 0.21f);
-        public static readonly Color Acento = new(0.05f, 0.45f, 0.75f);
-        public static readonly Color Secundario = new(0.24f, 0.28f, 0.37f);
-        public static readonly Color Apagado = new(0.62f, 0.67f, 0.76f);
+        public static readonly Color Tarjeta = new(0.06f, 0.07f, 0.08f, 0.74f);
+        public static readonly Color Acento = new(0.98f, 0.74f, 0.16f, 0.96f);
+        public static readonly Color Secundario = new(0.2f, 0.22f, 0.23f, 0.88f);
+        public static readonly Color Apagado = new(0.76f, 0.77f, 0.74f);
         public static readonly Color Conectado = new(0.35f, 0.85f, 0.5f);
 
         readonly Font fuente = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -86,6 +86,13 @@ namespace LightWars.UI
             texto.alignment = TextAnchor.MiddleLeft;
             texto.supportRichText = false;
             texto.raycastTarget = false;
+            // Los textos claros llevan sombra para leerse bien sobre el paisaje.
+            if (color.grayscale > 0.4f)
+            {
+                var sombra = objeto.AddComponent<Shadow>();
+                sombra.effectColor = new Color(0f, 0f, 0f, 0.85f);
+                sombra.effectDistance = new Vector2(2.5f, -2.5f);
+            }
             return texto;
         }
 
@@ -93,6 +100,7 @@ namespace LightWars.UI
         {
             var objeto = new GameObject(pista, typeof(Image), typeof(InputField), typeof(LayoutElement));
             objeto.transform.SetParent(padre, false);
+            Imagenes.DarForma(objeto.GetComponent<Image>());
             objeto.GetComponent<Image>().color = Tarjeta;
             objeto.GetComponent<LayoutElement>().preferredHeight = 110;
 
@@ -112,23 +120,43 @@ namespace LightWars.UI
             return campo;
         }
 
+        /// <summary>Le da un ancho que no cambia con lo que lleve dentro, salvo que no quepa.</summary>
+        public static void FijarAncho(GameObject objeto, float ancho)
+        {
+            var medidas = objeto.GetComponent<LayoutElement>();
+            medidas.preferredWidth = ancho;
+            medidas.flexibleWidth = 0;
+        }
+
         /// <summary>Sin ancho, ocupa el que quede libre. Devuelve su texto, por si hay que cambiarlo.</summary>
         public Text Boton(Transform padre, string etiqueta, Color color, Func<Task> accion, float ancho = -1, float alto = 110)
         {
             var objeto = new GameObject(etiqueta, typeof(Image), typeof(Button), typeof(LayoutElement));
             objeto.transform.SetParent(padre, false);
+            Imagenes.DarForma(objeto.GetComponent<Image>());
             objeto.GetComponent<Image>().color = color;
             var medidas = objeto.GetComponent<LayoutElement>();
             medidas.preferredHeight = alto;
             medidas.preferredWidth = ancho;
             medidas.flexibleWidth = ancho < 0 ? 1 : 0;
 
-            var texto = Texto(objeto.transform, etiqueta, 36, Color.white, alto, FontStyle.Bold);
+            // Letras oscuras sobre los botones claros.
+            var texto = Texto(objeto.transform, etiqueta, 36, color.grayscale > 0.5f ? Fondo : Color.white, alto, FontStyle.Bold);
             texto.alignment = TextAnchor.MiddleCenter;
             Estirar(texto.gameObject, objeto.transform);
 
             objeto.GetComponent<Button>().onClick.AddListener(() => ejecutor.Ejecutar(accion));
             return texto;
+        }
+
+        /// <summary>Botón circular de "salir" en la esquina de arriba a la izquierda, sobre la cámara.</summary>
+        public void BotonDeSalida(Transform zona, string etiqueta, Func<Task> accion)
+        {
+            var circulo = BotonRedondo.Crear(zona, etiqueta, "salir", 140f);
+            var rect = circulo.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 1f);
+            rect.anchoredPosition = new Vector2(40f, -36f);
+            circulo.gameObject.AddComponent<Button>().onClick.AddListener(() => ejecutor.Ejecutar(accion));
         }
 
         /// <summary>Tarjeta con un nombre, un detalle y botones a la derecha. Devuelve su fondo.</summary>
@@ -137,6 +165,7 @@ namespace LightWars.UI
         {
             var fila = Contenedor(padre, "Fila", vertical: false, alto: 130);
             var fondo = fila.AddComponent<Image>();
+            Imagenes.DarForma(fondo);
             fondo.color = Tarjeta;
             fila.GetComponent<HorizontalLayoutGroup>().padding = new RectOffset(28, 20, 15, 15);
 

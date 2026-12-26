@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using LightWars.AR;
 using LightWars.Backend;
+using LightWars.Combate;
 using LightWars.UI;
 using LightWars.Vision;
 using UnityEngine;
@@ -15,13 +16,17 @@ namespace LightWars.Partida
     public sealed class PantallaSala : MonoBehaviour
     {
         const float SegundosEntreConsultas = 1.5f;
+        const float AnchoPuesto = 360f;
         static readonly Color Alerta = new(1f, 0.4f, 0.35f);
+        static readonly Color Aviso = new(1f, 0.8f, 0.4f);
+        static readonly Color Claro = new(0.86f, 0.87f, 0.84f);
+        static readonly Color Destacada = new(0.42f, 0.31f, 0.06f, 0.88f);
 
         ControlSala sala;
         ConstructorUI ui;
         GameObject panel;
-        Transform contenido;
-        Transform accion;
+        Transform puestos;
+        Transform pie;
         Text titulo;
         Text aviso;
         string tituloColor;
@@ -40,27 +45,42 @@ namespace LightWars.Partida
             panel = new GameObject("Sala", typeof(Image), typeof(CanvasGroup));
             panel.GetComponent<Image>().color = Fondo;
             Estirar(panel, lienzo);
-            ui = new ConstructorUI(new EjecutorUI(panel.GetComponent<CanvasGroup>(), mensaje => aviso.text = mensaje));
+            Escenario.Crear(panel.transform, "sala");
+            ui = new ConstructorUI(new EjecutorUI(panel.GetComponent<CanvasGroup>(), Avisar));
 
             var raiz = Contenedor(panel.transform, "Raiz", vertical: true);
             AjustarAZonaSegura(Estirar(raiz, panel.transform));
-            raiz.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(50, 50, 60, 40);
+            var margen = raiz.GetComponent<VerticalLayoutGroup>();
+            margen.padding = new RectOffset(50, 50, 36, 36);
+            margen.spacing = 14;
+
             var barra = Contenedor(raiz.transform, "Barra", vertical: false, alto: 90);
             titulo = ui.Texto(barra.transform, "", 60, Color.white, 90, FontStyle.Bold);
             titulo.GetComponent<LayoutElement>().flexibleWidth = 1;
-            // Los nombres largos se achican para caber junto al botón.
-            titulo.resizeTextForBestFit = true;
-            titulo.resizeTextMinSize = 34;
-            titulo.resizeTextMaxSize = 60;
+            Encoger(titulo, 34);
             musica.CrearBoton(ui, barra.transform);
-            contenido = ListaDesplazable(raiz.transform);
-            aviso = ui.Texto(raiz.transform, "", 34, new Color(1f, 0.8f, 0.4f), 60);
-            // Fuera de la lista, para que se vea siempre sin tener que desplazarla.
-            accion = Contenedor(raiz.transform, "Accion", vertical: false, alto: 110).transform;
+            aviso = ui.Texto(raiz.transform, "", 38, Color.white, 50, FontStyle.Bold);
+
+            var fila = Contenedor(raiz.transform, "Jugadores", vertical: false);
+            fila.GetComponent<LayoutElement>().flexibleHeight = 1;
+            var grupo = fila.GetComponent<HorizontalLayoutGroup>();
+            grupo.spacing = 12;
+            grupo.childForceExpandHeight = true;
+            grupo.childAlignment = TextAnchor.MiddleCenter;
+            puestos = fila.transform;
+            pie = Contenedor(raiz.transform, "Pie", vertical: false, alto: 116).transform;
             panel.SetActive(false);
 
             sala.AlCambiar += Pintar;
             gameObject.AddComponent<Enfrentamiento>().Iniciar(sala, vista, () => new DetectorPersonas());
+        }
+
+        void Avisar(string mensaje) => Decir(mensaje, Aviso);
+
+        void Decir(string mensaje, Color color)
+        {
+            aviso.text = mensaje;
+            aviso.color = color;
         }
 
         /// <summary>Pregunta de qué color es la camiseta para una sala nueva, donde todos están libres.</summary>
@@ -103,7 +123,7 @@ namespace LightWars.Partida
                 if (this == null || alElegirColor == null || salaElegida != salaId)
                     return;
                 if (ocupados == null)
-                    aviso.text = "A esa sala ya no se puede entrar.";
+                    Avisar("A esa sala ya no se puede entrar.");
                 else if (!new HashSet<string>(ocupados).SetEquals(coloresOcupados))
                 {
                     coloresOcupados = ocupados;
@@ -123,9 +143,9 @@ namespace LightWars.Partida
 
         void Pintar()
         {
-            foreach (Transform hijo in contenido)
+            foreach (Transform hijo in puestos)
                 Destroy(hijo.gameObject);
-            foreach (Transform hijo in accion)
+            foreach (Transform hijo in pie)
                 Destroy(hijo.gameObject);
             aviso.text = "";
 
@@ -148,43 +168,50 @@ namespace LightWars.Partida
         void PintarColores()
         {
             titulo.text = tituloColor;
-            ui.Texto(contenido, "¿De qué color es tu camiseta? Así te reconocerán.", 34, Apagado, 70);
+            Decir(coloresOcupados.Length >= ColorRopa.Todos.Length
+                ? "La sala está llena."
+                : "¿De qué color es tu camiseta? Así te reconocerán.", Color.white);
             foreach (var color in ColorRopa.Todos)
             {
-                if (Array.IndexOf(coloresOcupados, color.Clave) < 0)
-                    BotonColor(color);
+                if (Array.IndexOf(coloresOcupados, color.Clave) >= 0)
+                    continue;
+                var placa = Puesto(false, out var figura);
+                figura.Vestir("rifle", color.Muestra);
+                Rotulo(placa, color.Nombre, color, "", Apagado);
+                ui.Boton(placa, "Elegir", Acento, () => alElegirColor(color.Clave), alto: 80);
             }
-            if (coloresOcupados.Length >= ColorRopa.Todos.Length)
-                Nota("La sala está llena.");
-            ui.Boton(accion, "Cancelar", Secundario, () =>
+            ui.Boton(pie, "Cancelar", Secundario, () =>
             {
                 alElegirColor = null;
                 Pintar();
                 return Task.CompletedTask;
-            });
-        }
-
-        void BotonColor(ColorRopa color)
-        {
-            var fila = ui.Fila(contenido, color.Nombre, "", Apagado,
-                ("Elegir", Acento, () => alElegirColor(color.Clave)));
-            Muestra(fila.transform, color);
+            }, ancho: 420);
         }
 
         void PintarEspera(EstadoSala estado)
         {
             var anfitrion = estado.Buscar(estado.anfitrion_id);
             titulo.text = "Sala de " + anfitrion?.gamertag;
-            foreach (var jugador in estado.jugadores)
-                Jugador(jugador, ColorRopa.Buscar(jugador.color).Nombre, Apagado);
+            // Los sitios libres se ven como estatuas, que cobran vida cuando entra un amigo.
+            var jugadores = new List<JugadorSala>(PrimeroYo(estado));
+            while (jugadores.Count < ColorRopa.Todos.Length)
+                jugadores.Add(null);
+            foreach (var jugador in Centrar(jugadores))
+            {
+                if (jugador != null)
+                    Jugador(jugador, ColorRopa.Buscar(jugador.color).Nombre
+                        + (jugador.id == estado.anfitrion_id ? "  ·  Anfitrión" : ""), Claro, false);
+                else
+                    SitioLibre();
+            }
 
+            OtrosBotones();
             if (estado.jugadores.Length < 2)
                 Nota("Tus amigos verán el botón «Unirse» junto a tu nombre en su lista.");
             else if (estado.anfitrion_id != sala.YoId)
                 Nota($"Esperando a que {anfitrion?.gamertag} empiece...");
             else
-                ui.Boton(accion, "Empezar partida", Acento, sala.EmpezarAsync);
-            OtrosBotones();
+                ui.Boton(pie, "Empezar partida", Acento, sala.EmpezarAsync, alto: 116);
         }
 
         void PintarResultado(EstadoSala estado)
@@ -193,43 +220,135 @@ namespace LightWars.Partida
             titulo.text = ganador == null ? "Partida terminada" : ganador.id == sala.YoId ? "¡Ganaste!" : $"Ganó {ganador.gamertag}";
             // En un 1 contra 1 la partida acaba al morir: es aquí donde se ve quién fue.
             if (!sala.Yo.Vivo)
-                ui.Texto(contenido, "Te eliminó " + estado.QuienElimino(sala.Yo), 46, Alerta, 70, FontStyle.Bold);
-            foreach (var jugador in estado.jugadores)
+                Decir("Te eliminó " + estado.QuienElimino(sala.Yo), Alerta);
+            // El ganador, en el centro.
+            var orden = new List<JugadorSala>(estado.jugadores);
+            orden.Sort((a, b) => (b.id == estado.ganador_id).CompareTo(a.id == estado.ganador_id));
+            foreach (var jugador in Centrar(orden))
                 Jugador(jugador, $"Bajas: {jugador.bajas}" + (jugador.revancha ? "  ·  Listo" : ""),
-                    jugador.revancha ? Conectado : Apagado);
+                    jugador.revancha ? Conectado : Claro, jugador.revancha);
 
+            OtrosBotones();
             var listos = Array.FindAll(estado.jugadores, j => j.revancha).Length;
             if (sala.Yo.revancha)
                 Nota($"Esperando a los demás ({listos} de {estado.jugadores.Length} listos)...");
             else
-                ui.Boton(accion, "Volver a jugar", Acento, sala.RevanchaAsync);
-            OtrosBotones();
+                ui.Boton(pie, "Volver a jugar", Acento, sala.RevanchaAsync, alto: 116);
         }
 
         void OtrosBotones()
         {
-            var fila = Contenedor(contenido, "Otros", vertical: false, alto: 110).transform;
-            ui.Boton(fila, "Cambiar de arma", Secundario, abrirArmas);
-            ui.Boton(fila, "Salir de la sala", Secundario, sala.SalirAsync);
+            ui.Boton(pie, "Cambiar de arma", Secundario, abrirArmas, ancho: 380, alto: 116);
+            ui.Boton(pie, "Salir de la sala", Secundario, sala.SalirAsync, ancho: 380, alto: 116);
         }
 
-        void Nota(string texto) => ui.Texto(contenido, texto, 34, Apagado, 110);
-
-        void Jugador(JugadorSala jugador, string detalle, Color color)
+        void Nota(string texto)
         {
-            var nombre = jugador.gamertag + (jugador.id == sala.YoId ? " (tú)" : "");
-            Muestra(ui.Fila(contenido, nombre, detalle, color).transform, ColorRopa.Buscar(jugador.color));
+            var fondo = Contenedor(pie, "Nota", vertical: false, alto: 116);
+            fondo.GetComponent<LayoutElement>().flexibleWidth = 1;
+            var nota = ui.Texto(fondo.transform, texto, 34, Color.white, 116);
+            nota.alignment = TextAnchor.MiddleCenter;
+            nota.GetComponent<LayoutElement>().flexibleWidth = 1;
+            Encoger(nota, 24);
         }
 
-        static void Muestra(Transform fila, ColorRopa color)
+        // --- Jugadores de pie ---------------------------------------------------
+
+        IEnumerable<JugadorSala> PrimeroYo(EstadoSala estado)
         {
-            var muestra = new GameObject("Color", typeof(Image), typeof(LayoutElement));
-            muestra.transform.SetParent(fila, false);
-            muestra.transform.SetAsFirstSibling();
-            muestra.GetComponent<Image>().color = color.Muestra;
-            var medidas = muestra.GetComponent<LayoutElement>();
-            medidas.preferredWidth = medidas.minWidth = 70;
-            medidas.preferredHeight = 70;
+            yield return sala.Yo;
+            foreach (var jugador in estado.jugadores)
+            {
+                if (jugador.id != sala.YoId)
+                    yield return jugador;
+            }
+        }
+
+        // El primero queda en el centro y los demás se reparten a los lados.
+        static T[] Centrar<T>(List<T> lista)
+        {
+            var orden = new T[lista.Count];
+            for (var i = 0; i < orden.Length; i++)
+                orden[orden.Length / 2 + (i % 2 == 0 ? i / 2 : -(i + 1) / 2)] = lista[i];
+            return orden;
+        }
+
+        void Jugador(JugadorSala jugador, string detalle, Color colorDetalle, bool listo)
+        {
+            var soyYo = jugador.id == sala.YoId;
+            var placa = Puesto(soyYo, out var figura);
+            var color = ColorRopa.Buscar(jugador.color);
+            figura.Vestir(CatalogoArmas.Buscar(jugador.arma).Clave, color.Muestra, sala.Sala.Terminada ? jugador.Vivo : true);
+            Rotulo(placa, jugador.gamertag + (soyYo ? " (tú)" : ""), color, detalle, colorDetalle);
+            if (listo)
+                Marca(placa);
+        }
+
+        void SitioLibre()
+        {
+            var placa = Puesto(false, out var figura);
+            figura.HacerEstatua();
+            var texto = ui.Texto(placa, "Libre", 28, Apagado, 84);
+            texto.alignment = TextAnchor.MiddleCenter;
+        }
+
+        /// <summary>Un sitio de la fila. Devuelve la placa que va a los pies del soldado.</summary>
+        Transform Puesto(bool destacado, out FiguraSoldado figura)
+        {
+            var puesto = Contenedor(puestos, "Puesto", vertical: true);
+            FijarAncho(puesto, AnchoPuesto);
+            puesto.GetComponent<VerticalLayoutGroup>().spacing = 0;
+            var suelo = new GameObject("Suelo", typeof(RectTransform), typeof(LayoutElement));
+            suelo.transform.SetParent(puesto.transform, false);
+            suelo.GetComponent<LayoutElement>().flexibleHeight = 1;
+            // Un poco por debajo, para que la placa quede delante de las botas.
+            figura = FiguraSoldado.Crear(suelo.transform, destacado ? 690f : 610f, new Vector2(0f, -36f));
+
+            var placa = Contenedor(puesto.transform, "Placa", vertical: true);
+            var fondo = placa.AddComponent<Image>();
+            Imagenes.DarForma(fondo);
+            fondo.color = destacado ? Destacada : Tarjeta;
+            var grupo = placa.GetComponent<VerticalLayoutGroup>();
+            grupo.padding = new RectOffset(16, 16, 10, 12);
+            grupo.spacing = 2;
+            return placa.transform;
+        }
+
+        void Rotulo(Transform placa, string nombre, ColorRopa color, string detalle, Color colorDetalle)
+        {
+            var franja = new GameObject("Color", typeof(Image), typeof(LayoutElement));
+            franja.transform.SetParent(placa, false);
+            franja.GetComponent<Image>().color = color.Muestra;
+            franja.GetComponent<LayoutElement>().preferredHeight = 8;
+            Centrado(ui.Texto(placa, nombre, 32, Color.white, 44, FontStyle.Bold));
+            if (detalle != "")
+                Centrado(ui.Texto(placa, detalle, 26, colorDetalle, 34));
+        }
+
+        static void Marca(Transform placa)
+        {
+            var marca = new GameObject("Listo", typeof(Image), typeof(LayoutElement)).GetComponent<Image>();
+            marca.GetComponent<LayoutElement>().ignoreLayout = true;
+            marca.sprite = Imagenes.Buscar("Iconos/listo");
+            marca.color = Conectado;
+            marca.rectTransform.SetParent(placa, false);
+            marca.rectTransform.anchorMin = marca.rectTransform.anchorMax = new Vector2(1f, 1f);
+            marca.rectTransform.sizeDelta = new Vector2(64f, 64f);
+            marca.rectTransform.anchoredPosition = new Vector2(-24f, 0f);
+        }
+
+        static void Centrado(Text texto)
+        {
+            texto.alignment = TextAnchor.MiddleCenter;
+            Encoger(texto, 18);
+        }
+
+        // Los textos largos se achican para caber en su sitio.
+        static void Encoger(Text texto, int minimo)
+        {
+            texto.resizeTextMaxSize = texto.fontSize;
+            texto.resizeTextMinSize = minimo;
+            texto.resizeTextForBestFit = true;
         }
     }
 }

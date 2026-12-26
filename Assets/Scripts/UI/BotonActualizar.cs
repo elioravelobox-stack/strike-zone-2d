@@ -166,12 +166,12 @@ namespace LightWars.UI
             fondo.GetComponent<Button>().onClick.AddListener(Actualizar);
             fondo.GetComponent<Shadow>().effectDistance = new Vector2(6f, -6f);
             var rect = (RectTransform)fondo.transform;
-            // Encima de los botones de abajo del menú.
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 0f);
-            rect.anchoredPosition = new Vector2(-50f, 480f);
-            rect.sizeDelta = new Vector2(460f, 130f);
+            // Arriba en el centro, entre el título y los botones de la esquina.
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = new Vector2(0f, -30f);
+            rect.sizeDelta = new Vector2(460f, 110f);
 
-            etiqueta = ui.Texto(fondo.transform, "", 40, Color.white, 130, FontStyle.Bold);
+            etiqueta = ui.Texto(fondo.transform, "", 40, Color.white, 110, FontStyle.Bold);
             etiqueta.alignment = TextAnchor.MiddleCenter;
             ConstructorUI.Estirar(etiqueta.gameObject, fondo.transform);
             lienzo.SetActive(false);

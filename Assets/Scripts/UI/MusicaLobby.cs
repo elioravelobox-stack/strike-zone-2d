@@ -37,7 +37,7 @@ namespace LightWars.UI
 
         public void CrearBoton(ConstructorUI ui, Transform padre)
         {
-            etiquetas.Add(ui.Boton(padre, "Musica", ConstructorUI.Secundario, Alternar, ancho: 270, alto: 90));
+            etiquetas.Add(ui.Boton(padre, "Musica", ConstructorUI.Secundario, Alternar, ancho: 250, alto: 90));
             Rotular();
         }
 

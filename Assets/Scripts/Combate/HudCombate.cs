@@ -11,9 +11,8 @@ namespace LightWars.Combate
     {
         const float SegundosDeMarca = 0.12f;
 
-        static readonly Color Acento = new(0.05f, 0.45f, 0.75f, 0.85f);
         static readonly Color EnLaMira = new(1f, 0.75f, 0.1f);
-        static readonly Color Oscuro = new(0.1f, 0.13f, 0.19f, 0.8f);
+        static readonly Color Oscuro = new(0.03f, 0.04f, 0.05f, 0.38f);
 
         Font fuente;
         RectTransform zona;
@@ -79,18 +78,18 @@ namespace LightWars.Combate
             };
 
             var abajoDerecha = new Vector2(1, 0);
-            gatillo = Boton("DISPARAR", abajoDerecha, new Vector2(-190, 260), new Vector2(280, 280), Acento);
-            var recarga = Boton("RECARGAR", abajoDerecha, new Vector2(-490, 190), new Vector2(240, 140), Oscuro);
+            gatillo = Boton("DISPARAR", "bala", new Vector2(-210, 220), 280f);
+            var recarga = Boton("RECARGAR", "recarga", new Vector2(-450, 130), 170f);
             recarga.AlPulsar = () => AlRecargar?.Invoke();
 
-            municion = Texto(Rectangulo("Municion", abajoDerecha, new Vector2(-190, 450), new Vector2(300, 70), Oscuro), "", 42);
-            nombreArma = Texto(Rectangulo("NombreArma", abajoDerecha, new Vector2(-190, 512), new Vector2(300, 50), Oscuro), "", 32);
+            municion = Texto(Rectangulo("Municion", abajoDerecha, new Vector2(-210, 410), new Vector2(260, 64), Oscuro), "", 42);
+            nombreArma = Texto(Rectangulo("NombreArma", abajoDerecha, new Vector2(-210, 466), new Vector2(260, 44), Oscuro), "", 32);
             ayuda = Texto(Rectangulo("Ayuda", centro, new Vector2(0, 420), new Vector2(980, 160), Color.clear), "", 38);
             rival = Texto(Rectangulo("Rival", centro, new Vector2(0, -90), new Vector2(500, 50), Color.clear), "", 34);
             rival.color = EnLaMira;
             diagnostico = Texto(Rectangulo("Diagnostico", new Vector2(0, 0), new Vector2(500, 30), new Vector2(960, 36), Color.clear), "", 24);
             diagnostico.alignment = TextAnchor.MiddleLeft;
-            marcador = Texto(Rectangulo("Marcador", new Vector2(1, 1), new Vector2(-190, -150), new Vector2(300, 80), Oscuro), "", 42);
+            marcador = Texto(Rectangulo("Marcador", new Vector2(1, 1), new Vector2(-170, -72), new Vector2(260, 66), Oscuro), "", 42);
         }
 
         Image Rectangulo(string nombre, Vector2 ancla, Vector2 posicion, Vector2 tamano, Color color)
@@ -107,12 +106,13 @@ namespace LightWars.Combate
             return imagen;
         }
 
-        BotonMantener Boton(string texto, Vector2 ancla, Vector2 posicion, Vector2 tamano, Color color)
+        // En la esquina de abajo a la derecha, al alcance del pulgar.
+        BotonMantener Boton(string texto, string icono, Vector2 posicion, float diametro)
         {
-            var imagen = Rectangulo(texto, ancla, posicion, tamano, color);
-            imagen.raycastTarget = true;
-            Texto(imagen, texto, 36);
-            return imagen.gameObject.AddComponent<BotonMantener>();
+            var circulo = BotonRedondo.Crear(zona, texto, icono, diametro);
+            circulo.rectTransform.anchorMin = circulo.rectTransform.anchorMax = new Vector2(1f, 0f);
+            circulo.rectTransform.anchoredPosition = posicion;
+            return circulo.gameObject.AddComponent<BotonMantener>();
         }
 
         Text Texto(Image fondo, string contenido, int tamano)
@@ -134,11 +134,15 @@ namespace LightWars.Combate
         }
     }
 
-    /// <summary>Botón que informa si se mantiene pulsado, para el disparo continuo.</summary>
+    /// <summary>Botón que informa si se mantiene pulsado, para el disparo continuo. Se encoge un poco al pulsarlo.</summary>
     public sealed class BotonMantener : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
     {
+        const float EscalaPulsado = 0.92f;
+
         public bool Pulsado { get; private set; }
         public Action AlPulsar { get; set; }
+
+        void Update() => transform.localScale = Vector3.one * (Pulsado ? EscalaPulsado : 1f);
 
         public void OnPointerDown(PointerEventData datos)
         {

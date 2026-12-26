@@ -1,0 +1,165 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace LightWars.UI
+{
+    /// <summary>Imágenes de Assets/Resources listas para la interfaz. Cada una se prepara una sola vez.</summary>
+    public static class Imagenes
+    {
+        static readonly Dictionary<string, Sprite> preparadas = new();
+
+        /// <param name="borde">Lo que no se deforma en las esquinas al estirarla.</param>
+        public static Sprite Buscar(string nombre, float borde = 0f)
+        {
+            if (!preparadas.TryGetValue(nombre, out var imagen) || imagen == null)
+            {
+                var textura = Resources.Load<Texture2D>(nombre);
+                imagen = Sprite.Create(textura, new Rect(0f, 0f, textura.width, textura.height), Vector2.one * 0.5f,
+                    100f, 0, SpriteMeshType.FullRect, Vector4.one * borde);
+                preparadas[nombre] = imagen;
+            }
+            return imagen;
+        }
+
+        /// <summary>Da a una imagen la forma de las tarjetas y botones del menú, con dos esquinas cortadas.</summary>
+        public static void DarForma(Image imagen)
+        {
+            imagen.sprite = Buscar("Iconos/boton", 18f);
+            imagen.type = Image.Type.Sliced;
+        }
+    }
+
+    /// <summary>Fondo del menú: llena la pantalla sin deformarse y se acerca y aleja muy despacio.</summary>
+    public sealed class Escenario : MonoBehaviour
+    {
+        const float Zoom = 0.03f;
+        // Algo más oscuro que la foto, para que resalten los textos y los soldados.
+        static readonly Color Luz = new(0.8f, 0.8f, 0.8f);
+
+        public static void Crear(Transform padre, string fondo)
+        {
+            var imagen = new GameObject("Escenario", typeof(RawImage), typeof(AspectRatioFitter), typeof(Escenario))
+                .GetComponent<RawImage>();
+            ConstructorUI.Estirar(imagen.gameObject, padre);
+            imagen.texture = Resources.Load<Texture2D>("Fondos/" + fondo);
+            imagen.color = Luz;
+            imagen.raycastTarget = false;
+            var ajuste = imagen.GetComponent<AspectRatioFitter>();
+            ajuste.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            ajuste.aspectRatio = (float)imagen.texture.width / imagen.texture.height;
+        }
+
+        void Update() =>
+            transform.localScale = Vector3.one * (1f + Zoom * (1f - Mathf.Cos(Time.unscaledTime * 0.12f)));
+    }
+
+    /// <summary>Soldado de pie con un arma y la camiseta del color que se pida. Las imágenes las crea PrepararSoldado.</summary>
+    public sealed class FiguraSoldado : MonoBehaviour
+    {
+        // Ancho entre alto de las fotos originales: al importarlas se estiran para poder comprimirlas.
+        const float Proporcion = 860f / 1500f;
+        static readonly Color Estatua = new(0.05f, 0.06f, 0.06f, 0.42f);
+        static readonly Color Caido = new(0.36f, 0.34f, 0.34f);
+
+        RawImage cuerpo;
+        RawImage camiseta;
+        float fase;
+
+        /// <summary>Queda apoyado en el centro del borde de abajo de su padre.</summary>
+        public static FiguraSoldado Crear(Transform padre, float alto, Vector2 posicion)
+        {
+            var figura = new GameObject("Soldado", typeof(RectTransform)).AddComponent<FiguraSoldado>();
+            var rect = (RectTransform)figura.transform;
+            rect.SetParent(padre, false);
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0f);
+            rect.anchoredPosition = posicion;
+
+            var sombra = figura.Capa("Sombra");
+            sombra.texture = Imagenes.Buscar("Iconos/sombra").texture;
+            sombra.color = new Color(0f, 0f, 0f, 0.75f);
+            sombra.rectTransform.anchorMin = new Vector2(0f, -0.02f);
+            sombra.rectTransform.anchorMax = new Vector2(1f, 0.12f);
+            figura.cuerpo = figura.Capa("Cuerpo");
+            figura.camiseta = figura.Capa("Camiseta");
+            figura.fase = posicion.x + padre.GetSiblingIndex() * 1.7f;
+
+            rect.sizeDelta = new Vector2(alto * Proporcion, alto);
+            return figura;
+        }
+
+        /// <summary>Sin color, lleva su uniforme.</summary>
+        public void Vestir(string arma, Color? color, bool vivo = true)
+        {
+            cuerpo.texture = Resources.Load<Texture2D>("Soldado/" + arma);
+            cuerpo.color = vivo ? Color.white : Caido;
+            camiseta.enabled = color != null;
+            if (color == null)
+                return;
+            camiseta.texture = Resources.Load<Texture2D>($"Soldado/{arma}_camiseta");
+            camiseta.color = vivo ? color.Value : color.Value * Caido;
+        }
+
+        /// <summary>Silueta oscura para un sitio libre.</summary>
+        public void HacerEstatua()
+        {
+            Vestir("rifle", null);
+            cuerpo.color = Estatua;
+        }
+
+        RawImage Capa(string nombre)
+        {
+            var capa = new GameObject(nombre, typeof(RawImage)).GetComponent<RawImage>();
+            ConstructorUI.Estirar(capa.gameObject, transform);
+            capa.raycastTarget = false;
+            return capa;
+        }
+
+        // Respira.
+        void Update() =>
+            transform.localScale = new Vector3(1f, 1f + 0.005f * Mathf.Sin(Time.unscaledTime * 1.9f + fase), 1f);
+    }
+
+    /// <summary>Botones circulares y transparentes para la partida: dejan ver la cámara que hay detrás.</summary>
+    public static class BotonRedondo
+    {
+        static readonly Color Relleno = new(0.03f, 0.04f, 0.05f, 0.26f);
+        static readonly Color Trazo = new(1f, 1f, 1f, 0.55f);
+        static readonly Color Dibujo = new(1f, 1f, 1f, 0.85f);
+
+        /// <summary>Devuelve el círculo, que es lo que recibe el toque.</summary>
+        public static Image Crear(Transform padre, string nombre, string icono, float diametro)
+        {
+            var circulo = Pieza(padre, nombre, "circulo", Relleno, Vector2.zero, Vector2.one);
+            circulo.rectTransform.sizeDelta = Vector2.one * diametro;
+            circulo.raycastTarget = true;
+            Pieza(circulo.transform, "Aro", "aro", Trazo, Vector2.zero, Vector2.one);
+            Pieza(circulo.transform, "Icono", icono, Dibujo, new Vector2(0.25f, 0.33f), new Vector2(0.75f, 0.83f));
+
+            var texto = new GameObject("Texto", typeof(Text)).GetComponent<Text>();
+            var rect = ConstructorUI.Estirar(texto.gameObject, circulo.transform);
+            rect.anchorMin = new Vector2(0f, 0.14f);
+            rect.anchorMax = new Vector2(1f, 0.36f);
+            texto.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            texto.text = nombre;
+            texto.fontSize = Mathf.Max(20, Mathf.RoundToInt(diametro * 0.11f));
+            texto.fontStyle = FontStyle.Bold;
+            texto.alignment = TextAnchor.MiddleCenter;
+            texto.color = Dibujo;
+            texto.raycastTarget = false;
+            return circulo;
+        }
+
+        static Image Pieza(Transform padre, string nombre, string imagen, Color color, Vector2 desde, Vector2 hasta)
+        {
+            var pieza = new GameObject(nombre, typeof(Image)).GetComponent<Image>();
+            var rect = ConstructorUI.Estirar(pieza.gameObject, padre);
+            rect.anchorMin = desde;
+            rect.anchorMax = hasta;
+            pieza.sprite = Imagenes.Buscar("Iconos/" + imagen);
+            pieza.color = color;
+            pieza.raycastTarget = false;
+            return pieza;
+        }
+    }
+}

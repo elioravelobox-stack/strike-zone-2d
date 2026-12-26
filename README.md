@@ -10,5 +10,6 @@ Dos versiones del juego que comparten cuentas y amigos en Supabase:
   - Salas de hasta 6 amigos, último en pie: la cámara reconoce a la persona y, con 3 jugadores o más, elige al rival vivo cuyo color de camiseta se parezca más. El detector es YOLOX-nano (Apache 2.0) y corre en el teléfono; las imágenes no se envían.
   - Sin giroscopio, el giro se mide con el movimiento de la imagen de la cámara.
   - Armas: se ganan con logros (drones, partidas, eliminaciones y victorias) que lleva el servidor. Los modelos y los sonidos salen de obras de dominio público (créditos en `Assets/Modelos/Armas/LEEME.txt` y `Assets/Resources/Sonidos/LEEME.txt`); la música es original.
+  - Pantallas: el juego se abre siempre de lado. El soldado y el bosque del menú salen de obras de dominio público (créditos en `Assets/Modelos/Soldado/LEEME.txt`); las fotos del soldado se crean con **LightWars > Preparar soldado**.
   - Actualizaciones: la app consulta `version.json` en la rama `apk` y ofrece instalar la versión nueva con un botón. Lo publica `Herramientas/publicar.sh`. Google Play no permite que una app se actualice sola: antes de subirla allí hay que quitar `BotonActualizar` y `Assets/Plugins/Android/Actualizador.androidlib`.
   - Base de datos: ejecutar en orden los archivos de `supabase/`.

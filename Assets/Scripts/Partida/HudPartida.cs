@@ -15,7 +15,7 @@ namespace LightWars.Partida
         const float SegundosDeGolpe = 0.4f;
         const float AltoDeAviso = 66f;
 
-        static readonly Color Oscuro = new(0.05f, 0.07f, 0.11f, 0.75f);
+        static readonly Color Oscuro = new(0.03f, 0.04f, 0.05f, 0.38f);
 
         readonly List<(RectTransform rect, float hasta)> avisos = new();
         ConstructorUI ui;
@@ -91,10 +91,6 @@ namespace LightWars.Partida
 
         void Update()
         {
-            // Con el teléfono de lado hay la mitad de alto para los mensajes.
-            Colocar(cartel, EscalaLienzo.Horizontal ? 120f : 330f);
-            Colocar(verdugo, EscalaLienzo.Horizontal ? 400f : 600f);
-
             var color = golpe.color;
             color.a = Mathf.Clamp01((finGolpe - Time.time) / SegundosDeGolpe) * 0.45f;
             golpe.color = color;
@@ -111,9 +107,6 @@ namespace LightWars.Partida
                 avisos[i].rect.anchoredPosition = new Vector2(40, -190 - i * AltoDeAviso);
         }
 
-        static void Colocar(Text texto, float altura) =>
-            ((RectTransform)texto.transform.parent).anchoredPosition = new Vector2(0f, altura);
-
         void Construir(Func<Task> salir)
         {
             GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
@@ -128,15 +121,10 @@ namespace LightWars.Partida
             zona = ConstructorUI.Estirar(new GameObject("Zona", typeof(RectTransform)), transform);
             ConstructorUI.AjustarAZonaSegura(zona);
 
-            var botones = ConstructorUI.Contenedor(zona, "Botones", vertical: false, alto: 100);
-            var esquina = (RectTransform)botones.transform;
-            esquina.anchorMin = esquina.anchorMax = esquina.pivot = new Vector2(0, 1);
-            esquina.anchoredPosition = new Vector2(40, -60);
-            esquina.sizeDelta = new Vector2(220, 100);
-            ui.Boton(esquina, "Salir", ConstructorUI.Secundario, salir, ancho: 220, alto: 100);
+            ui.BotonDeSalida(zona, "Salir", salir);
 
-            textoVivos = Rellenar(Rectangulo("EnPie", new Vector2(1, 1), new Vector2(-190, -240),
-                new Vector2(300, 80), Oscuro).transform, "", 42, TextAnchor.MiddleCenter);
+            textoVivos = Rellenar(Rectangulo("EnPie", new Vector2(1, 1), new Vector2(-170, -146),
+                new Vector2(260, 66), Oscuro).transform, "", 42, TextAnchor.MiddleCenter);
 
             var marco = Rectangulo("Vida", Vector2.zero, new Vector2(230, 90), new Vector2(380, 64), Oscuro);
             panelVida = marco.gameObject;
@@ -145,9 +133,9 @@ namespace LightWars.Partida
             barraVida.raycastTarget = false;
             textoVida = Rellenar(marco.transform, "", 36, TextAnchor.MiddleCenter);
 
-            cartel = Rellenar(Rectangulo("Cartel", new Vector2(0.5f, 0.5f), Vector2.zero,
+            cartel = Rellenar(Rectangulo("Cartel", new Vector2(0.5f, 0.5f), new Vector2(0, 120),
                 new Vector2(960, 420), Color.clear).transform, "", 44, TextAnchor.MiddleCenter);
-            verdugo = Rellenar(Rectangulo("Verdugo", new Vector2(0.5f, 0.5f), Vector2.zero,
+            verdugo = Rellenar(Rectangulo("Verdugo", new Vector2(0.5f, 0.5f), new Vector2(0, 400),
                 new Vector2(1000, 110), Color.clear).transform, "", 68, TextAnchor.MiddleCenter);
             verdugo.color = new Color(1f, 0.3f, 0.25f);
         }

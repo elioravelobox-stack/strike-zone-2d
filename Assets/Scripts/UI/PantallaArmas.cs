@@ -13,11 +13,13 @@ namespace LightWars.UI
     public sealed class PantallaArmas : MonoBehaviour
     {
         const float SegundosDePremio = 5f;
+        const float AnchoLista = 1000f;
 
         ControlArmas armas;
         ConstructorUI ui;
         GameObject panel;
         Transform contenido;
+        FiguraSoldado figura;
         Text aviso;
         GameObject cartelPremio;
         Text textoPremio;
@@ -30,13 +32,19 @@ namespace LightWars.UI
             panel = new GameObject("Armas", typeof(Image), typeof(CanvasGroup));
             panel.GetComponent<Image>().color = Fondo;
             Estirar(panel, lienzo);
+            Escenario.Crear(panel.transform, "lobby");
+            figura = FiguraSoldado.Crear(panel.transform, 1500f, new Vector2(480f, -430f));
             ui = new ConstructorUI(new EjecutorUI(panel.GetComponent<CanvasGroup>(), mensaje => aviso.text = mensaje));
 
             var raiz = Contenedor(panel.transform, "Raiz", vertical: true);
             AjustarAZonaSegura(Estirar(raiz, panel.transform));
-            raiz.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(50, 50, 60, 40);
+            raiz.GetComponent<VerticalLayoutGroup>().childForceExpandWidth = false;
+            raiz.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(50, 50, 40, 40);
+            raiz = Contenedor(raiz.transform, "Columna", vertical: true);
+            FijarAncho(raiz, AnchoLista);
+            raiz.GetComponent<LayoutElement>().flexibleHeight = 1;
             ui.Texto(raiz.transform, "Armas", 60, Color.white, 90, FontStyle.Bold);
-            ui.Texto(raiz.transform, "Cumple logros para ganarlas y elige con cuál jugar.", 34, Apagado, 60);
+            ui.Texto(raiz.transform, "Cumple logros para ganarlas y elige con cuál jugar.", 34, Color.white, 60);
             contenido = ListaDesplazable(raiz.transform);
             aviso = ui.Texto(raiz.transform, "", 34, new Color(1f, 0.8f, 0.4f), 90);
             ui.Boton(raiz.transform, "Listo", Acento, () =>
@@ -68,6 +76,7 @@ namespace LightWars.UI
         {
             foreach (Transform hijo in contenido)
                 Destroy(hijo.gameObject);
+            figura.Vestir(armas.Equipada.Clave, null);
             foreach (var logro in armas.Logros)
                 Fila(logro, CatalogoArmas.Buscar(logro.clave));
         }

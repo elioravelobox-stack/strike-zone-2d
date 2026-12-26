@@ -4,7 +4,7 @@ using UnityEngine.UI;
 namespace LightWars.UI
 {
     /// <summary>
-    /// Mantiene el tamaño de botones y textos al girar el teléfono: el lado corto de la pantalla mide siempre 1080.
+    /// Mantiene el tamaño de botones y textos en todos los teléfonos: el lado corto de la pantalla mide siempre 1080.
     /// </summary>
     [RequireComponent(typeof(CanvasScaler))]
     public sealed class EscalaLienzo : MonoBehaviour
@@ -12,9 +12,6 @@ namespace LightWars.UI
         const float LadoCorto = 1080f;
 
         CanvasScaler escala;
-
-        /// <summary>True con el teléfono de lado.</summary>
-        public static bool Horizontal => Screen.width > Screen.height;
 
         void Awake()
         {

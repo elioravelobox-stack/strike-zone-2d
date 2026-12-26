@@ -18,6 +18,8 @@ namespace LightWars.UI
     public sealed class PantallaCuentas : MonoBehaviour
     {
         const float SegundosEntreRefrescos = 8f;
+        const float AnchoIzquierda = 860f;
+        const float AnchoDerecha = 460f;
 
         BackendJuego backend;
         VistaAR camaraAR;
@@ -32,6 +34,9 @@ namespace LightWars.UI
         GameObject vistaAR;
         GameObject panelAcceso;
         GameObject panelSocial;
+        GameObject panelJugar;
+        GameObject cerrarSesion;
+        FiguraSoldado figura;
         InputField correo;
         InputField contrasena;
         InputField gamertag;
@@ -62,7 +67,11 @@ namespace LightWars.UI
             gameObject.AddComponent<BotonActualizar>().Iniciar(ui, EnLobby);
             MostrarPanel(false);
             sala.AlCambiar += AlCambiarSala;
+            armas.AlCambiar += VestirSoldado;
+            VestirSoldado();
         }
+
+        void VestirSoldado() => figura.Vestir(armas.Equipada.Clave, null);
 
         // Si se ven los menús, y no la cámara.
         bool EnLobby() => !vistaAR.activeSelf && sala.Sala is not { Jugando: true };
@@ -122,6 +131,7 @@ namespace LightWars.UI
                 await sala.SalirAsync();
             await backend.Cuenta.CerrarSesionAsync();
             armas.Olvidar();
+            VestirSoldado();
             resultados = Array.Empty<Jugador>();
             busqueda.text = "";
             MostrarPanel(false);
@@ -283,7 +293,7 @@ namespace LightWars.UI
             Encabezado("Amigos");
             var amigos = Array.FindAll(amistades, a => a.Aceptada);
             if (amigos.Length == 0)
-                ui.Texto(lista, "Busca un gamertag para agregar a tu primer amigo.", 34, Apagado, 60);
+                ui.Texto(lista, "Busca un gamertag para agregar a tu primer amigo.", 34, Color.white, 60);
             foreach (var a in amigos)
             {
                 var salaAmigo = Array.Find(salas, x => x.amigo_id == a.jugador_id);
@@ -326,50 +336,62 @@ namespace LightWars.UI
             menu = new GameObject("Menu", typeof(Image));
             menu.GetComponent<Image>().color = Fondo;
             Estirar(menu, lienzo.transform);
+            Escenario.Crear(menu.transform, "lobby");
+            // En el hueco que dejan las dos columnas, de cintura para arriba.
+            figura = FiguraSoldado.Crear(menu.transform, 1720f, new Vector2((AnchoIzquierda - AnchoDerecha) / 2f, -640f));
 
             var raiz = Contenedor(menu.transform, "Raiz", vertical: true);
             AjustarAZonaSegura(Estirar(raiz, menu.transform));
             var margen = raiz.GetComponent<VerticalLayoutGroup>();
-            margen.padding = new RectOffset(50, 50, 60, 40);
-            margen.spacing = 24;
+            margen.padding = new RectOffset(50, 50, 40, 40);
+            margen.spacing = 16;
 
             var cabecera = Contenedor(raiz.transform, "Cabecera", vertical: false, alto: 90);
             titulo = ui.Texto(cabecera.transform, "", 60, Color.white, 90, FontStyle.Bold);
             titulo.GetComponent<LayoutElement>().flexibleWidth = 1;
+            cerrarSesion = ui.Boton(cabecera.transform, "Cerrar sesión", Secundario, SalirAsync, ancho: 290, alto: 90)
+                .transform.parent.gameObject;
             musica.CrearBoton(ui, cabecera.transform);
-            aviso = ui.Texto(raiz.transform, "", 34, new Color(1f, 0.8f, 0.4f), 90);
 
-            // Se puede desplazar: con el teléfono de lado no cabe entero.
-            var acceso = ListaDesplazable(raiz.transform);
+            // A la izquierda, la cuenta y los amigos; a la derecha, a qué jugar; en medio se ve el soldado.
+            var cuerpo = Contenedor(raiz.transform, "Cuerpo", vertical: false);
+            cuerpo.GetComponent<LayoutElement>().flexibleHeight = 1;
+            cuerpo.GetComponent<HorizontalLayoutGroup>().childForceExpandHeight = true;
+            var izquierda = Contenedor(cuerpo.transform, "Izquierda", vertical: true).transform;
+            FijarAncho(izquierda.gameObject, AnchoIzquierda);
+            aviso = ui.Texto(izquierda, "", 34, new Color(1f, 0.8f, 0.4f), 50, FontStyle.Bold);
+
+            // Se puede desplazar, por si el teclado del teléfono tapa una parte.
+            var acceso = ListaDesplazable(izquierda);
             panelAcceso = acceso.parent.gameObject;
             correo = ui.Campo(acceso, "Correo", InputField.ContentType.EmailAddress);
             contrasena = ui.Campo(acceso, "Contraseña", InputField.ContentType.Password);
             ui.Boton(acceso, "Entrar", Acento, IniciarSesionAsync);
-            ui.Texto(acceso, "¿Primera vez? Elige también un gamertag.", 34, Apagado, 80);
+            ui.Texto(acceso, "¿Primera vez? Elige también un gamertag.", 34, Color.white, 80);
             gamertag = ui.Campo(acceso, "Gamertag", InputField.ContentType.Standard);
             gamertag.characterLimit = 16;
             ui.Boton(acceso, "Crear cuenta", Secundario, RegistrarAsync);
 
-            panelSocial = Contenedor(raiz.transform, "Social", vertical: true);
+            panelSocial = Contenedor(izquierda, "Social", vertical: true);
             panelSocial.GetComponent<LayoutElement>().flexibleHeight = 1;
             var barra = Contenedor(panelSocial.transform, "Barra", vertical: false, alto: 110);
             busqueda = ui.Campo(barra.transform, "Buscar gamertag", InputField.ContentType.Standard);
             busqueda.GetComponent<LayoutElement>().flexibleWidth = 1;
             ui.Boton(barra.transform, "Buscar", Acento, BuscarAsync, ancho: 220);
             lista = ListaDesplazable(panelSocial.transform);
-            var jugar = Contenedor(panelSocial.transform, "Jugar", vertical: false, alto: 110);
-            ui.Boton(jugar.transform, "Crear sala", Acento, CrearSalaAsync);
-            ui.Boton(jugar.transform, "Practicar con drones", Secundario, AbrirARAsync);
-            var pie = Contenedor(panelSocial.transform, "Pie", vertical: false, alto: 110);
-            ui.Boton(pie.transform, "Armas", Secundario, () => pantallaArmas.AbrirAsync());
-            ui.Boton(pie.transform, "Cerrar sesión", Secundario, SalirAsync);
 
-            vistaAR = Contenedor(lienzo.transform, "VistaAR", vertical: false);
+            var centro = Contenedor(cuerpo.transform, "Centro", vertical: true);
+            centro.GetComponent<LayoutElement>().flexibleWidth = 1;
+            panelJugar = Contenedor(cuerpo.transform, "Jugar", vertical: true);
+            FijarAncho(panelJugar, AnchoDerecha);
+            panelJugar.GetComponent<VerticalLayoutGroup>().childAlignment = TextAnchor.LowerRight;
+            ui.Boton(panelJugar.transform, "Armas", Secundario, () => pantallaArmas.AbrirAsync(), alto: 120);
+            ui.Boton(panelJugar.transform, "Practicar con drones", Secundario, AbrirARAsync, alto: 120);
+            ui.Boton(panelJugar.transform, "Crear sala", Acento, CrearSalaAsync, alto: 170).fontSize = 52;
+
+            vistaAR = new GameObject("VistaAR", typeof(RectTransform));
             AjustarAZonaSegura(Estirar(vistaAR, lienzo.transform));
-            var bordes = vistaAR.GetComponent<HorizontalLayoutGroup>();
-            bordes.padding = new RectOffset(40, 40, 40, 40);
-            bordes.childAlignment = TextAnchor.UpperLeft;
-            ui.Boton(vistaAR.transform, "Volver", Secundario, CerrarARAsync, ancho: 220);
+            ui.BotonDeSalida(vistaAR.transform, "Volver", CerrarARAsync);
             vistaAR.SetActive(false);
 
             pantallaSala = gameObject.AddComponent<PantallaSala>();
@@ -383,6 +405,8 @@ namespace LightWars.UI
         {
             panelAcceso.SetActive(!social);
             panelSocial.SetActive(social);
+            panelJugar.SetActive(social);
+            cerrarSesion.SetActive(social);
             if (!social)
                 titulo.text = "LightWars AR";
         }

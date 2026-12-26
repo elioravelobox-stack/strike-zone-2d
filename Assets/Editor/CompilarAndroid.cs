@@ -73,9 +73,9 @@ namespace LightWars.EditorTools
             if (PlayerSettings.GetApplicationIdentifier(android) == IdPlantilla)
                 PlayerSettings.SetApplicationIdentifier(android, IdJuego);
 
-            // Gira con el teléfono, aunque el jugador tenga bloqueado el giro en Android.
+            // Siempre de lado, desde que se abre. Da igual hacia qué lado se tumbe el teléfono, aunque tenga el giro bloqueado.
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
-            PlayerSettings.allowedAutorotateToPortrait = true;
+            PlayerSettings.allowedAutorotateToPortrait = false;
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
             PlayerSettings.allowedAutorotateToLandscapeLeft = true;
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
