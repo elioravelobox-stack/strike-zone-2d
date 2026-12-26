@@ -23,7 +23,11 @@ namespace LightWars.AR
         bool? usaARCore;
         Combate.Combate combate;
 
-        void Awake() => combate = gameObject.AddComponent<Combate.Combate>();
+        void Awake()
+        {
+            combate = gameObject.AddComponent<Combate.Combate>();
+            combate.Diagnostico = () => camaraSimple.Descripcion;
+        }
 
         /// <summary>Devuelve null si se abrió, o el mensaje para el jugador si no se pudo.</summary>
         public async Task<string> AbrirAsync()
@@ -48,9 +52,27 @@ namespace LightWars.AR
             var camara = usaARCore.Value
                 ? origenAR.GetComponentInChildren<Camera>()
                 : camaraSimple.GetComponent<Camera>();
-            combate.Iniciar(camara, colocador.objeto3DPrefab.GetComponent<MeshRenderer>().sharedMaterial);
+            combate.Iniciar(camara, MaterialBase);
             return null;
         }
+
+        /// <summary>
+        /// Cámara para una partida entre amigos. Usa siempre la cámara simple, igual en todos los teléfonos:
+        /// a los rivales se les reconoce por la imagen, no por su posición.
+        /// </summary>
+        public async Task<string> AbrirPartidaAsync()
+        {
+            if (!await PedirPermisoAsync())
+                return "Da permiso a la cámara para poder disparar.";
+            if (!camaraSimple.Encender())
+                return "No se encontró la cámara trasera.";
+            Screen.sleepTimeout = SleepTimeout.NeverSleep;
+            return null;
+        }
+
+        public CamaraSimple CamaraPartida => camaraSimple;
+        public Material MaterialBase =>
+            origenAR.GetComponent<ColocarObjetoAR>().objeto3DPrefab.GetComponent<MeshRenderer>().sharedMaterial;
 
         public void Cerrar()
         {

@@ -1,3 +1,4 @@
+using LightWars.Vision;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -16,9 +17,12 @@ namespace LightWars.AR
 
         Camera camara;
         RawImage fondo;
-        WebCamTexture video;
+        CamaraTrasera trasera;
         Vector2 giroManual;
         bool encendida;
+
+        /// <summary>Qué cámara se usa y si llega luz, para diagnosticar fallos.</summary>
+        public string Descripcion => encendida ? trasera.Descripcion : "";
 
         void Awake()
         {
@@ -34,12 +38,12 @@ namespace LightWars.AR
         /// <summary>Devuelve false si el teléfono no tiene cámara trasera.</summary>
         public bool Encender()
         {
-            video = AbrirCamaraTrasera();
-            if (video == null)
+            Apagar();
+            trasera = CamaraTrasera.Abrir();
+            if (trasera == null)
                 return false;
 
-            fondo.texture = video;
-            video.Play();
+            fondo.texture = trasera.Video;
             if (AttitudeSensor.current != null)
                 InputSystem.EnableDevice(AttitudeSensor.current);
             encendida = true;
@@ -54,17 +58,28 @@ namespace LightWars.AR
             encendida = false;
             fondo.enabled = false;
             fondo.texture = null;
-            video.Stop();
-            Destroy(video);
+            trasera.Cerrar();
             if (AttitudeSensor.current != null)
                 InputSystem.DisableDevice(AttitudeSensor.current);
+        }
+
+        /// <summary>Copia el cuadrado central de lo que se ve, derecho. Devuelve false si aún no hay imagen.</summary>
+        public bool FotografiarCentro(Color32[] destino)
+        {
+            if (!encendida || !trasera.Leer(out var pixeles))
+                return false;
+
+            var video = trasera.Video;
+            Recorte.CuadrarCentro(pixeles, video.width, video.height, video.videoRotationAngle,
+                video.videoVerticallyMirrored, destino, DetectorPersonas.Lado);
+            return true;
         }
 
         void OnApplicationPause(bool enPausa)
         {
             // Android suelta la cámara al salir de la app.
             if (!enPausa && encendida)
-                video.Play();
+                trasera.Reanudar();
         }
 
         void Update()
@@ -72,6 +87,8 @@ namespace LightWars.AR
             if (!encendida)
                 return;
             Girar();
+            if (trasera.Vigilar())
+                fondo.texture = trasera.Video;
             AjustarFondo();
         }
 
@@ -106,8 +123,9 @@ namespace LightWars.AR
         // amplía hasta cubrirla entera, sin deformarla.
         void AjustarFondo()
         {
-            // Hasta el primer fotograma, Unity informa un tamaño provisional de 16x16.
-            if (video.width < 100)
+            var video = trasera.Video;
+            fondo.enabled = video.width >= 100;
+            if (!fondo.enabled)
                 return;
 
             var giro = video.videoRotationAngle;
@@ -120,17 +138,6 @@ namespace LightWars.AR
             rect.sizeDelta = tamano * Mathf.Max(pantalla.x / visible.x, pantalla.y / visible.y);
             rect.localRotation = Quaternion.Euler(0f, 0f, -giro);
             fondo.uvRect = video.videoVerticallyMirrored ? new Rect(0f, 1f, 1f, -1f) : new Rect(0f, 0f, 1f, 1f);
-            fondo.enabled = true;
-        }
-
-        static WebCamTexture AbrirCamaraTrasera()
-        {
-            foreach (var dispositivo in WebCamTexture.devices)
-            {
-                if (!dispositivo.isFrontFacing)
-                    return new WebCamTexture(dispositivo.name, 1280, 720, 30);
-            }
-            return null;
         }
 
         void CrearFondo()

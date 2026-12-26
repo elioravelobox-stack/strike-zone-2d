@@ -17,6 +17,8 @@ namespace LightWars.Backend
 
         public ServicioCuenta Cuenta { get; private set; }
         public ServicioAmigos Amigos { get; private set; }
+        public ServicioSala Salas { get; private set; }
+        public string UsuarioId => cliente.UsuarioId;
         public bool HaySesion => cliente.HaySesion;
 
         void Awake()
@@ -25,6 +27,7 @@ namespace LightWars.Backend
             cliente = new SupabaseCliente(SupabaseConfig.Url, SupabaseConfig.ClavePublicable);
             Cuenta = new ServicioCuenta(cliente);
             Amigos = new ServicioAmigos(cliente);
+            Salas = new ServicioSala(cliente);
         }
 
         void Update()

@@ -2,31 +2,28 @@ using System;
 using System.Threading.Tasks;
 using LightWars.AR;
 using LightWars.Backend;
+using LightWars.Partida;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using static LightWars.UI.ConstructorUI;
 
 namespace LightWars.UI
 {
     /// <summary>
-    /// Pantalla de registro, login y amigos, con paso a la vista AR. Se construye sola por código:
+    /// Pantalla de registro, login y amigos, con paso a las salas y a la práctica. Se construye sola por código:
     /// el menú LightWars > Preparar escena la añade a la escena abierta.
     /// </summary>
     public sealed class PantallaCuentas : MonoBehaviour
     {
-        const float SegundosEntreRefrescos = 20f;
-
-        static readonly Color Fondo = new(0.05f, 0.07f, 0.11f);
-        static readonly Color Tarjeta = new(0.11f, 0.14f, 0.21f);
-        static readonly Color Acento = new(0.05f, 0.45f, 0.75f);
-        static readonly Color Secundario = new(0.24f, 0.28f, 0.37f);
-        static readonly Color Apagado = new(0.62f, 0.67f, 0.76f);
-        static readonly Color Conectado = new(0.35f, 0.85f, 0.5f);
+        const float SegundosEntreRefrescos = 8f;
 
         BackendJuego backend;
         VistaAR camaraAR;
-        Font fuente;
-        CanvasGroup grupo;
+        ControlSala sala;
+        PantallaSala pantallaSala;
+        EjecutorUI ejecutor;
+        ConstructorUI ui;
         GameObject menu;
         GameObject vistaAR;
         GameObject panelAcceso;
@@ -39,8 +36,8 @@ namespace LightWars.UI
         Text aviso;
         Transform lista;
         Jugador[] resultados = Array.Empty<Jugador>();
+        SalaAmigo[] salas = Array.Empty<SalaAmigo>();
         float proximoRefresco;
-        bool ocupado;
         bool refrescando;
 
         void Awake()
@@ -50,12 +47,14 @@ namespace LightWars.UI
                 backend = new GameObject("BackendJuego").AddComponent<BackendJuego>();
 
             camaraAR = FindAnyObjectByType<VistaAR>();
-            fuente = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            sala = gameObject.AddComponent<ControlSala>();
+            sala.Iniciar(backend);
             ConstruirInterfaz();
             MostrarPanel(false);
+            sala.AlCambiar += () => menu.SetActive(sala.Sala == null);
         }
 
-        void Start() => Ejecutar(async () =>
+        void Start() => ejecutor.Ejecutar(async () =>
         {
             if (backend.HaySesion || await backend.Cuenta.RestaurarSesionAsync())
                 await EntrarAsync();
@@ -63,7 +62,7 @@ namespace LightWars.UI
 
         void Update()
         {
-            if (ocupado || refrescando || !panelSocial.activeInHierarchy || Time.unscaledTime < proximoRefresco)
+            if (ejecutor.Ocupado || refrescando || !panelSocial.activeInHierarchy || Time.unscaledTime < proximoRefresco)
                 return;
             RefrescarEnSegundoPlano();
         }
@@ -95,6 +94,8 @@ namespace LightWars.UI
 
         async Task SalirAsync()
         {
+            if (sala.Sala != null)
+                await sala.SalirAsync();
             await backend.Cuenta.CerrarSesionAsync();
             resultados = Array.Empty<Jugador>();
             busqueda.text = "";
@@ -134,9 +135,23 @@ namespace LightWars.UI
         {
             proximoRefresco = Time.unscaledTime + SegundosEntreRefrescos;
             var amistades = await backend.Amigos.ListarAsync();
+            salas = await ListarSalasAsync();
             if (this == null)
                 return;
             PintarLista(amistades);
+        }
+
+        async Task<SalaAmigo[]> ListarSalasAsync()
+        {
+            try
+            {
+                return await backend.Salas.DeAmigosAsync();
+            }
+            catch (SupabaseError e) when (e.Codigo == SupabaseError.FuncionInexistente)
+            {
+                // Sin 02_salas.sql los amigos deben seguir viéndose.
+                return Array.Empty<SalaAmigo>();
+            }
         }
 
         // No usa Ejecutar: así un toque del jugador no se pierde mientras la lista se actualiza sola.
@@ -186,39 +201,17 @@ namespace LightWars.UI
             vistaAR.SetActive(visible);
         }
 
-        /// <summary>Ejecuta una acción de red, evita toques dobles y muestra el error si lo hay.</summary>
-        async void Ejecutar(Func<Task> accion)
+        void Avisar(string mensaje)
         {
-            if (ocupado)
-                return;
-            ocupado = true;
-            grupo.interactable = false;
-            aviso.text = "";
+            aviso.text = mensaje;
+            if (!backend.HaySesion)
+                MostrarPanel(false);
+        }
 
-            try
-            {
-                await accion();
-            }
-            catch (SupabaseError e)
-            {
-                Debug.LogWarning(e.Message);
-                if (this != null)
-                {
-                    aviso.text = e.MensajeJugador;
-                    if (!backend.HaySesion)
-                        MostrarPanel(false);
-                }
-            }
-            catch (Exception e)
-            {
-                Debug.LogException(e);
-            }
-            finally
-            {
-                ocupado = false;
-                if (this != null)
-                    grupo.interactable = true;
-            }
+        Task ElegirColorAsync(string titulo, Func<string, Task> alElegir)
+        {
+            pantallaSala.ElegirColor(titulo, alElegir);
+            return Task.CompletedTask;
         }
 
         // --- Lista ------------------------------------------------------------
@@ -259,33 +252,25 @@ namespace LightWars.UI
             Encabezado("Amigos");
             var amigos = Array.FindAll(amistades, a => a.Aceptada);
             if (amigos.Length == 0)
-                Texto(lista, "Busca un gamertag para agregar a tu primer amigo.", 34, Apagado, 60);
+                ui.Texto(lista, "Busca un gamertag para agregar a tu primer amigo.", 34, Apagado, 60);
             foreach (var a in amigos)
-                Fila(a.gamertag, a.en_linea ? "En línea" : "Desconectado", a.en_linea ? Conectado : Apagado,
-                    ("Eliminar", Secundario, () => EliminarAsync(a.amistad_id)));
+            {
+                var salaAmigo = Array.Find(salas, x => x.amigo_id == a.jugador_id);
+                if (salaAmigo != null)
+                    Fila(a.gamertag, "Te espera en su sala", Conectado,
+                        ("Unirse", Acento, () => ElegirColorAsync("Entrar en la sala de " + a.gamertag,
+                            color => sala.UnirseAsync(salaAmigo.sala_id, color))));
+                else
+                    Fila(a.gamertag, a.en_linea ? "En línea" : "Desconectado", a.en_linea ? Conectado : Apagado,
+                        ("Eliminar", Secundario, () => EliminarAsync(a.amistad_id)));
+            }
         }
 
-        void Encabezado(string texto) => Texto(lista, texto, 40, Color.white, 80, FontStyle.Bold);
+        void Encabezado(string texto) => ui.Texto(lista, texto, 40, Color.white, 80, FontStyle.Bold);
 
         void Fila(string nombre, string detalle, Color colorDetalle,
-            params (string texto, Color color, Func<Task> accion)[] botones)
-        {
-            var fila = Contenedor(lista, "Fila", vertical: false, alto: 130);
-            fila.AddComponent<Image>().color = Tarjeta;
-            fila.GetComponent<HorizontalLayoutGroup>().padding = new RectOffset(28, 20, 15, 15);
-
-            var textos = Contenedor(fila.transform, "Textos", vertical: true, alto: 100);
-            textos.GetComponent<LayoutElement>().flexibleWidth = 1;
-            var columna = textos.GetComponent<VerticalLayoutGroup>();
-            columna.spacing = 0;
-            columna.childAlignment = TextAnchor.MiddleLeft;
-            Texto(textos.transform, nombre, 38, Color.white, 52);
-            if (detalle != "")
-                Texto(textos.transform, detalle, 28, colorDetalle, 40);
-
-            foreach (var (texto, color, accion) in botones)
-                Boton(fila.transform, texto, color, accion, ancho: 210, alto: 100);
-        }
+            params (string texto, Color color, Func<Task> accion)[] botones) =>
+            ui.Fila(lista, nombre, detalle, colorDetalle, botones);
 
         // --- Construcción de la interfaz --------------------------------------
 
@@ -307,7 +292,8 @@ namespace LightWars.UI
             var escala = lienzo.GetComponent<CanvasScaler>();
             escala.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             escala.referenceResolution = new Vector2(1080, 1920);
-            grupo = lienzo.AddComponent<CanvasGroup>();
+            ejecutor = new EjecutorUI(lienzo.AddComponent<CanvasGroup>(), Avisar);
+            ui = new ConstructorUI(ejecutor);
 
             menu = new GameObject("Menu", typeof(Image));
             menu.GetComponent<Image>().color = Fondo;
@@ -319,35 +305,39 @@ namespace LightWars.UI
             margen.padding = new RectOffset(50, 50, 60, 40);
             margen.spacing = 24;
 
-            titulo = Texto(raiz.transform, "", 60, Color.white, 90, FontStyle.Bold);
-            aviso = Texto(raiz.transform, "", 34, new Color(1f, 0.8f, 0.4f), 90);
+            titulo = ui.Texto(raiz.transform, "", 60, Color.white, 90, FontStyle.Bold);
+            aviso = ui.Texto(raiz.transform, "", 34, new Color(1f, 0.8f, 0.4f), 90);
 
             panelAcceso = Contenedor(raiz.transform, "Acceso", vertical: true);
-            correo = Campo(panelAcceso.transform, "Correo", InputField.ContentType.EmailAddress);
-            contrasena = Campo(panelAcceso.transform, "Contraseña", InputField.ContentType.Password);
-            Boton(panelAcceso.transform, "Entrar", Acento, IniciarSesionAsync);
-            Texto(panelAcceso.transform, "¿Primera vez? Elige también un gamertag.", 34, Apagado, 80);
-            gamertag = Campo(panelAcceso.transform, "Gamertag", InputField.ContentType.Standard);
+            correo = ui.Campo(panelAcceso.transform, "Correo", InputField.ContentType.EmailAddress);
+            contrasena = ui.Campo(panelAcceso.transform, "Contraseña", InputField.ContentType.Password);
+            ui.Boton(panelAcceso.transform, "Entrar", Acento, IniciarSesionAsync);
+            ui.Texto(panelAcceso.transform, "¿Primera vez? Elige también un gamertag.", 34, Apagado, 80);
+            gamertag = ui.Campo(panelAcceso.transform, "Gamertag", InputField.ContentType.Standard);
             gamertag.characterLimit = 16;
-            Boton(panelAcceso.transform, "Crear cuenta", Secundario, RegistrarAsync);
+            ui.Boton(panelAcceso.transform, "Crear cuenta", Secundario, RegistrarAsync);
 
             panelSocial = Contenedor(raiz.transform, "Social", vertical: true);
             panelSocial.GetComponent<LayoutElement>().flexibleHeight = 1;
             var barra = Contenedor(panelSocial.transform, "Barra", vertical: false, alto: 110);
-            busqueda = Campo(barra.transform, "Buscar gamertag", InputField.ContentType.Standard);
+            busqueda = ui.Campo(barra.transform, "Buscar gamertag", InputField.ContentType.Standard);
             busqueda.GetComponent<LayoutElement>().flexibleWidth = 1;
-            Boton(barra.transform, "Buscar", Acento, BuscarAsync, ancho: 220);
+            ui.Boton(barra.transform, "Buscar", Acento, BuscarAsync, ancho: 220);
             lista = ListaDesplazable(panelSocial.transform);
-            Boton(panelSocial.transform, "Entrar a AR", Acento, AbrirARAsync);
-            Boton(panelSocial.transform, "Cerrar sesión", Secundario, SalirAsync);
+            ui.Boton(panelSocial.transform, "Crear sala", Acento, () => ElegirColorAsync("Crear una sala", sala.CrearAsync));
+            ui.Boton(panelSocial.transform, "Practicar con drones", Secundario, AbrirARAsync);
+            ui.Boton(panelSocial.transform, "Cerrar sesión", Secundario, SalirAsync);
 
             vistaAR = Contenedor(lienzo.transform, "VistaAR", vertical: false);
             AjustarAZonaSegura(Estirar(vistaAR, lienzo.transform));
             var bordes = vistaAR.GetComponent<HorizontalLayoutGroup>();
             bordes.padding = new RectOffset(40, 40, 40, 40);
             bordes.childAlignment = TextAnchor.UpperLeft;
-            Boton(vistaAR.transform, "Volver", Secundario, CerrarARAsync, ancho: 220);
+            ui.Boton(vistaAR.transform, "Volver", Secundario, CerrarARAsync, ancho: 220);
             vistaAR.SetActive(false);
+
+            pantallaSala = gameObject.AddComponent<PantallaSala>();
+            pantallaSala.Construir(lienzo.transform, sala, camaraAR);
         }
 
         void MostrarPanel(bool social)
@@ -356,120 +346,6 @@ namespace LightWars.UI
             panelSocial.SetActive(social);
             if (!social)
                 titulo.text = "LightWars AR";
-        }
-
-        // Deja libres la cámara frontal y la barra de gestos.
-        static void AjustarAZonaSegura(RectTransform rect)
-        {
-            var segura = Screen.safeArea;
-            rect.anchorMin = new Vector2(segura.xMin / Screen.width, segura.yMin / Screen.height);
-            rect.anchorMax = new Vector2(segura.xMax / Screen.width, segura.yMax / Screen.height);
-        }
-
-        static RectTransform Estirar(GameObject objeto, Transform padre)
-        {
-            objeto.transform.SetParent(padre, false);
-            var rect = (RectTransform)objeto.transform;
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
-            return rect;
-        }
-
-        static GameObject Contenedor(Transform padre, string nombre, bool vertical, float alto = -1)
-        {
-            var objeto = new GameObject(nombre, typeof(RectTransform), typeof(LayoutElement));
-            objeto.transform.SetParent(padre, false);
-            objeto.GetComponent<LayoutElement>().preferredHeight = alto;
-
-            HorizontalOrVerticalLayoutGroup grupo = vertical
-                ? objeto.AddComponent<VerticalLayoutGroup>()
-                : objeto.AddComponent<HorizontalLayoutGroup>();
-            grupo.spacing = 20;
-            grupo.childControlWidth = grupo.childControlHeight = true;
-            grupo.childForceExpandWidth = vertical;
-            grupo.childForceExpandHeight = false;
-            grupo.childAlignment = vertical ? TextAnchor.UpperLeft : TextAnchor.MiddleLeft;
-            return objeto;
-        }
-
-        Transform ListaDesplazable(Transform padre)
-        {
-            var marco = new GameObject("Lista", typeof(RectTransform), typeof(Image), typeof(RectMask2D),
-                typeof(ScrollRect), typeof(LayoutElement));
-            marco.transform.SetParent(padre, false);
-            marco.GetComponent<Image>().color = Color.clear;
-            marco.GetComponent<LayoutElement>().flexibleHeight = 1;
-
-            var contenido = Contenedor(marco.transform, "Contenido", vertical: true);
-            contenido.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            var rect = (RectTransform)contenido.transform;
-            rect.anchorMin = new Vector2(0, 1);
-            rect.anchorMax = new Vector2(1, 1);
-            rect.pivot = new Vector2(0.5f, 1);
-            rect.sizeDelta = Vector2.zero;
-
-            var scroll = marco.GetComponent<ScrollRect>();
-            scroll.horizontal = false;
-            scroll.content = rect;
-            return contenido.transform;
-        }
-
-        Text Texto(Transform padre, string contenido, int tamano, Color color, float alto,
-            FontStyle estilo = FontStyle.Normal)
-        {
-            var objeto = new GameObject("Texto", typeof(Text), typeof(LayoutElement));
-            objeto.transform.SetParent(padre, false);
-            objeto.GetComponent<LayoutElement>().preferredHeight = alto;
-            var texto = objeto.GetComponent<Text>();
-            texto.font = fuente;
-            texto.text = contenido;
-            texto.fontSize = tamano;
-            texto.fontStyle = estilo;
-            texto.color = color;
-            texto.alignment = TextAnchor.MiddleLeft;
-            texto.supportRichText = false;
-            texto.raycastTarget = false;
-            return texto;
-        }
-
-        InputField Campo(Transform padre, string pista, InputField.ContentType tipo)
-        {
-            var objeto = new GameObject(pista, typeof(Image), typeof(InputField), typeof(LayoutElement));
-            objeto.transform.SetParent(padre, false);
-            objeto.GetComponent<Image>().color = Tarjeta;
-            objeto.GetComponent<LayoutElement>().preferredHeight = 110;
-
-            var texto = Texto(objeto.transform, "", 40, Color.white, 110);
-            var ejemplo = Texto(objeto.transform, pista, 40, Apagado, 110);
-            foreach (var t in new[] { texto, ejemplo })
-            {
-                var rect = Estirar(t.gameObject, objeto.transform);
-                rect.offsetMin = new Vector2(28, 0);
-                rect.offsetMax = new Vector2(-28, 0);
-            }
-
-            var campo = objeto.GetComponent<InputField>();
-            campo.textComponent = texto;
-            campo.placeholder = ejemplo;
-            campo.contentType = tipo;
-            return campo;
-        }
-
-        void Boton(Transform padre, string etiqueta, Color color, Func<Task> accion, float ancho = -1, float alto = 110)
-        {
-            var objeto = new GameObject(etiqueta, typeof(Image), typeof(Button), typeof(LayoutElement));
-            objeto.transform.SetParent(padre, false);
-            objeto.GetComponent<Image>().color = color;
-            var medidas = objeto.GetComponent<LayoutElement>();
-            medidas.preferredHeight = alto;
-            medidas.preferredWidth = ancho;
-
-            var texto = Texto(objeto.transform, etiqueta, 36, Color.white, alto, FontStyle.Bold);
-            texto.alignment = TextAnchor.MiddleCenter;
-            Estirar(texto.gameObject, objeto.transform);
-
-            objeto.GetComponent<Button>().onClick.AddListener(() => Ejecutar(accion));
         }
     }
 }

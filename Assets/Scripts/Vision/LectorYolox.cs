@@ -1,0 +1,57 @@
+using System;
+using UnityEngine;
+
+namespace LightWars.Vision
+{
+    /// <summary>Convierte la salida de YOLOX en recuadros.</summary>
+    public static class LectorYolox
+    {
+        public const int Persona = 0;
+        const int ValoresPorCasilla = 85;
+        const float ConfianzaMinima = 0.3f;
+
+        // Se apunta con la mano: se admite rozar el borde del cuerpo.
+        const float Margen = 0.12f;
+
+        static readonly int[] Pasos = { 8, 16, 32 };
+
+        public static Rect? PersonaEnCentro(ReadOnlySpan<float> salida, int lado) =>
+            Mejor(salida, lado, Persona, new Vector2(lado, lado) / 2f)?.caja;
+
+        /// <summary>Objeto de esa clase con más confianza que contiene el punto.</summary>
+        public static (Rect caja, float confianza)? Mejor(ReadOnlySpan<float> salida, int lado, int clase, Vector2 punto)
+        {
+            (Rect, float)? mejor = null;
+            var maxima = ConfianzaMinima;
+            var i = 0;
+
+            // Tres rejillas, de casillas pequeñas a grandes, para objetos lejanos y cercanos.
+            foreach (var paso in Pasos)
+            {
+                var casillas = lado / paso;
+                for (var fila = 0; fila < casillas; fila++)
+                {
+                    for (var columna = 0; columna < casillas; columna++, i += ValoresPorCasilla)
+                    {
+                        var confianza = salida[i + 4] * salida[i + 5 + clase];
+                        if (confianza <= maxima)
+                            continue;
+
+                        var ancho = Mathf.Exp(salida[i + 2]) * paso;
+                        var alto = Mathf.Exp(salida[i + 3]) * paso;
+                        var caja = new Rect(
+                            (salida[i] + columna) * paso - ancho / 2f,
+                            (salida[i + 1] + fila) * paso - alto / 2f, ancho, alto);
+                        var amplia = new Rect(caja.x - ancho * Margen, caja.y, ancho * (1f + 2f * Margen), alto);
+                        if (!amplia.Contains(punto))
+                            continue;
+
+                        maxima = confianza;
+                        mejor = (caja, confianza);
+                    }
+                }
+            }
+            return mejor;
+        }
+    }
+}

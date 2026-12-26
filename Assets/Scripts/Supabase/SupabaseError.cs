@@ -8,6 +8,8 @@ namespace LightWars.Backend
         public const string SinConexion = "sin_conexion";
         public const string SinSesion = "sin_sesion";
         public const string DatoInvalido = "dato_invalido";
+        public const string FuncionInexistente = "PGRST202";
+        const string AvisoDelServidor = "P0001";
 
         public long Http { get; }
         public string Codigo { get; }
@@ -24,7 +26,7 @@ namespace LightWars.Backend
 
         public string MensajeJugador => Codigo switch
         {
-            DatoInvalido => detalle,
+            DatoInvalido or AvisoDelServidor => detalle,
             SinConexion => "Sin conexión a Internet.",
             SinSesion => "Tu sesión terminó. Inicia sesión otra vez.",
             "invalid_credentials" => "Correo o contraseña incorrectos.",
@@ -36,7 +38,7 @@ namespace LightWars.Backend
             "over_email_send_rate_limit" => "Se enviaron demasiados correos. Intenta en una hora.",
             "over_request_rate_limit" => "Demasiados intentos. Espera unos minutos.",
             "23505" => "Ya existe una solicitud o amistad con ese jugador.",
-            "42501" or "PGRST202" or "PGRST205" => "Falta ejecutar 01_seguridad_y_amigos.sql en Supabase.",
+            "42501" or FuncionInexistente or "PGRST205" => "Falta actualizar Supabase con los archivos de la carpeta supabase.",
             _ => $"Algo falló en el servidor ({(string.IsNullOrEmpty(Codigo) ? Http.ToString() : Codigo)}). Intenta de nuevo."
         };
     }

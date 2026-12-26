@@ -22,6 +22,9 @@ namespace LightWars.Combate
         HudCombate hud;
         int derribados;
 
+        /// <summary>Datos de cámara que se muestran en pequeño durante las pruebas.</summary>
+        public System.Func<string> Diagnostico { get; set; }
+
         /// <param name="materialBase">Material de la escena que se copia para el arma y los drones.</param>
         public void Iniciar(Camera camara, Material materialBase)
         {
@@ -57,7 +60,8 @@ namespace LightWars.Combate
 
             if (hud.Disparando && arma.IntentarDisparar())
                 ResolverDisparo();
-            hud.Mostrar(arma.Balas, arma.Recargando, derribados);
+            hud.MostrarDiagnostico(Diagnostico?.Invoke() ?? "");
+            hud.Mostrar(arma.Balas, arma.Recargando, $"Drones: {derribados}");
         }
 
         void ResolverDisparo()
