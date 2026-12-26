@@ -155,9 +155,7 @@ namespace LightWars.UI
             var capa = lienzo.GetComponent<Canvas>();
             capa.renderMode = RenderMode.ScreenSpaceOverlay;
             capa.sortingOrder = 50;
-            var escala = lienzo.GetComponent<CanvasScaler>();
-            escala.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            escala.referenceResolution = new Vector2(1080, 1920);
+            lienzo.AddComponent<EscalaLienzo>();
 
             var zona = new GameObject("Zona", typeof(RectTransform));
             ConstructorUI.AjustarAZonaSegura(ConstructorUI.Estirar(zona, lienzo.transform));

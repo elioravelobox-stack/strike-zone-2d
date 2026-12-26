@@ -9,8 +9,11 @@ namespace LightWars.Combate
         const int Altavoces = 6;
 
         // En vertical la cámara ve poco a los lados: el arma va cerca del centro, algo girada para que se vea de perfil.
-        static readonly Vector3 Reposo = new(0.09f, -0.17f, 0.45f);
+        static readonly Vector3 ReposoVertical = new(0.09f, -0.17f, 0.45f);
         const float GiroDeReposo = -7f;
+
+        // Con el teléfono de lado se ve menos por abajo y más a los lados.
+        static readonly Vector3 ReposoHorizontal = new(0.18f, -0.135f, 0.5f);
 
         readonly AudioSource[] altavoces = new AudioSource[Altavoces];
         ModeloArma modelo;
@@ -81,7 +84,7 @@ namespace LightWars.Combate
                 : ModeloArma.Tramo(recarga.Value, 0f, 0.14f) - ModeloArma.Tramo(recarga.Value, 0.86f, 1f);
             var tiron = recarga == null ? 0f
                 : ModeloArma.Tramo(recarga.Value, 0.74f, 0.8f) - ModeloArma.Tramo(recarga.Value, 0.8f, 0.9f);
-            transform.localPosition = Reposo
+            transform.localPosition = (Screen.width > Screen.height ? ReposoHorizontal : ReposoVertical)
                 + new Vector3(-0.02f, 0.03f, -0.02f) * ladeo + Vector3.back * (0.03f * retroceso + 0.02f * tiron);
             transform.localRotation = Quaternion.Euler(
                 -4f * retroceso - 14f * ladeo + 4f * tiron, GiroDeReposo - 8f * ladeo, 24f * ladeo);

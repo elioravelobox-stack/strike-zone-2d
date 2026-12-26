@@ -16,6 +16,9 @@ namespace LightWars.AR
         const float Suavizado = 20f;
         const float GradosPorPantalla = 90f;
 
+        // Lo que abarca el lado largo de la pantalla, parecido a lo que abarca la cámara de un teléfono.
+        const float CampoDelLadoLargo = 62f;
+
         Camera camara;
         RawImage fondo;
         CamaraTrasera trasera;
@@ -29,6 +32,9 @@ namespace LightWars.AR
         public string Descripcion => !encendida ? "" : !seguirGiro ? trasera.Descripcion
             : trasera.Descripcion + (GiraConImagen ? " · guía imagen" : comprobador.Fiable == true ? " · guía sensor" : " · guía sensor?");
 
+        /// <summary>Mensaje para el jugador mientras la cámara no dé imagen. "" si todo va bien.</summary>
+        public string Aviso => encendida ? trasera.Aviso : "";
+
         /// <summary>True si el teléfono no tiene un sensor de giro que funcione y se usa la imagen.</summary>
         public bool GiraConImagen { get; private set; }
 
@@ -37,7 +43,6 @@ namespace LightWars.AR
             camara = GetComponent<Camera>();
             camara.clearFlags = CameraClearFlags.SolidColor;
             camara.backgroundColor = Color.black;
-            camara.fieldOfView = 62f;
             camara.nearClipPlane = 0.05f;
             camara.farClipPlane = 100f;
             CrearFondo();
@@ -53,17 +58,24 @@ namespace LightWars.AR
             if (trasera == null)
                 return false;
 
-            fondo.texture = trasera.Video;
+            fondo.texture = trasera.Textura;
+            this.seguirGiro = seguirGiro;
+            if (seguirGiro)
+                EncenderSensores();
+            else
+                transform.localRotation = Quaternion.identity;
+            encendida = true;
+            return true;
+        }
+
+        void EncenderSensores()
+        {
             if (AttitudeSensor.current != null)
                 InputSystem.EnableDevice(AttitudeSensor.current);
             if (Accelerometer.current != null)
                 InputSystem.EnableDevice(Accelerometer.current);
-
-            this.seguirGiro = seguirGiro;
             GiraConImagen = AttitudeSensor.current == null || comprobador.Fiable == false;
             giro.Empezar(transform.localRotation);
-            encendida = true;
-            return true;
         }
 
         public void Apagar()
@@ -84,19 +96,22 @@ namespace LightWars.AR
         /// <summary>Copia el centro de lo que se ve, derecho y ampliado. Devuelve false si aún no hay imagen.</summary>
         public bool FotografiarCentro(Color32[] destino, float zoom)
         {
-            if (!encendida || !trasera.Leer(out var pixeles))
+            if (!encendida || !trasera.Confirmada || !trasera.Leer(out var pixeles))
                 return false;
 
-            var video = trasera.Video;
-            Recorte.CuadrarCentro(pixeles, video.width, video.height, video.videoRotationAngle,
-                video.videoVerticallyMirrored, destino, DetectorPersonas.Lado, zoom, promediar: true);
+            Recorte.CuadrarCentro(pixeles, trasera.Ancho, trasera.Alto, trasera.Giro,
+                trasera.EspejoVertical, destino, DetectorPersonas.Lado, zoom, promediar: true);
             return true;
         }
 
         void OnApplicationPause(bool enPausa)
         {
             // Android suelta la cámara al salir de la app.
-            if (!enPausa && encendida)
+            if (!encendida)
+                return;
+            if (enPausa)
+                trasera.Pausar();
+            else
                 trasera.Reanudar();
         }
 
@@ -104,17 +119,18 @@ namespace LightWars.AR
         {
             if (!encendida)
                 return;
-            Girar();
-            if (trasera.Vigilar())
-                fondo.texture = trasera.Video;
+            trasera.Vigilar();
             AjustarFondo();
+            // En las partidas no hay objetos que mantener en su sitio: el sensor no hace falta.
+            if (seguirGiro)
+                Girar();
         }
 
         void Girar()
         {
             var rumboAnterior = giro.Rumbo;
             // Una vez comprobado el sensor ya no hace falta gastar batería en analizar la imagen.
-            if (seguirGiro && (GiraConImagen || comprobador.Fiable == null))
+            if (GiraConImagen || comprobador.Fiable == null)
                 VerImagen();
 
             if (GiraConImagen)
@@ -126,8 +142,7 @@ namespace LightWars.AR
             var destino = OrientacionUnity(AttitudeSensor.current.attitude.ReadValue());
             transform.localRotation = Quaternion.Slerp(transform.localRotation, destino,
                 1f - Mathf.Exp(-Suavizado * Time.unscaledDeltaTime));
-            if (seguirGiro)
-                ComprobarSensor(destino, giro.Rumbo - rumboAnterior);
+            ComprobarSensor(destino, giro.Rumbo - rumboAnterior);
         }
 
         void ComprobarSensor(Quaternion orientacion, float gradosImagen)
@@ -157,16 +172,15 @@ namespace LightWars.AR
 
         void VerImagen()
         {
-            var video = trasera.Video;
-            if (!video.didUpdateThisFrame || !trasera.Leer(out var pixeles))
+            if (!trasera.HayNueva || !trasera.Leer(out var pixeles))
                 return;
 
             // Parte de la altura de la pantalla que ocupa el cuadrado central de la cámara.
             var (pantalla, escala) = MedirFondo();
-            var parte = Mathf.Min(video.width, video.height) * escala / pantalla.y;
+            var parte = Mathf.Min(trasera.Ancho, trasera.Alto) * escala / pantalla.y;
             var campo = 2f * Mathf.Tan(camara.fieldOfView * 0.5f * Mathf.Deg2Rad) * parte;
-            giro.VerImagen(pixeles, video.width, video.height, video.videoRotationAngle,
-                video.videoVerticallyMirrored, campo, Time.unscaledTime);
+            giro.VerImagen(pixeles, trasera.Ancho, trasera.Alto, trasera.Giro,
+                trasera.EspejoVertical, campo, Time.unscaledTime);
         }
 
         /// <summary>
@@ -180,24 +194,31 @@ namespace LightWars.AR
         // amplía hasta cubrirla entera, sin deformarla.
         void AjustarFondo()
         {
-            var video = trasera.Video;
-            fondo.enabled = video.width >= 100;
+            AjustarCampo();
+            fondo.texture = trasera.Textura;
+            fondo.enabled = trasera.Ancho > 0;
             if (!fondo.enabled)
                 return;
 
             var rect = fondo.rectTransform;
-            rect.sizeDelta = new Vector2(video.width, video.height) * MedirFondo().escala;
-            rect.localRotation = Quaternion.Euler(0f, 0f, -video.videoRotationAngle);
-            fondo.uvRect = video.videoVerticallyMirrored ? new Rect(0f, 1f, 1f, -1f) : new Rect(0f, 0f, 1f, 1f);
+            rect.sizeDelta = new Vector2(trasera.Ancho, trasera.Alto) * MedirFondo().escala;
+            rect.localRotation = Quaternion.Euler(0f, 0f, -trasera.Giro);
+            fondo.uvRect = trasera.EspejoVertical ? new Rect(0f, 1f, 1f, -1f) : new Rect(0f, 0f, 1f, 1f);
+        }
+
+        // Con el teléfono de lado, el lado largo es el ancho: así la escena se mueve igual que el fondo.
+        void AjustarCampo()
+        {
+            var largo = Mathf.Tan(CampoDelLadoLargo * 0.5f * Mathf.Deg2Rad);
+            camara.fieldOfView = 2f * Mathf.Rad2Deg * Mathf.Atan(largo * Mathf.Min(1f, (float)Screen.height / Screen.width));
         }
 
         // Tamaño del lienzo y cuánto hay que ampliar la imagen para cubrirlo.
         (Vector2 pantalla, float escala) MedirFondo()
         {
-            var video = trasera.Video;
-            var deLado = video.videoRotationAngle % 180 != 0;
-            var ancho = deLado ? video.height : video.width;
-            var alto = deLado ? video.width : video.height;
+            var deLado = trasera.Giro % 180 != 0;
+            var ancho = deLado ? trasera.Alto : trasera.Ancho;
+            var alto = deLado ? trasera.Ancho : trasera.Alto;
             var pantalla = ((RectTransform)fondo.transform.parent).rect.size;
             return (pantalla, Mathf.Max(pantalla.x / ancho, pantalla.y / alto));
         }

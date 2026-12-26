@@ -21,6 +21,8 @@ namespace LightWars.Partida
         ConstructorUI ui;
         GameObject panel;
         Transform contenido;
+        Transform accion;
+        Text titulo;
         Text aviso;
         string tituloColor;
         Func<string, Task> alElegirColor;
@@ -44,10 +46,17 @@ namespace LightWars.Partida
             AjustarAZonaSegura(Estirar(raiz, panel.transform));
             raiz.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(50, 50, 60, 40);
             var barra = Contenedor(raiz.transform, "Barra", vertical: false, alto: 90);
-            barra.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.MiddleRight;
+            titulo = ui.Texto(barra.transform, "", 60, Color.white, 90, FontStyle.Bold);
+            titulo.GetComponent<LayoutElement>().flexibleWidth = 1;
+            // Los nombres largos se achican para caber junto al botón.
+            titulo.resizeTextForBestFit = true;
+            titulo.resizeTextMinSize = 34;
+            titulo.resizeTextMaxSize = 60;
             musica.CrearBoton(ui, barra.transform);
-            contenido = Contenedor(raiz.transform, "Contenido", vertical: true).transform;
-            aviso = ui.Texto(raiz.transform, "", 34, new Color(1f, 0.8f, 0.4f), 100);
+            contenido = ListaDesplazable(raiz.transform);
+            aviso = ui.Texto(raiz.transform, "", 34, new Color(1f, 0.8f, 0.4f), 60);
+            // Fuera de la lista, para que se vea siempre sin tener que desplazarla.
+            accion = Contenedor(raiz.transform, "Accion", vertical: false, alto: 110).transform;
             panel.SetActive(false);
 
             sala.AlCambiar += Pintar;
@@ -116,6 +125,8 @@ namespace LightWars.Partida
         {
             foreach (Transform hijo in contenido)
                 Destroy(hijo.gameObject);
+            foreach (Transform hijo in accion)
+                Destroy(hijo.gameObject);
             aviso.text = "";
 
             var estado = sala.Sala;
@@ -136,7 +147,7 @@ namespace LightWars.Partida
 
         void PintarColores()
         {
-            Titulo(tituloColor);
+            titulo.text = tituloColor;
             ui.Texto(contenido, "¿De qué color es tu camiseta? Así te reconocerán.", 34, Apagado, 70);
             foreach (var color in ColorRopa.Todos)
             {
@@ -145,7 +156,7 @@ namespace LightWars.Partida
             }
             if (coloresOcupados.Length >= ColorRopa.Todos.Length)
                 Nota("La sala está llena.");
-            ui.Boton(contenido, "Cancelar", Secundario, () =>
+            ui.Boton(accion, "Cancelar", Secundario, () =>
             {
                 alElegirColor = null;
                 Pintar();
@@ -163,7 +174,7 @@ namespace LightWars.Partida
         void PintarEspera(EstadoSala estado)
         {
             var anfitrion = estado.Buscar(estado.anfitrion_id);
-            Titulo("Sala de " + anfitrion?.gamertag);
+            titulo.text = "Sala de " + anfitrion?.gamertag;
             foreach (var jugador in estado.jugadores)
                 Jugador(jugador, ColorRopa.Buscar(jugador.color).Nombre, Apagado);
 
@@ -172,15 +183,14 @@ namespace LightWars.Partida
             else if (estado.anfitrion_id != sala.YoId)
                 Nota($"Esperando a que {anfitrion?.gamertag} empiece...");
             else
-                ui.Boton(contenido, "Empezar partida", Acento, sala.EmpezarAsync);
-            ui.Boton(contenido, "Cambiar de arma", Secundario, abrirArmas);
-            ui.Boton(contenido, "Salir de la sala", Secundario, sala.SalirAsync);
+                ui.Boton(accion, "Empezar partida", Acento, sala.EmpezarAsync);
+            OtrosBotones();
         }
 
         void PintarResultado(EstadoSala estado)
         {
             var ganador = estado.Buscar(estado.ganador_id);
-            Titulo(ganador == null ? "Partida terminada" : ganador.id == sala.YoId ? "¡Ganaste!" : $"Ganó {ganador.gamertag}");
+            titulo.text = ganador == null ? "Partida terminada" : ganador.id == sala.YoId ? "¡Ganaste!" : $"Ganó {ganador.gamertag}";
             // En un 1 contra 1 la partida acaba al morir: es aquí donde se ve quién fue.
             if (!sala.Yo.Vivo)
                 ui.Texto(contenido, "Te eliminó " + estado.QuienElimino(sala.Yo), 46, Alerta, 70, FontStyle.Bold);
@@ -192,12 +202,16 @@ namespace LightWars.Partida
             if (sala.Yo.revancha)
                 Nota($"Esperando a los demás ({listos} de {estado.jugadores.Length} listos)...");
             else
-                ui.Boton(contenido, "Volver a jugar", Acento, sala.RevanchaAsync);
-            ui.Boton(contenido, "Cambiar de arma", Secundario, abrirArmas);
-            ui.Boton(contenido, "Salir de la sala", Secundario, sala.SalirAsync);
+                ui.Boton(accion, "Volver a jugar", Acento, sala.RevanchaAsync);
+            OtrosBotones();
         }
 
-        void Titulo(string texto) => ui.Texto(contenido, texto, 60, Color.white, 110, FontStyle.Bold);
+        void OtrosBotones()
+        {
+            var fila = Contenedor(contenido, "Otros", vertical: false, alto: 110).transform;
+            ui.Boton(fila, "Cambiar de arma", Secundario, abrirArmas);
+            ui.Boton(fila, "Salir de la sala", Secundario, sala.SalirAsync);
+        }
 
         void Nota(string texto) => ui.Texto(contenido, texto, 34, Apagado, 110);
 

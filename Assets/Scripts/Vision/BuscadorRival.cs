@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using LightWars.Backend;
 using UnityEngine;
 
@@ -11,8 +12,14 @@ namespace LightWars.Vision
     /// </summary>
     public sealed class BuscadorRival : MonoBehaviour
     {
-        const float SegundosMinimosValido = 0.35f;
-        const float PresenciaMinima = 0.25f;
+        // Lo que sigue contando un acierto si en el siguiente análisis no se ve al rival, por ejemplo al moverse.
+        const float SegundosMinimosValido = 0.6f;
+
+        // Parte del parecido que se conserva de un análisis al siguiente, para que el nombre no salte de uno a otro.
+        const float Memoria = 0.5f;
+
+        // Cuánto más debe parecerse a un eliminado que a cualquier vivo para no contar el disparo.
+        const float VentajaDeEliminado = 2f;
 
         static readonly float[] Ampliaciones = { 1f, 2f, 4f };
 
@@ -24,6 +31,7 @@ namespace LightWars.Vision
         const float MargenDePulso = 6f;
 
         readonly Color32[] imagen = new Color32[DetectorPersonas.Lado * DetectorPersonas.Lado];
+        readonly Dictionary<string, float> parecidos = new();
         IDetectorPersonas detector;
         Func<Color32[], float, bool> fotografiar;
         Func<EstadoSala> leerSala;
@@ -74,9 +82,17 @@ namespace LightWars.Vision
                 Milisegundos = Mathf.RoundToInt(duracion * 1000f);
                 nivel = SiguienteNivel(nivel, persona?.height / DetectorPersonas.Lado);
 
-                var rival = persona == null ? null : Reconocer(imagen, persona.Value, leerSala(), yoId);
-                if (rival == null)
+                if (persona == null)
+                {
+                    parecidos.Clear();
                     return;
+                }
+                var rival = Reconocer(imagen, persona.Value, leerSala(), yoId, parecidos);
+                if (rival == null)
+                {
+                    validoHasta = 0f;
+                    return;
+                }
 
                 rivalId = rival.id;
                 // En teléfonos lentos el acierto dura hasta que llegue el siguiente análisis.
@@ -114,8 +130,13 @@ namespace LightWars.Vision
                 detector?.Dispose();
         }
 
-        /// <summary>Rival vivo al que corresponde esa persona, o null si no se reconoce o ya está eliminado.</summary>
-        public static JugadorSala Reconocer(Color32[] imagen, Rect persona, EstadoSala sala, string yoId)
+        /// <summary>
+        /// Rival vivo al que más se parece esa persona. Siempre elige a uno, aunque la luz engañe con el color:
+        /// solo devuelve null si no queda nadie vivo o si está claro que es un jugador ya eliminado.
+        /// </summary>
+        /// <param name="parecidos">Lo que se parecía a cada uno en los análisis anteriores. Se actualiza.</param>
+        public static JugadorSala Reconocer(Color32[] imagen, Rect persona, EstadoSala sala, string yoId,
+            Dictionary<string, float> parecidos)
         {
             if (sala == null)
                 return null;
@@ -129,19 +150,27 @@ namespace LightWars.Vision
             var pecho = new RectInt(
                 (int)(persona.x + persona.width * 0.3f), (int)(persona.y + persona.height * 0.22f),
                 Mathf.Max((int)(persona.width * 0.4f), 2), Mathf.Max((int)(persona.height * 0.25f), 2));
+            var luz = Recorte.CorregirLuz(imagen);
 
-            // Se compara también con los eliminados, para no dar por vivo a quien ya es espectador.
-            JugadorSala mejor = null;
-            var maxima = PresenciaMinima;
+            JugadorSala vivo = null;
+            var (deVivo, deEliminado) = (-1f, 0f);
             foreach (var rival in rivales)
             {
-                var presencia = ColorRopa.Buscar(rival.color).Presencia(imagen, DetectorPersonas.Lado, pecho);
-                if (presencia <= maxima)
-                    continue;
-                maxima = presencia;
-                mejor = rival;
+                var parecido = ColorRopa.Buscar(rival.color).Parecido(imagen, DetectorPersonas.Lado, pecho, luz);
+                parecido += parecidos.GetValueOrDefault(rival.id) * Memoria;
+                parecidos[rival.id] = parecido;
+
+                if (!rival.Vivo)
+                {
+                    deEliminado = Mathf.Max(deEliminado, parecido);
+                }
+                else if (parecido > deVivo)
+                {
+                    deVivo = parecido;
+                    vivo = rival;
+                }
             }
-            return mejor is { Vivo: true } ? mejor : null;
+            return deEliminado > deVivo * VentajaDeEliminado ? null : vivo;
         }
     }
 }

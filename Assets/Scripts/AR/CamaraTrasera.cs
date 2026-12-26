@@ -1,42 +1,76 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace LightWars.AR
 {
     /// <summary>
-    /// Abre la cámara trasera y comprueba que llega imagen. Algunos teléfonos entregan negro con ciertas
-    /// cámaras o tamaños; en ese caso prueba la siguiente combinación y recuerda la que funciona.
+    /// Abre la cámara trasera y comprueba que llega imagen. Algunos teléfonos, como varios Tecno, entregan
+    /// negro con ciertas cámaras o tamaños: se prueba otra manera de abrirla y se recuerda la que funciona.
     /// </summary>
     public sealed class CamaraTrasera
     {
+        /// <summary>Clave de la cámara que se abre con la API antigua de Android.</summary>
+        public const string Clasica = "clasica";
+
         const string PrefUltima = "lightwars_camara";
-        const string PrefSinDetalle = "lightwars_camara_sin_detalle";
-        const float SegundosPorIntento = 2.5f;
+        const string PrefDetalleFalla = "lightwars_camara_detalle_falla";
+        const float SegundosSinImagen = 2.5f;
+        const float SegundosEnNegro = 1.2f;
+        const float SegundosDeDescanso = 6f;
+        const float SegundosEntreRevisiones = 0.2f;
 
-        // Una imagen de verdad, aunque sea de noche, tiene algo de ruido. El negro defectuoso no.
-        const float LuzMinima = 3f;
+        // Al cargar el arma o el detector el teléfono se para un momento. Eso no es culpa de la cámara.
+        const float MaximoPorFotograma = 0.1f;
 
-        // El último deja que el teléfono elija su propio tamaño.
-        static readonly Vector2Int[] Tamanos = { new(1280, 720), new(640, 480), Vector2Int.zero };
-        static readonly Vector2Int TamanoDetallado = new(1920, 1080);
+        // Una imagen de verdad, aunque sea de noche, tiene algo de luz y de ruido. El negro defectuoso no.
+        const int LuzMinima = 3;
+        const int ContrasteMinimo = 4;
+
+        // Procesar imágenes grandes pide un teléfono con memoria de sobra.
+        const int MemoriaParaDetalle = 5000;
+
+        static readonly Vector2Int Normal = new(1280, 720);
+        static readonly Vector2Int Pequeno = new(640, 480);
+        static readonly Vector2Int Detallado = new(1920, 1080);
 
         readonly List<(string nombre, Vector2Int tamano)> intentos;
+        IFuenteCamara fuente;
         Color32[] pixeles;
         int intento;
-        float revisarEn;
-        int luz;
-        bool confirmada;
+        int probados;
+        int mejorIntento;
+        int mejorLuz = -1;
+        int luz = -1;
+        float espera;
+        float conImagenDesde;
+        float proximaRevision;
+        bool descansando;
 
-        public WebCamTexture Video { get; private set; }
+        /// <summary>True cuando ya se comprobó que la imagen es buena.</summary>
+        public bool Confirmada { get; private set; }
+
+        public Texture Textura => fuente.Textura;
+        public int Ancho => fuente.Ancho;
+        public int Alto => fuente.Alto;
+        public int Giro => fuente.Giro;
+        public bool EspejoVertical => fuente.EspejoVertical;
+        public bool HayNueva => fuente.HayNueva;
 
         /// <summary>Texto corto para saber qué cámara se usa cuando algo falla.</summary>
-        public string Descripcion =>
-            $"Cámara {intento + 1}/{intentos.Count} {Video.width}x{Video.height} giro {Video.videoRotationAngle} luz {luz}";
+        public string Descripcion => $"{SystemInfo.deviceModel} · Cámara {intento + 1}/{intentos.Count}"
+            + $" {(intentos[intento].nombre == Clasica ? "clásica " : "")}{Ancho}x{Alto} giro {Giro} luz {Mathf.Max(luz, 0)}";
+
+        /// <summary>Mensaje para el jugador mientras no haya imagen. "" si todo va bien.</summary>
+        public string Aviso => Confirmada ? ""
+            : descansando ? "La cámara no da imagen.\nApunta a un sitio con luz y destapa la cámara."
+            : probados == 0 ? "Abriendo la cámara..."
+            : $"Este teléfono tarda en dar imagen.\nProbando otra manera ({probados + 1} de {intentos.Count})...";
 
         CamaraTrasera(List<(string, Vector2Int)> intentos) => this.intentos = intentos;
 
         /// <summary>Null si el teléfono no tiene cámara trasera.</summary>
-        /// <param name="masDetalle">Prueba primero en Full HD, salvo que ya se sepa que este teléfono no puede.</param>
+        /// <param name="masDetalle">Usa Full HD si este teléfono ya funcionó antes y tiene memoria de sobra.</param>
         public static CamaraTrasera Abrir(bool masDetalle)
         {
             var nombres = new List<string>();
@@ -48,22 +82,39 @@ namespace LightWars.AR
             if (nombres.Count == 0)
                 return null;
 
-            var intentos = Ordenar(nombres, PlayerPrefs.GetString(PrefUltima, ""));
-            if (masDetalle && PlayerPrefs.GetInt(PrefSinDetalle, 0) == 0)
-                intentos.Insert(0, (intentos[0].nombre, TamanoDetallado));
+            var ultima = PlayerPrefs.GetString(PrefUltima, "");
+            var intentos = Ordenar(nombres, ultima, Application.platform == RuntimePlatform.Android);
+            // Nunca la primera vez: si fallara, el jugador empezaría la partida mirando una pantalla negra.
+            if (masDetalle && Clave(intentos[0]) == ultima && intentos[0].nombre != Clasica
+                && SystemInfo.systemMemorySize >= MemoriaParaDetalle && PlayerPrefs.GetInt(PrefDetalleFalla, 0) == 0)
+            {
+                intentos.Insert(0, (intentos[0].nombre, Detallado));
+                // Se da por malo hasta ver que funciona, por si el jugador cierra la app antes.
+                PlayerPrefs.SetInt(PrefDetalleFalla, 1);
+                PlayerPrefs.Save();
+            }
+
             var camara = new CamaraTrasera(intentos);
             camara.Encender();
             return camara;
         }
 
-        /// <summary>Primero la que funcionó la última vez; luego cada tamaño en todas las cámaras.</summary>
-        public static List<(string nombre, Vector2Int tamano)> Ordenar(List<string> nombres, string ultima)
+        /// <summary>
+        /// Primero la que funcionó la última vez; luego la normal y la API antigua, que es la más distinta;
+        /// y después los demás tamaños y cámaras.
+        /// </summary>
+        public static List<(string nombre, Vector2Int tamano)> Ordenar(List<string> nombres, string ultima, bool conClasica)
         {
-            var lista = new List<(string nombre, Vector2Int tamano)>();
-            foreach (var tamano in Tamanos)
+            var lista = new List<(string nombre, Vector2Int tamano)> { (nombres[0], Normal) };
+            if (conClasica)
+                lista.Add((Clasica, Normal));
+            foreach (var tamano in new[] { Pequeno, Normal, Vector2Int.zero })
             {
                 foreach (var nombre in nombres)
-                    lista.Add((nombre, tamano));
+                {
+                    if (!lista.Contains((nombre, tamano)))
+                        lista.Add((nombre, tamano));
+                }
             }
 
             var recordada = lista.FindIndex(i => Clave(i) == ultima);
@@ -76,31 +127,38 @@ namespace LightWars.AR
             return lista;
         }
 
-        /// <summary>Llamar en cada fotograma. Devuelve true si cambió de cámara y hay que usar el nuevo Video.</summary>
+        /// <summary>Llamar en cada fotograma. Devuelve true si cambió de cámara y hay que usar la nueva Textura.</summary>
         public bool Vigilar()
         {
-            if (confirmada || Time.unscaledTime < revisarEn)
+            fuente.Actualizar();
+            if (Confirmada)
                 return false;
 
-            luz = LeerPixeles() ? Luz(pixeles) : 0;
+            espera += Mathf.Min(Time.unscaledDeltaTime, MaximoPorFotograma);
+            if (Time.unscaledTime < proximaRevision)
+                return false;
+            proximaRevision = Time.unscaledTime + SegundosEntreRevisiones;
+
+            var habiaImagen = luz >= 0;
+            luz = LeerPixeles() ? Luz(pixeles) : -1;
             if (luz >= LuzMinima)
             {
-                confirmada = true;
-                if (intentos[intento].tamano != TamanoDetallado)
-                {
-                    PlayerPrefs.SetString(PrefUltima, Clave(intentos[intento]));
-                    if (intentos[0].tamano == TamanoDetallado)
-                        PlayerPrefs.SetInt(PrefSinDetalle, 1);
-                    PlayerPrefs.Save();
-                }
+                Confirmar();
                 return false;
             }
+            if (luz >= 0 && !habiaImagen)
+                conImagenDesde = espera;
+            if (luz > mejorLuz)
+                (mejorLuz, mejorIntento) = (luz, intento);
+
+            var limite = descansando ? SegundosDeDescanso
+                : luz >= 0 ? conImagenDesde + SegundosEnNegro
+                : SegundosSinImagen;
+            if (espera < limite)
+                return false;
 
             Debug.LogWarning("Cámara sin imagen: " + Descripcion);
-            // Tras probarlas todas se vuelve a empezar: quizá solo estaba tapada.
-            intento = (intento + 1) % intentos.Count;
-            Cerrar();
-            Encender();
+            Siguiente();
             return true;
         }
 
@@ -112,46 +170,83 @@ namespace LightWars.AR
             return hay;
         }
 
-        public void Reanudar() => Video.Play();
+        public void Pausar() => fuente.Pausar();
+        public void Reanudar() => fuente.Reanudar();
+        public void Cerrar() => fuente.Cerrar();
 
-        public void Cerrar()
+        void Confirmar()
         {
-            Video.Stop();
-            Object.Destroy(Video);
+            Confirmada = true;
+            if (intentos[intento].tamano == Detallado)
+                PlayerPrefs.SetInt(PrefDetalleFalla, 0);
+            else
+                PlayerPrefs.SetString(PrefUltima, Clave(intentos[intento]));
+            PlayerPrefs.Save();
+        }
+
+        void Siguiente()
+        {
+            fuente.Cerrar();
+            if (++probados < intentos.Count)
+            {
+                intento = (intento + 1) % intentos.Count;
+                descansando = false;
+            }
+            else
+            {
+                // Ninguna va: quizá la cámara está tapada. Se espera un poco en la que dio más luz y se vuelve a empezar.
+                descansando = true;
+                intento = mejorLuz >= 0 ? mejorIntento : 0;
+                probados = -1;
+                mejorLuz = -1;
+            }
+            Encender();
         }
 
         void Encender()
         {
             var (nombre, tamano) = intentos[intento];
-            Video = tamano == Vector2Int.zero
-                ? new WebCamTexture(nombre)
-                : new WebCamTexture(nombre, tamano.x, tamano.y, 30);
-            Video.Play();
-            revisarEn = Time.unscaledTime + SegundosPorIntento;
+            fuente = Crear(nombre, tamano);
+            luz = -1;
+            espera = conImagenDesde = 0f;
+            proximaRevision = 0f;
+        }
+
+        static IFuenteCamara Crear(string nombre, Vector2Int tamano)
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (nombre == Clasica)
+                return new FuenteAndroid(tamano);
+#endif
+            return new FuenteUnity(nombre, tamano);
         }
 
         bool LeerPixeles()
         {
-            // Hasta el primer fotograma, Unity informa un tamaño provisional de 16x16.
-            if (Video.width < 100)
+            var total = fuente.Ancho * fuente.Alto;
+            if (total == 0)
                 return false;
-            if (pixeles == null || pixeles.Length != Video.width * Video.height)
-                pixeles = new Color32[Video.width * Video.height];
-            Video.GetPixels32(pixeles);
+            if (pixeles == null || pixeles.Length != total)
+                pixeles = new Color32[total];
+            fuente.Copiar(pixeles);
             return true;
         }
 
-        /// <summary>Brillo medio de 0 a 255, tomando uno de cada 997 píxeles.</summary>
+        /// <summary>Brillo medio de 0 a 255, tomando uno de cada 997 píxeles. 0 si toda la imagen es igual.</summary>
         public static int Luz(Color32[] imagen)
         {
             long suma = 0;
             var total = 0;
+            var (minimo, maximo) = (255, 0);
             for (var i = 0; i < imagen.Length; i += 997)
             {
-                suma += Mathf.Max(imagen[i].r, Mathf.Max(imagen[i].g, imagen[i].b));
+                var brillo = Mathf.Max(imagen[i].r, Mathf.Max(imagen[i].g, imagen[i].b));
+                suma += brillo;
                 total++;
+                minimo = Math.Min(minimo, brillo);
+                maximo = Math.Max(maximo, brillo);
             }
-            return total == 0 ? 0 : (int)(suma / total);
+            return total == 0 || maximo - minimo < ContrasteMinimo ? 0 : (int)(suma / total);
         }
 
         static string Clave((string nombre, Vector2Int tamano) i) => $"{i.nombre}|{i.tamano.x}x{i.tamano.y}";

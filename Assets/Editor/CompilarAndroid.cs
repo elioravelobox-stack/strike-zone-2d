@@ -73,8 +73,13 @@ namespace LightWars.EditorTools
             if (PlayerSettings.GetApplicationIdentifier(android) == IdPlantilla)
                 PlayerSettings.SetApplicationIdentifier(android, IdJuego);
 
-            // La interfaz está diseñada en vertical.
-            PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
+            // Gira con el teléfono, aunque el jugador tenga bloqueado el giro en Android.
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+            PlayerSettings.allowedAutorotateToPortrait = true;
+            PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+            PlayerSettings.allowedAutorotateToLandscapeRight = true;
+            PlayerSettings.Android.autoRotationBehavior = AndroidAutoRotationBehavior.Sensor;
             // Opcional: la app también se instala y funciona en teléfonos sin ARCore.
             var arcore = ARCoreSettings.GetOrCreateSettings();
             arcore.requirement = ARCoreSettings.Requirement.Optional;

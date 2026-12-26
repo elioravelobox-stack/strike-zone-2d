@@ -319,9 +319,7 @@ namespace LightWars.UI
             var lienzo = new GameObject("Lienzo", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             lienzo.transform.SetParent(transform, false);
             lienzo.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
-            var escala = lienzo.GetComponent<CanvasScaler>();
-            escala.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            escala.referenceResolution = new Vector2(1080, 1920);
+            lienzo.AddComponent<EscalaLienzo>();
             ejecutor = new EjecutorUI(lienzo.AddComponent<CanvasGroup>(), Avisar);
             ui = new ConstructorUI(ejecutor);
 
@@ -341,14 +339,16 @@ namespace LightWars.UI
             musica.CrearBoton(ui, cabecera.transform);
             aviso = ui.Texto(raiz.transform, "", 34, new Color(1f, 0.8f, 0.4f), 90);
 
-            panelAcceso = Contenedor(raiz.transform, "Acceso", vertical: true);
-            correo = ui.Campo(panelAcceso.transform, "Correo", InputField.ContentType.EmailAddress);
-            contrasena = ui.Campo(panelAcceso.transform, "Contraseña", InputField.ContentType.Password);
-            ui.Boton(panelAcceso.transform, "Entrar", Acento, IniciarSesionAsync);
-            ui.Texto(panelAcceso.transform, "¿Primera vez? Elige también un gamertag.", 34, Apagado, 80);
-            gamertag = ui.Campo(panelAcceso.transform, "Gamertag", InputField.ContentType.Standard);
+            // Se puede desplazar: con el teléfono de lado no cabe entero.
+            var acceso = ListaDesplazable(raiz.transform);
+            panelAcceso = acceso.parent.gameObject;
+            correo = ui.Campo(acceso, "Correo", InputField.ContentType.EmailAddress);
+            contrasena = ui.Campo(acceso, "Contraseña", InputField.ContentType.Password);
+            ui.Boton(acceso, "Entrar", Acento, IniciarSesionAsync);
+            ui.Texto(acceso, "¿Primera vez? Elige también un gamertag.", 34, Apagado, 80);
+            gamertag = ui.Campo(acceso, "Gamertag", InputField.ContentType.Standard);
             gamertag.characterLimit = 16;
-            ui.Boton(panelAcceso.transform, "Crear cuenta", Secundario, RegistrarAsync);
+            ui.Boton(acceso, "Crear cuenta", Secundario, RegistrarAsync);
 
             panelSocial = Contenedor(raiz.transform, "Social", vertical: true);
             panelSocial.GetComponent<LayoutElement>().flexibleHeight = 1;
@@ -357,8 +357,9 @@ namespace LightWars.UI
             busqueda.GetComponent<LayoutElement>().flexibleWidth = 1;
             ui.Boton(barra.transform, "Buscar", Acento, BuscarAsync, ancho: 220);
             lista = ListaDesplazable(panelSocial.transform);
-            ui.Boton(panelSocial.transform, "Crear sala", Acento, CrearSalaAsync);
-            ui.Boton(panelSocial.transform, "Practicar con drones", Secundario, AbrirARAsync);
+            var jugar = Contenedor(panelSocial.transform, "Jugar", vertical: false, alto: 110);
+            ui.Boton(jugar.transform, "Crear sala", Acento, CrearSalaAsync);
+            ui.Boton(jugar.transform, "Practicar con drones", Secundario, AbrirARAsync);
             var pie = Contenedor(panelSocial.transform, "Pie", vertical: false, alto: 110);
             ui.Boton(pie.transform, "Armas", Secundario, () => pantallaArmas.AbrirAsync());
             ui.Boton(pie.transform, "Cerrar sesión", Secundario, SalirAsync);

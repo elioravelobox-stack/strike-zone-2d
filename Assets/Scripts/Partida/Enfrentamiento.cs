@@ -28,6 +28,8 @@ namespace LightWars.Partida
         int rondaAbierta;
         float proximoEnvio;
         bool enviando;
+        int impactosEnviados;
+        int impactosAceptados;
 
         /// <param name="crearDetector">Permite cambiar el detector de personas en las pruebas.</param>
         public void Iniciar(ControlSala sala, VistaAR vista, Func<IDetectorPersonas> crearDetector)
@@ -121,8 +123,12 @@ namespace LightWars.Partida
                 hudArma.MarcarImpacto();
             }
 
-            hudArma.MostrarRival(rivalId == null ? null : sala.Sala.Buscar(rivalId)?.gamertag);
-            hudArma.MostrarDiagnostico($"Detector {buscador.Milisegundos} ms x{buscador.Ampliacion} · {vista.CamaraPartida.Descripcion}");
+            // Con la vida al lado, el jugador ve que sus disparos cuentan.
+            var rival = rivalId == null ? null : sala.Sala.Buscar(rivalId);
+            hudArma.MostrarRival(rival == null ? null : $"{rival.gamertag} · {rival.vida} de vida");
+            hudArma.MostrarAyuda(vista.CamaraPartida.Aviso);
+            hudArma.MostrarDiagnostico($"Detector {buscador.Milisegundos} ms x{buscador.Ampliacion} · "
+                + $"Impactos {impactosAceptados}/{impactosEnviados} · {vista.CamaraPartida.Descripcion}");
             hudArma.Mostrar(arma.Balas, arma.Datos.Cargador, arma.Recargando, $"Bajas: {sala.Yo.bajas}");
 
             if (!enviando && impactosPorEnviar.Count > 0 && Time.unscaledTime >= proximoEnvio)
@@ -135,9 +141,11 @@ namespace LightWars.Partida
             proximoEnvio = Time.unscaledTime + SegundosEntreEnvios;
             var (rivalId, impactos) = impactosPorEnviar.First();
             impactosPorEnviar.Remove(rivalId);
+            impactosEnviados += impactos;
             try
             {
                 await sala.ImpactarAsync(rivalId, impactos);
+                impactosAceptados += impactos;
             }
             catch (SupabaseError e)
             {

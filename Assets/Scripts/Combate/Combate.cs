@@ -28,6 +28,9 @@ namespace LightWars.Combate
         /// <summary>Datos de cámara que se muestran en pequeño durante las pruebas.</summary>
         public System.Func<string> Diagnostico { get; set; }
 
+        /// <summary>Mensaje mientras la cámara no dé imagen, o "".</summary>
+        public System.Func<string> AvisoDeCamara { get; set; }
+
         /// <summary>Dice si el teléfono no tiene giroscopio y hay que ayudar al jugador a apuntar.</summary>
         public System.Func<bool> SinSensorDeGiro { get; set; }
 
@@ -76,8 +79,12 @@ namespace LightWars.Combate
 
         void MostrarAyuda()
         {
-            if (SinSensorDeGiro?.Invoke() != true)
+            var aviso = AvisoDeCamara?.Invoke() ?? "";
+            if (aviso != "" || SinSensorDeGiro?.Invoke() != true)
+            {
+                hud.MostrarAyuda(aviso);
                 return;
+            }
             // Puede saberse un rato después de empezar, al comprobar que el sensor no responde.
             if (finAyuda == 0f)
                 finAyuda = Time.time + SegundosDeAyuda;

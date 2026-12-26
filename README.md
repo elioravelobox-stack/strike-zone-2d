@@ -6,7 +6,8 @@ Dos versiones del juego que comparten cuentas y amigos en Supabase:
 - **JuegoAR** (`Assets/`, `Packages/`, `ProjectSettings/`): proyecto de Unity 6000.7.1f1 con AR Foundation y ARCore para Android. Se abre con Unity Hub > Add > esta carpeta.
   - Descargar para Android 8 o superior: https://github.com/elioravelobox-stack/strike-zone-2d/raw/apk/JuegoAR.apk
   - Compilar: menú **LightWars > Compilar APK**. Con ARCore detecta el suelo; en los demás teléfonos usa la cámara normal y el sensor de giro.
-  - Salas de hasta 6 amigos, último en pie: la cámara reconoce a la persona y el color de su camiseta. El detector es YOLOX-nano (Apache 2.0) y corre en el teléfono; las imágenes no se envían.
+  - Cámara: si una forma de abrirla sale en negro prueba otra, también con la API antigua de Android (`Assets/Plugins/Android/CamaraClasica.java`), y recuerda la que funcionó en ese teléfono.
+  - Salas de hasta 6 amigos, último en pie: la cámara reconoce a la persona y, con 3 jugadores o más, elige al rival vivo cuyo color de camiseta se parezca más. El detector es YOLOX-nano (Apache 2.0) y corre en el teléfono; las imágenes no se envían.
   - Sin giroscopio, el giro se mide con el movimiento de la imagen de la cámara.
   - Armas: se ganan con logros (drones, partidas, eliminaciones y victorias) que lleva el servidor. Los modelos y los sonidos salen de obras de dominio público (créditos en `Assets/Modelos/Armas/LEEME.txt` y `Assets/Resources/Sonidos/LEEME.txt`); la música es original.
   - Actualizaciones: la app consulta `version.json` en la rama `apk` y ofrece instalar la versión nueva con un botón. Lo publica `Herramientas/publicar.sh`. Google Play no permite que una app se actualice sola: antes de subirla allí hay que quitar `BotonActualizar` y `Assets/Plugins/Android/Actualizador.androidlib`.

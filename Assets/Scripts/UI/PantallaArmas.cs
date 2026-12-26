@@ -37,7 +37,7 @@ namespace LightWars.UI
             raiz.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(50, 50, 60, 40);
             ui.Texto(raiz.transform, "Armas", 60, Color.white, 90, FontStyle.Bold);
             ui.Texto(raiz.transform, "Cumple logros para ganarlas y elige con cuál jugar.", 34, Apagado, 60);
-            contenido = Contenedor(raiz.transform, "Contenido", vertical: true).transform;
+            contenido = ListaDesplazable(raiz.transform);
             aviso = ui.Texto(raiz.transform, "", 34, new Color(1f, 0.8f, 0.4f), 90);
             ui.Boton(raiz.transform, "Listo", Acento, () =>
             {
@@ -109,9 +109,7 @@ namespace LightWars.UI
             var lienzo = cartelPremio.GetComponent<Canvas>();
             lienzo.renderMode = RenderMode.ScreenSpaceOverlay;
             lienzo.sortingOrder = 100;
-            var escala = cartelPremio.GetComponent<CanvasScaler>();
-            escala.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            escala.referenceResolution = new Vector2(1080, 1920);
+            cartelPremio.AddComponent<EscalaLienzo>();
 
             var fondo = new GameObject("Fondo", typeof(Image)).GetComponent<Image>();
             fondo.transform.SetParent(cartelPremio.transform, false);
@@ -119,8 +117,7 @@ namespace LightWars.UI
             fondo.raycastTarget = false;
             var rect = fondo.rectTransform;
             // En la mitad de abajo, para no tapar el resultado ni la mira.
-            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0f);
-            rect.anchoredPosition = new Vector2(0f, 700f);
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.32f);
             rect.sizeDelta = new Vector2(900f, 190f);
 
             textoPremio = ui.Texto(fondo.transform, "", 48, Color.white, 190, FontStyle.Bold);

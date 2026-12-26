@@ -29,6 +29,7 @@ namespace LightWars.AR
         {
             combate = gameObject.AddComponent<Combate.Combate>();
             combate.Diagnostico = () => camaraSimple.Descripcion;
+            combate.AvisoDeCamara = () => camaraSimple.Aviso;
             combate.SinSensorDeGiro = () => usaARCore == false && camaraSimple.GiraConImagen;
         }
 

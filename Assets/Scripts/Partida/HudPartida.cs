@@ -91,6 +91,10 @@ namespace LightWars.Partida
 
         void Update()
         {
+            // Con el teléfono de lado hay la mitad de alto para los mensajes.
+            Colocar(cartel, EscalaLienzo.Horizontal ? 120f : 330f);
+            Colocar(verdugo, EscalaLienzo.Horizontal ? 400f : 600f);
+
             var color = golpe.color;
             color.a = Mathf.Clamp01((finGolpe - Time.time) / SegundosDeGolpe) * 0.45f;
             golpe.color = color;
@@ -107,12 +111,13 @@ namespace LightWars.Partida
                 avisos[i].rect.anchoredPosition = new Vector2(40, -190 - i * AltoDeAviso);
         }
 
+        static void Colocar(Text texto, float altura) =>
+            ((RectTransform)texto.transform.parent).anchoredPosition = new Vector2(0f, altura);
+
         void Construir(Func<Task> salir)
         {
             GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
-            var escala = GetComponent<CanvasScaler>();
-            escala.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            escala.referenceResolution = new Vector2(1080, 1920);
+            gameObject.AddComponent<EscalaLienzo>();
             ui = new ConstructorUI(new EjecutorUI(GetComponent<CanvasGroup>(), mensaje => cartel.text = mensaje));
 
             golpe = new GameObject("Golpe", typeof(Image)).GetComponent<Image>();
@@ -140,9 +145,9 @@ namespace LightWars.Partida
             barraVida.raycastTarget = false;
             textoVida = Rellenar(marco.transform, "", 36, TextAnchor.MiddleCenter);
 
-            cartel = Rellenar(Rectangulo("Cartel", new Vector2(0.5f, 0.5f), new Vector2(0, 330),
+            cartel = Rellenar(Rectangulo("Cartel", new Vector2(0.5f, 0.5f), Vector2.zero,
                 new Vector2(960, 420), Color.clear).transform, "", 44, TextAnchor.MiddleCenter);
-            verdugo = Rellenar(Rectangulo("Verdugo", new Vector2(0.5f, 0.5f), new Vector2(0, 600),
+            verdugo = Rellenar(Rectangulo("Verdugo", new Vector2(0.5f, 0.5f), Vector2.zero,
                 new Vector2(1000, 110), Color.clear).transform, "", 68, TextAnchor.MiddleCenter);
             verdugo.color = new Color(1f, 0.3f, 0.25f);
         }

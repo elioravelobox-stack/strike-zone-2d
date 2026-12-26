@@ -5,6 +5,9 @@ namespace LightWars.Vision
     /// <summary>Prepara la imagen de la cámara para el detector.</summary>
     public static class Recorte
     {
+        const float ClaroIdeal = 235f;
+        const float AclaradoMaximo = 6f;
+
         /// <summary>
         /// Copia el cuadrado central de la cámara, ya derecho, en una imagen de lado x lado que empieza
         /// por la fila de arriba. Unity entrega los píxeles desde abajo y girados respecto a la pantalla.
@@ -60,12 +63,46 @@ namespace LightWars.Vision
             for (var i = 0; i < imagen.Length; i += salto)
                 cuantos[(imagen[i].r + 2 * imagen[i].g + imagen[i].b) / 4]++;
 
-            // Se deja fuera el 2 % más claro: suele ser una lámpara o una ventana.
-            var sobran = imagen.Length / salto / 50;
+            return Mathf.Clamp(ClaroIdeal / MasClaro(cuantos), 1f, AclaradoMaximo);
+        }
+
+        /// <summary>
+        /// Por cuánto multiplicar el rojo, el verde y el azul para ver los colores como con luz de día. Una bombilla
+        /// tiñe todo de amarillo, y sin esto una camiseta blanca parecería amarilla.
+        /// </summary>
+        public static Vector3 CorregirLuz(Color32[] imagen)
+        {
+            const int salto = 7;
+            // Más allá no es la luz: es que casi todo lo que se ve es de un color.
+            const float maximoPorColor = 1.35f;
+            var (rojos, verdes, azules) = (new int[256], new int[256], new int[256]);
+            for (var i = 0; i < imagen.Length; i += salto)
+            {
+                rojos[imagen[i].r]++;
+                verdes[imagen[i].g]++;
+                azules[imagen[i].b]++;
+            }
+
+            var claros = new Vector3(MasClaro(rojos), MasClaro(verdes), MasClaro(azules));
+            var maximo = Mathf.Max(claros.x, Mathf.Max(claros.y, claros.z));
+            var aclarado = Mathf.Clamp(ClaroIdeal / maximo, 1f, AclaradoMaximo);
+            return aclarado * new Vector3(
+                Mathf.Min(maximo / claros.x, maximoPorColor),
+                Mathf.Min(maximo / claros.y, maximoPorColor),
+                Mathf.Min(maximo / claros.z, maximoPorColor));
+        }
+
+        // Nivel que solo supera el 2 % más claro, que suele ser una lámpara o una ventana.
+        static int MasClaro(int[] cuantos)
+        {
+            var total = 0;
+            foreach (var n in cuantos)
+                total += n;
+            var sobran = total / 50;
             var claro = 255;
             while (claro > 1 && (sobran -= cuantos[claro]) > 0)
                 claro--;
-            return Mathf.Clamp(235f / claro, 1f, 6f);
+            return claro;
         }
 
         static Color32 Mezclar(Color32 a, Color32 b, Color32 c, Color32 d) => new(

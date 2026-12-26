@@ -19,6 +19,7 @@ namespace LightWars.AR
         float ladeo;
         float arrastreVertical;
         float imagenValidaHasta;
+        int giroAnterior;
 
         /// <summary>Grados girados a la derecha. No se limita a 360, para poder medir vueltas completas.</summary>
         public float Rumbo { get; private set; }
@@ -42,6 +43,10 @@ namespace LightWars.AR
         /// </param>
         public void VerImagen(Color32[] pixeles, int ancho, int alto, int giro, bool espejoVertical, float campo, float ahora)
         {
+            // Al girar la pantalla la imagen queda en otra postura: no se puede comparar con la anterior.
+            if (giro != giroAnterior)
+                movimiento.Reiniciar();
+            giroAnterior = giro;
             if (!movimiento.Medir(pixeles, ancho, alto, giro, espejoVertical, out var avance))
                 return;
             imagenValidaHasta = ahora + SegundosDeConfianza;

@@ -20,13 +20,7 @@ namespace LightWars.UI
 
         public ConstructorUI(EjecutorUI ejecutor) => this.ejecutor = ejecutor;
 
-        // Deja libres la cámara frontal y la barra de gestos.
-        public static void AjustarAZonaSegura(RectTransform rect)
-        {
-            var segura = Screen.safeArea;
-            rect.anchorMin = new Vector2(segura.xMin / Screen.width, segura.yMin / Screen.height);
-            rect.anchorMax = new Vector2(segura.xMax / Screen.width, segura.yMax / Screen.height);
-        }
+        public static void AjustarAZonaSegura(RectTransform rect) => rect.gameObject.AddComponent<ZonaSegura>();
 
         public static RectTransform Estirar(GameObject objeto, Transform padre)
         {

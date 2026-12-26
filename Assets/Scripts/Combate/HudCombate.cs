@@ -1,4 +1,5 @@
 using System;
+using LightWars.UI;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -15,6 +16,7 @@ namespace LightWars.Combate
         static readonly Color Oscuro = new(0.1f, 0.13f, 0.19f, 0.8f);
 
         Font fuente;
+        RectTransform zona;
         Text municion;
         Text nombreArma;
         Text ayuda;
@@ -61,10 +63,10 @@ namespace LightWars.Combate
 
             var lienzo = gameObject.AddComponent<Canvas>();
             lienzo.renderMode = RenderMode.ScreenSpaceOverlay;
-            var escala = gameObject.AddComponent<CanvasScaler>();
-            escala.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            escala.referenceResolution = new Vector2(1080, 1920);
+            gameObject.AddComponent<EscalaLienzo>();
             gameObject.AddComponent<GraphicRaycaster>();
+            zona = ConstructorUI.Estirar(new GameObject("Zona", typeof(RectTransform)), transform);
+            ConstructorUI.AjustarAZonaSegura(zona);
 
             var centro = new Vector2(0.5f, 0.5f);
             mira = new[]
@@ -95,7 +97,8 @@ namespace LightWars.Combate
         {
             var imagen = new GameObject(nombre, typeof(Image)).GetComponent<Image>();
             var rect = imagen.rectTransform;
-            rect.SetParent(transform, false);
+            // La mira va en el centro exacto de la pantalla, que es hacia donde apunta la cámara.
+            rect.SetParent(ancla == new Vector2(0.5f, 0.5f) ? transform : zona, false);
             rect.anchorMin = rect.anchorMax = ancla;
             rect.anchoredPosition = posicion;
             rect.sizeDelta = tamano;
