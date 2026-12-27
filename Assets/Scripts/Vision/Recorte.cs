@@ -13,7 +13,9 @@ namespace LightWars.Vision
         /// por la fila de arriba. Unity entrega los píxeles desde abajo y girados respecto a la pantalla.
         /// </summary>
         /// <param name="giro">WebCamTexture.videoRotationAngle: 0, 90, 180 o 270.</param>
-        /// <param name="zoom">Con 2 se copia la mitad central del cuadrado, al doble de tamaño.</param>
+        /// <param name="zoom">Con 2 se copia la mitad central del cuadrado, al doble de tamaño. Con 0,5, el doble de
+        /// ancho y de alto; lo que se sale de la cámara se rellena con su reflejo. Con negro, el detector tomaría el
+        /// rectángulo de la imagen por una persona.</param>
         /// <param name="promediar">Mezcla cuatro píxeles por punto: tarda más, pero conserva mejor lo pequeño.</param>
         public static void CuadrarCentro(Color32[] origen, int ancho, int alto, int giro, bool espejoVertical,
             Color32[] destino, int lado, float zoom = 1f, bool promediar = false)
@@ -48,8 +50,10 @@ namespace LightWars.Vision
                 }
             }
 
-            Color32 Leer(float x, float y) =>
-                origen[Mathf.Clamp((int)y, 0, alto - 1) * ancho + Mathf.Clamp((int)x, 0, ancho - 1)];
+            Color32 Leer(float x, float y) => origen[Reflejar(y, alto) * ancho + Reflejar(x, ancho)];
+
+            static int Reflejar(float valor, int largo) =>
+                valor >= 0f && valor < largo ? (int)valor : Mathf.Min((int)Mathf.PingPong(valor, largo), largo - 1);
         }
 
         /// <summary>

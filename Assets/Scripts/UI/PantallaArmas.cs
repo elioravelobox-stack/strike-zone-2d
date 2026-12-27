@@ -33,7 +33,8 @@ namespace LightWars.UI
             panel.GetComponent<Image>().color = Fondo;
             Estirar(panel, lienzo);
             Escenario.Crear(panel.transform, "lobby");
-            figura = FiguraSoldado.Crear(panel.transform, 1500f, new Vector2(480f, -430f));
+            figura = FiguraSoldado.Crear(panel.transform, 1340f, new Vector2(480f, -420f));
+            figura.Rotular(36f);
             ui = new ConstructorUI(new EjecutorUI(panel.GetComponent<CanvasGroup>(), mensaje => aviso.text = mensaje));
 
             var raiz = Contenedor(panel.transform, "Raiz", vertical: true);
@@ -44,7 +45,7 @@ namespace LightWars.UI
             FijarAncho(raiz, AnchoLista);
             raiz.GetComponent<LayoutElement>().flexibleHeight = 1;
             ui.Texto(raiz.transform, "Armas", 60, Color.white, 90, FontStyle.Bold);
-            ui.Texto(raiz.transform, "Cumple logros para ganarlas y elige con cuál jugar.", 34, Color.white, 60);
+            ui.Texto(raiz.transform, "Cada arma trae su operador. Cumple logros para ganarlos.", 34, Color.white, 60);
             contenido = ListaDesplazable(raiz.transform);
             aviso = ui.Texto(raiz.transform, "", 34, new Color(1f, 0.8f, 0.4f), 90);
             ui.Boton(raiz.transform, "Listo", Acento, () =>
@@ -83,13 +84,14 @@ namespace LightWars.UI
 
         void Fila(LogroArma logro, DatosArma arma)
         {
+            var nombre = $"{arma.Nombre} · {arma.Operador}";
             var datos = $"{arma.Cargador} balas · Daño {arma.Dano}";
             if (!logro.ganada)
-                ui.Fila(contenido, arma.Nombre, $"{logro.Descripcion}: {logro.llevas} de {logro.meta}", Apagado);
+                ui.Fila(contenido, nombre, $"{logro.Descripcion}: {logro.llevas} de {logro.meta}", Apagado);
             else if (arma == armas.Equipada)
-                ui.Fila(contenido, arma.Nombre, datos + " · Equipada", Conectado);
+                ui.Fila(contenido, nombre, datos + " · Equipada", Conectado);
             else
-                ui.Fila(contenido, arma.Nombre, datos, Apagado,
+                ui.Fila(contenido, nombre, datos, Apagado,
                     ("Usar", Acento, () => armas.EquiparAsync(arma.Clave)));
         }
 
@@ -99,7 +101,7 @@ namespace LightWars.UI
         {
             // Si se ganan dos a la vez, caben en el mismo aviso.
             var varias = cartelPremio.activeSelf ? textoPremio.text + "\n" : "";
-            textoPremio.text = varias + $"¡Ganaste un arma: {arma.Nombre}!";
+            textoPremio.text = varias + $"¡Nuevo operador: {arma.Operador} ({arma.Nombre})!";
             cartelPremio.SetActive(true);
             finPremio = Time.unscaledTime + SegundosDePremio;
         }

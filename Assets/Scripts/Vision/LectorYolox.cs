@@ -13,10 +13,11 @@ namespace LightWars.Vision
         // Se apunta con la mano: se admite rozar el borde del cuerpo.
         const float Margen = 0.12f;
 
-        // Donde no hay nadie, el detector a veces ve una "persona" que llena la imagen entera. Pasó en 46 de 288
-        // imágenes sin gente, y en 43 el recuadro era más ancho que esto. Una de verdad solo la llena a menos de un
-        // metro o con demasiada ampliación, y entonces se la vuelve a ver al reducirla.
-        const float AnchoMaximo = 0.85f;
+        /// <summary>
+        /// Parte de la imagen que puede ocupar alguien para fiarse. Donde no hay nadie, el detector ve a veces una
+        /// "persona" que la llena casi entera: ropa colgada, muebles... Con sitio alrededor casi nunca se equivoca.
+        /// </summary>
+        public const float TamanoFiable = 0.6f;
 
         static readonly int[] Pasos = { 8, 16, 32 };
 
@@ -24,12 +25,15 @@ namespace LightWars.Vision
         public static (Rect caja, float confianza)? PersonaEnCentro(ReadOnlySpan<float> salida, int lado, float margenMinimo = 0f) =>
             Mejor(salida, lado, Persona, new Vector2(lado, lado) / 2f, margenMinimo);
 
-        /// <summary>Objeto de esa clase con más confianza que contiene el punto.</summary>
+        /// <summary>Objeto de esa clase con más confianza que contiene el punto. Los que llenan la imagen, solo si no
+        /// hay otro.</summary>
         public static (Rect caja, float confianza)? Mejor(ReadOnlySpan<float> salida, int lado, int clase, Vector2 punto,
             float margenMinimo = 0f)
         {
             (Rect, float)? mejor = null;
+            (Rect, float)? grande = null;
             var maxima = ConfianzaMinima;
+            var maximaGrande = ConfianzaMinima;
             var i = 0;
 
             // Tres rejillas, de casillas pequeñas a grandes, para objetos lejanos y cercanos.
@@ -41,13 +45,14 @@ namespace LightWars.Vision
                     for (var columna = 0; columna < casillas; columna++, i += ValoresPorCasilla)
                     {
                         var confianza = salida[i + 4] * salida[i + 5 + clase];
-                        if (confianza <= maxima)
+                        if (confianza <= ConfianzaMinima)
                             continue;
 
                         var ancho = Mathf.Exp(salida[i + 2]) * paso;
-                        if (ancho > lado * AnchoMaximo)
-                            continue;
                         var alto = Mathf.Exp(salida[i + 3]) * paso;
+                        var cabe = Mathf.Max(ancho, alto) <= lado * TamanoFiable;
+                        if (confianza <= (cabe ? maxima : maximaGrande))
+                            continue;
                         var caja = new Rect(
                             (salida[i] + columna) * paso - ancho / 2f,
                             (salida[i + 1] + fila) * paso - alto / 2f, ancho, alto);
@@ -56,12 +61,14 @@ namespace LightWars.Vision
                         if (!amplia.Contains(punto))
                             continue;
 
-                        maxima = confianza;
-                        mejor = (caja, confianza);
+                        if (cabe)
+                            (maxima, mejor) = (confianza, (caja, confianza));
+                        else
+                            (maximaGrande, grande) = (confianza, (caja, confianza));
                     }
                 }
             }
-            return mejor;
+            return mejor ?? grande;
         }
     }
 }

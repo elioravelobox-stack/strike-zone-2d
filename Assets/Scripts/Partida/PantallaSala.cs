@@ -32,15 +32,18 @@ namespace LightWars.Partida
         string tituloColor;
         Func<string, Task> alElegirColor;
         Func<Task> abrirArmas;
+        Func<string> armaMia;
         string salaElegida;
         string[] coloresOcupados;
         float proximaConsulta;
         bool consultando;
 
-        public void Construir(Transform lienzo, ControlSala sala, VistaAR vista, MusicaLobby musica, Func<Task> abrirArmas)
+        public void Construir(Transform lienzo, ControlSala sala, VistaAR vista, MusicaLobby musica, Func<Task> abrirArmas,
+            Func<string> armaMia)
         {
             this.sala = sala;
             this.abrirArmas = abrirArmas;
+            this.armaMia = armaMia;
 
             panel = new GameObject("Sala", typeof(Image), typeof(CanvasGroup));
             panel.GetComponent<Image>().color = Fondo;
@@ -176,7 +179,7 @@ namespace LightWars.Partida
                 if (Array.IndexOf(coloresOcupados, color.Clave) >= 0)
                     continue;
                 var placa = Puesto(false, out var figura);
-                figura.Vestir("rifle", color.Muestra);
+                figura.Vestir(armaMia(), color.Muestra);
                 Rotulo(placa, color.Nombre, color, "", Apagado);
                 ui.Boton(placa, "Elegir", Acento, () => alElegirColor(color.Clave), alto: 80);
             }
@@ -302,7 +305,7 @@ namespace LightWars.Partida
             suelo.transform.SetParent(puesto.transform, false);
             suelo.GetComponent<LayoutElement>().flexibleHeight = 1;
             // Un poco por debajo, para que la placa quede delante de las botas.
-            figura = FiguraSoldado.Crear(suelo.transform, destacado ? 690f : 610f, new Vector2(0f, -36f));
+            figura = FiguraSoldado.Crear(suelo.transform, destacado ? 620f : 550f, new Vector2(0f, -36f));
 
             var placa = Contenedor(puesto.transform, "Placa", vertical: true);
             var fondo = placa.AddComponent<Image>();

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using LightWars.Combate;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -54,19 +55,23 @@ namespace LightWars.UI
             transform.localScale = Vector3.one * (1f + Zoom * (1f - Mathf.Cos(Time.unscaledTime * 0.12f)));
     }
 
-    /// <summary>Soldado de pie con un arma y la camiseta del color que se pida. Las imágenes las crea PrepararSoldado.</summary>
+    /// <summary>Operador de pie con su arma y la camiseta del color que se pida. Las imágenes las crea PrepararSoldado.</summary>
     public sealed class FiguraSoldado : MonoBehaviour
     {
         // Ancho entre alto de las fotos originales: al importarlas se estiran para poder comprimirlas.
         const float Proporcion = 860f / 1500f;
+        // Las fotos abarcan más que el cuerpo, para que quepan los cuernos, las orejas y las plumas.
+        const float Margen = 2.26f / 2.02f;
         static readonly Color Estatua = new(0.05f, 0.06f, 0.06f, 0.42f);
         static readonly Color Caido = new(0.36f, 0.34f, 0.34f);
 
         RawImage cuerpo;
         RawImage camiseta;
+        Text rotulo;
         float fase;
 
         /// <summary>Queda apoyado en el centro del borde de abajo de su padre.</summary>
+        /// <param name="alto">Lo que mide el cuerpo; los adornos de la cabeza pueden sobresalir.</param>
         public static FiguraSoldado Crear(Transform padre, float alto, Vector2 posicion)
         {
             var figura = new GameObject("Soldado", typeof(RectTransform)).AddComponent<FiguraSoldado>();
@@ -84,8 +89,38 @@ namespace LightWars.UI
             figura.camiseta = figura.Capa("Camiseta");
             figura.fase = posicion.x + padre.GetSiblingIndex() * 1.7f;
 
-            rect.sizeDelta = new Vector2(alto * Proporcion, alto);
+            rect.sizeDelta = new Vector2(alto * Proporcion, alto) * Margen;
             return figura;
+        }
+
+        /// <summary>Escribe delante quién es y qué arma lleva, a esta altura desde el borde de abajo.</summary>
+        public void Rotular(float altura)
+        {
+            // Una sombra detrás, para que se lea sobre cualquier uniforme.
+            var fondo = new GameObject("SombraOperador", typeof(RawImage)).GetComponent<RawImage>();
+            fondo.texture = Imagenes.Buscar("Iconos/sombra").texture;
+            fondo.color = new Color(0f, 0f, 0f, 0.9f);
+            fondo.raycastTarget = false;
+            Delante(fondo.rectTransform, altura - 110f, new Vector2(1000f, 340f));
+
+            rotulo = new GameObject("Operador", typeof(Text), typeof(Shadow)).GetComponent<Text>();
+            Delante(rotulo.rectTransform, altura, new Vector2(700f, 150f));
+            rotulo.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            rotulo.fontSize = 34;
+            rotulo.alignment = TextAnchor.LowerCenter;
+            rotulo.color = Color.white;
+            rotulo.raycastTarget = false;
+            var sombra = rotulo.GetComponent<Shadow>();
+            sombra.effectColor = new Color(0f, 0f, 0f, 0.85f);
+            sombra.effectDistance = new Vector2(3f, -3f);
+        }
+
+        void Delante(RectTransform rect, float altura, Vector2 tamano)
+        {
+            rect.SetParent(transform.parent, false);
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0f);
+            rect.anchoredPosition = new Vector2(((RectTransform)transform).anchoredPosition.x, altura);
+            rect.sizeDelta = tamano;
         }
 
         /// <summary>Sin color, lleva su uniforme.</summary>
@@ -93,6 +128,11 @@ namespace LightWars.UI
         {
             cuerpo.texture = Resources.Load<Texture2D>("Soldado/" + arma);
             cuerpo.color = vivo ? Color.white : Caido;
+            if (rotulo != null)
+            {
+                var datos = CatalogoArmas.Buscar(arma);
+                rotulo.text = $"<b><size=76>{datos.Operador.ToUpperInvariant()}</size></b>\n{datos.Nombre}";
+            }
             camiseta.enabled = color != null;
             if (color == null)
                 return;

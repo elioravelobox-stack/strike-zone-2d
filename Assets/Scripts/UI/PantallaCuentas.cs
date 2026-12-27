@@ -337,8 +337,9 @@ namespace LightWars.UI
             menu.GetComponent<Image>().color = Fondo;
             Estirar(menu, lienzo.transform);
             Escenario.Crear(menu.transform, "lobby");
-            // En el hueco que dejan las dos columnas, de cintura para arriba.
-            figura = FiguraSoldado.Crear(menu.transform, 1720f, new Vector2((AnchoIzquierda - AnchoDerecha) / 2f, -640f));
+            // En el hueco que dejan las dos columnas, de rodillas para arriba.
+            figura = FiguraSoldado.Crear(menu.transform, 1340f, new Vector2((AnchoIzquierda - AnchoDerecha) / 2f, -420f));
+            figura.Rotular(36f);
 
             var raiz = Contenedor(menu.transform, "Raiz", vertical: true);
             AjustarAZonaSegura(Estirar(raiz, menu.transform));
@@ -395,7 +396,7 @@ namespace LightWars.UI
             vistaAR.SetActive(false);
 
             pantallaSala = gameObject.AddComponent<PantallaSala>();
-            pantallaSala.Construir(lienzo.transform, sala, camaraAR, musica, () => pantallaArmas.AbrirAsync());
+            pantallaSala.Construir(lienzo.transform, sala, camaraAR, musica, () => pantallaArmas.AbrirAsync(), () => armas.Equipada.Clave);
             // La última, para que quede por encima de las demás.
             pantallaArmas = gameObject.AddComponent<PantallaArmas>();
             pantallaArmas.Construir(lienzo.transform, armas, sala);

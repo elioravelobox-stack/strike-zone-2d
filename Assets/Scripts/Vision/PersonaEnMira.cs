@@ -5,12 +5,17 @@ namespace LightWars.Vision
     /// <summary>
     /// Decide si de verdad hay una persona en la mira. El detector se equivoca a veces, sobre todo con poca luz,
     /// y tarda: cuando contesta, el jugador ya puede estar apuntando a otro sitio. Por eso se exige verla con claridad
-    /// o dos veces seguidas, y se descuenta lo que se movió la cámara desde que se hizo la foto.
+    /// o dos veces seguidas, siempre con sitio alrededor, y se descuenta lo que se movió la cámara desde la foto.
     /// </summary>
     public sealed class PersonaEnMira
     {
-        // Con esta confianza basta verla una vez.
+        // Con esta confianza basta verla una vez. Si no llega, la de dos veces seguidas debe sumar la otra.
         const float ConfianzaSegura = 0.6f;
+        const float ConfianzaDeDos = 1f;
+
+        // De muy cerca no cabe entera ni alejándose, así que se admite más grande, pero vista con claridad y dos veces.
+        const float AmpliacionDeCerca = 0.6f;
+        const float TamanoDeCerca = 0.9f;
 
         // Lo que sigue contando aunque no llegue otro análisis, y si ya no se la ve o se perdió la cuenta del movimiento.
         const float SegundosMinimos = 0.5f;
@@ -30,6 +35,7 @@ namespace LightWars.Vision
         Vector2 recorridoDeFoto;
         bool perdidoDesdeFoto;
         float altoAnterior;
+        float confianzaAnterior;
         float valeHasta;
 
         /// <summary>True mientras la mira esté sobre alguien.</summary>
@@ -78,14 +84,24 @@ namespace LightWars.Vision
         public bool Ver(Rect caja, float confianza, int lado, float ampliacion, bool deSuColor, float duracion, float ahora)
         {
             var escala = 1f / (lado * ampliacion);
-            var alto = caja.height * escala;
-            var repetida = altoAnterior > 0f && Mathf.Max(alto, altoAnterior) < Mathf.Min(alto, altoAnterior) * CambioDeTamano;
-            altoAnterior = alto;
+            // No se ve más alto que la cámara: lo que sobra es el reflejo.
+            var alto = Mathf.Min(caja.height * escala, 1f);
+            var repetida = altoAnterior > 0f && Mathf.Max(alto, altoAnterior) < Mathf.Min(alto, altoAnterior) * CambioDeTamano
+                && confianza + confianzaAnterior >= ConfianzaDeDos;
+            (altoAnterior, confianzaAnterior) = (alto, confianza);
+
             var clara = confianza >= ConfianzaSegura;
-            if (deSuColor ? !clara && !repetida : !clara || !repetida)
+            var tamano = Mathf.Max(caja.width, caja.height) / lado;
+            var deCerca = ampliacion < AmpliacionDeCerca;
+            // Si llena la imagen no se sabe aún: BuscadorRival la reduce y vuelve a mirar.
+            if (tamano > LectorYolox.TamanoFiable && (!deCerca || !clara || tamano > TamanoDeCerca))
+                return false;
+            var basta = deSuColor && !deCerca ? clara || repetida : repetida && (clara || deSuColor);
+            if (!basta)
                 return false;
 
-            cuerpo = new Rect((caja.x - lado * 0.5f) * escala, (lado * 0.5f - caja.yMax) * escala, caja.width * escala, alto);
+            cuerpo = new Rect((caja.x - lado * 0.5f) * escala, (lado * 0.5f - caja.yMax) * escala,
+                caja.width * escala, caja.height * escala);
             recorridoDeCuerpo = recorridoDeFoto;
             // En teléfonos lentos el acierto dura hasta que llegue el siguiente análisis.
             valeHasta = ahora + (perdidoDesdeFoto ? SegundosDeDuda : Mathf.Max(SegundosMinimos, duracion * 1.5f));

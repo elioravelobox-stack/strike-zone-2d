@@ -7,8 +7,8 @@ namespace LightWars.Vision
 {
     /// <summary>
     /// Mira continuamente el centro de la cámara y dice a qué rival se apunta:
-    /// primero busca una persona y luego compara el color de su camiseta. Para alcanzar lejos amplía el
-    /// centro de la imagen, y se queda en la ampliación en la que mejor se ve a quien está en la mira.
+    /// primero busca una persona y luego compara el color de su camiseta. Amplía el centro de la imagen si está lejos,
+    /// y la reduce si está cerca, para verla siempre entera y con sitio alrededor.
     /// </summary>
     public sealed class BuscadorRival : MonoBehaviour
     {
@@ -26,11 +26,13 @@ namespace LightWars.Vision
         const float ParecidoMinimo = 0.06f;
         const float AclaradoSinColor = 5.5f;
 
-        static readonly float[] Ampliaciones = { 1f, 2f, 4f };
+        const float AmpliacionMinima = 0.3f;
+        const float AmpliacionMaxima = 4f;
 
-        // Parte de la imagen que ocupa el cuerpo: por debajo conviene ampliar más, y por encima, menos.
-        const float CuerpoPequeno = 0.4f;
-        const float CuerpoGrande = 0.9f;
+        // Parte de la imagen que debe ocupar el cuerpo. Entre los otros dos valores no se cambia nada.
+        const float CuerpoIdeal = 0.42f;
+        const float CuerpoPequeno = 0.3f;
+        const float CuerpoGrande = 0.55f;
 
         // Lo que puede temblar la mano, en píxeles de la imagen sin ampliar. Son unos 0,7 grados.
         const float MargenDePulso = 6f;
@@ -45,7 +47,6 @@ namespace LightWars.Vision
         string yoId;
         string rivalId;
         float proximoMovimiento;
-        int nivel;
         bool ocupado;
 
         /// <summary>Id del rival vivo que está en la mira, o null.</summary>
@@ -54,8 +55,8 @@ namespace LightWars.Vision
         /// <summary>Cuánto tardó el último análisis, para saber si el teléfono va sobrado.</summary>
         public int Milisegundos { get; private set; }
 
-        /// <summary>Cuánto se amplía ahora el centro de la imagen.</summary>
-        public float Ampliacion => Ampliaciones[nivel];
+        /// <summary>Cuánto se amplía ahora el centro de la imagen. Con menos de 1 se ve más de lo que cabe.</summary>
+        public float Ampliacion { get; private set; } = 1f;
 
         /// <param name="fotografiar">Copia el centro de la cámara con esa ampliación. Devuelve false si aún no hay imagen.</param>
         /// <param name="medirMovimiento">Cuánto se movió la imagen desde la última llamada, en partes del cuadrado
@@ -103,7 +104,7 @@ namespace LightWars.Vision
                     return;
                 var duracion = Time.unscaledTime - inicio;
                 Milisegundos = Mathf.RoundToInt(duracion * 1000f);
-                nivel = SiguienteNivel(nivel, persona?.caja.height / DetectorPersonas.Lado);
+                Ampliacion = SiguienteAmpliacion(ampliacion, persona?.caja.size / DetectorPersonas.Lado);
 
                 if (persona == null)
                 {
@@ -133,15 +134,17 @@ namespace LightWars.Vision
         }
 
         /// <summary>Qué ampliación usar en el próximo análisis.</summary>
-        /// <param name="cuerpo">Parte del alto de la imagen que ocupa la persona, o null si no se vio a nadie.</param>
-        public static int SiguienteNivel(int nivel, float? cuerpo)
+        /// <param name="cuerpo">Parte del ancho y del alto de la imagen que ocupa la persona, o null si no se vio a nadie.</param>
+        public static float SiguienteAmpliacion(float actual, Vector2? cuerpo)
         {
-            // Nadie en la mira: se alternan las dos primeras, que juntas ven a cualquiera de cerca y de lejos.
+            // Nadie en la mira: se alternan estas dos, que juntas ven a cualquiera de cerca y de lejos.
             if (cuerpo == null)
-                return nivel == 1 ? 0 : 1;
-            if (cuerpo < CuerpoPequeno)
-                return Mathf.Min(nivel + 1, Ampliaciones.Length - 1);
-            return cuerpo > CuerpoGrande ? Mathf.Max(nivel - 1, 0) : nivel;
+                return Mathf.Approximately(actual, 1f) ? 2f : 1f;
+            // Si se redujo, la cámara solo ocupa esa parte del alto; lo que sobresalga del cuerpo es su reflejo.
+            var tamano = Mathf.Max(cuerpo.Value.x, Mathf.Min(cuerpo.Value.y, actual));
+            if (tamano >= CuerpoPequeno && tamano <= CuerpoGrande)
+                return actual;
+            return Mathf.Clamp(actual * CuerpoIdeal / tamano, AmpliacionMinima, AmpliacionMaxima);
         }
 
         void OnDestroy()

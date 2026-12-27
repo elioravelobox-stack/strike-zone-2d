@@ -128,7 +128,7 @@ namespace LightWars.Partida
             var rival = rivalId == null ? null : sala.Sala.Buscar(rivalId);
             hudArma.MostrarRival(rival == null ? null : $"{rival.gamertag} · {rival.vida} de vida");
             hudArma.MostrarAyuda(vista.CamaraPartida.Aviso);
-            hudArma.MostrarDiagnostico($"Detector {buscador.Milisegundos} ms x{buscador.Ampliacion} · "
+            hudArma.MostrarDiagnostico($"Detector {buscador.Milisegundos} ms x{buscador.Ampliacion:0.#} · "
                 + $"Impactos {impactosAceptados}/{impactosEnviados} · {vista.CamaraPartida.Descripcion}");
             hudArma.Mostrar(arma.Balas, arma.Datos.Cargador, arma.Recargando, $"Bajas: {sala.Yo.bajas}");
 
