@@ -36,6 +36,9 @@ namespace LightWars.Partida
         public Task CrearAsync(string color) => AplicarAsync(() => backend.Salas.CrearAsync(color));
         public Task UnirseAsync(string salaId, string color) => AplicarAsync(() => backend.Salas.UnirseAsync(salaId, color));
 
+        public Task CrearEnMapaAsync(string mapa) => AplicarAsync(() => backend.Salas.CrearEnMapaAsync(mapa));
+        public Task UnirseEnMapaAsync(string salaId) => AplicarAsync(() => backend.Salas.UnirseEnMapaAsync(salaId));
+
         /// <summary>Colores que ya eligieron en la sala de un amigo. Null si ya no se puede entrar.</summary>
         public async Task<string[]> ColoresOcupadosAsync(string salaId)
         {

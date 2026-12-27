@@ -1,0 +1,572 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using LightWars.Mapas;
+using Unity.Collections;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Object = UnityEngine.Object;
+
+namespace LightWars.EditorTools
+{
+    // Cálculo de la luz y guardado del mapa.
+    public sealed partial class Obra
+    {
+        const float Lejos = 60f;
+
+        /// <summary>Calcula la luz y guarda el mapa en Assets/Resources/Mapas/, listo para el juego.</summary>
+        /// <param name="calidad">Menos de 1 calcula con menos rayos, para probar más rápido.</param>
+        public void Terminar(string clave, Func<Mapa> hacerPlantilla, float calidad = 1f)
+        {
+            var reloj = System.Diagnostics.Stopwatch.StartNew();
+            var cerca = Cercanos();
+            Podar(cerca);
+            RepartirLuz();
+            var bulto = Levantar();
+            Physics.SyncTransforms();
+
+            var (puntos, normales) = Muestras();
+            var (directa, resto) = Iluminar(puntos, normales, Mathf.Max(6, Mathf.RoundToInt(RayosDeCielo * calidad)));
+            Object.DestroyImmediate(bulto);
+            Debug.Log($"MAPA {clave}: {caras.Count} caras, {libres.Count} formas, {puntos.Length} puntos de luz, {reloj.Elapsed.TotalSeconds:0} s");
+
+            var luces = GuardarLuz(clave, cerca, puntos, normales, directa, resto);
+            // Aquí, porque calcular la luz abre una escena nueva y borra lo que hubiera.
+            Guardar(clave, hacerPlantilla(), luces, puntos, normales, directa, resto);
+            Debug.Log($"MAPA {clave} listo en {reloj.Elapsed.TotalSeconds:0} s");
+        }
+
+        // Las caras tapadas por otras piedras, o que miran hacia fuera de la muralla, no las ve nadie.
+        void Podar(List<Bloqueo>[,] cerca)
+        {
+            var antes = caras.Count;
+            var sobra = new bool[antes];
+            Parallel.For(0, antes, c =>
+            {
+                var cara = caras[c];
+                if (cara.relieve != null || cara.capa != null)
+                    return;
+                var visible = false;
+                for (var i = 0; i < 25 && !visible; i++)
+                {
+                    var (s, t) = (0.03f + i % 5 * 0.235f, 0.03f + i / 5 * 0.235f);
+                    var (p, n) = (cara.Punto(s, t), cara.Normal(s, t));
+                    var fuera = Mathf.Abs(p.x) > limite && p.x * n.x > 0f && Mathf.Abs(n.x) > 0.5f || Mathf.Abs(p.z) > limite && p.z * n.z > 0f && Mathf.Abs(n.z) > 0.5f;
+                    visible = !fuera && !Enterrado(p + n * 0.012f, cerca);
+                }
+                sobra[c] = !visible;
+            });
+            var numero = 0;
+            caras.RemoveAll(_ => sobra[numero++]);
+            Debug.Log($"MAPA quitadas {antes - caras.Count} caras que no se ven de {antes}");
+        }
+
+        List<Bloqueo>[,] Cercanos()
+        {
+            var cerca = new List<Bloqueo>[54, 54];
+            foreach (var s in solidos)
+            {
+                var radio = s.medio.magnitude;
+                for (var i = Celda(s.centro.x - radio); i <= Celda(s.centro.x + radio); i++)
+                for (var j = Celda(s.centro.z - radio); j <= Celda(s.centro.z + radio); j++)
+                    (cerca[i, j] ??= new List<Bloqueo>()).Add(s);
+            }
+            return cerca;
+        }
+
+        // --- Sitio de cada cara en la imagen de luz --------------------------------
+
+        // Con todo el detalle que quepa.
+        void RepartirLuz()
+        {
+            var detalle = PuntosPorMetro;
+            while (!Cabe(detalle, out var filas))
+                detalle *= Mathf.Clamp(Mathf.Sqrt(LadoDeLuz / (float)filas), 0.9f, 0.995f);
+            Debug.Log($"MAPA luz: {detalle:0.0} puntos por metro");
+        }
+
+        bool Cabe(float detalle, out int filas)
+        {
+            foreach (var cara in caras)
+            {
+                var ancho = Mathf.Max(Vector3.Distance(cara.esquinas[0], cara.esquinas[1]), Vector3.Distance(cara.esquinas[3], cara.esquinas[2]));
+                var alto = Mathf.Max(Vector3.Distance(cara.esquinas[0], cara.esquinas[3]), Vector3.Distance(cara.esquinas[1], cara.esquinas[2]));
+                cara.sitio = new RectInt(0, 0, Mathf.Clamp(Mathf.CeilToInt(ancho * detalle) + 1, 2, 900), Mathf.Clamp(Mathf.CeilToInt(alto * detalle) + 1, 2, 900));
+            }
+            var (x, y, fila) = (4, 0, 4);
+            foreach (var cara in caras.OrderByDescending(c => c.sitio.height))
+            {
+                if (x + cara.sitio.width + 2 > LadoDeLuz)
+                    (x, y, fila) = (0, y + fila, 0);
+                cara.sitio.position = new Vector2Int(x + 1, y + 1);
+                x += cara.sitio.width + 2;
+                fila = Mathf.Max(fila, cara.sitio.height + 2);
+            }
+            filas = y + fila;
+            return filas <= LadoDeLuz;
+        }
+
+        // Todo lo que da sombra, en una sola malla para los rayos.
+        GameObject Levantar()
+        {
+            var raiz = new GameObject("Bulto");
+            var (puntos, triangulos) = (new List<Vector3>(), new List<int>());
+            foreach (var cara in caras)
+            {
+                var n = puntos.Count;
+                puntos.AddRange(new[] { cara.Punto(0f, 0f), cara.Punto(1f, 0f), cara.Punto(1f, 1f), cara.Punto(0f, 1f) });
+                triangulos.AddRange(new[] { n, n + 3, n + 2, n, n + 2, n + 1 });
+            }
+            foreach (var libre in libres.Where(l => !l.esHoja))
+            {
+                var n = puntos.Count;
+                puntos.AddRange(libre.puntos);
+                triangulos.AddRange(libre.triangulos.Select(t => t + n));
+            }
+            var malla = new Mesh { indexFormat = IndexFormat.UInt32, vertices = puntos.ToArray(), triangles = triangulos.ToArray() };
+            raiz.AddComponent<MeshCollider>().sharedMesh = malla;
+            return raiz;
+        }
+
+        (Vector3[], Vector3[]) Muestras()
+        {
+            var total = caras.Sum(c => c.sitio.width * c.sitio.height) + libres.Sum(l => l.puntos.Length);
+            var (puntos, normales) = (new Vector3[total], new Vector3[total]);
+            var n = 0;
+            foreach (var cara in caras)
+            for (var j = 0; j < cara.sitio.height; j++)
+            for (var i = 0; i < cara.sitio.width; i++, n++)
+            {
+                var (s, t) = (i / (cara.sitio.width - 1f), j / (cara.sitio.height - 1f));
+                (puntos[n], normales[n]) = (cara.Punto(s, t), cara.Normal(s, t));
+            }
+            foreach (var libre in libres)
+            for (var i = 0; i < libre.puntos.Length; i++, n++)
+                // Una hoja recibe la luz que llega a su sitio, mire hacia donde mire.
+                (puntos[n], normales[n]) = libre.esHoja ? (libre.puntos[i] + Vector3.up * 0.06f, Vector3.up) : (libre.puntos[i], libre.normales[i]);
+            return (puntos, normales);
+        }
+
+        // --- Rayos ------------------------------------------------------------------
+
+        static Vector3 Mezclar(Vector3 a, Color b) => new(a.x * b.r, a.y * b.g, a.z * b.b);
+        static Vector3 V(Color c) => new(c.r, c.g, c.b);
+
+        static float Dado(int i, int j)
+        {
+            unchecked
+            {
+                var n = (uint)(i * 374761393 + j * 668265263);
+                n = (n ^ (n >> 13)) * 1274126177u;
+                return ((n ^ (n >> 16)) & 0xffffff) / 16777216f;
+            }
+        }
+
+        Vector3 Cielo(Vector3 d)
+        {
+            // Más abajo del borde de la selva casi no llega cielo.
+            var alto = Mathf.Clamp01((d.y - 0.18f) / 0.5f);
+            var haciaSol = Mathf.Pow(Mathf.Clamp01(Vector3.Dot(d, sol) * 0.5f + 0.5f), 4f);
+            return Vector3.Lerp(V(cieloBajo) * (0.6f + haciaSol), V(cieloAlto), alto) * Mathf.Lerp(0.35f, 1f, Mathf.Clamp01(d.y / 0.22f));
+        }
+
+        (Vector3[] directa, Vector3[] resto) Iluminar(Vector3[] puntos, Vector3[] normales, int rayos)
+        {
+            const int tanda = 24000;
+            var (directa, resto) = (new Vector3[puntos.Length], new Vector3[puntos.Length]);
+            var ejeA = Vector3.Cross(sol, Vector3.up).normalized;
+            var ejeB = Vector3.Cross(ejeA, sol);
+            var filtro = new QueryParameters(~0, false, QueryTriggerInteraction.Ignore, false);
+            const int alSol = 5;
+            var porPunto = rayos + alSol + antorchas.Count;
+
+            for (var inicio = 0; inicio < puntos.Length; inicio += tanda)
+            {
+                var n = Mathf.Min(tanda, puntos.Length - inicio);
+                var salida = new NativeArray<RaycastCommand>(n * porPunto, Allocator.TempJob);
+                var golpes = new NativeArray<RaycastHit>(n * porPunto, Allocator.TempJob);
+                var ordenes = new RaycastCommand[n * porPunto];
+                Parallel.For(0, n, i =>
+                {
+                    var (p, normal) = (puntos[inicio + i], normales[inicio + i]);
+                    var origen = p + normal * 0.012f;
+                    var tangente = Vector3.Cross(normal, Mathf.Abs(normal.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
+                    var otra = Vector3.Cross(normal, tangente);
+                    for (var k = 0; k < rayos; k++)
+                    {
+                        // Reparto parejo sobre la media esfera, girado al azar en cada punto.
+                        var (u, v) = ((k + Dado(inicio + i, k)) / rayos, Mathf.Repeat(k * 0.618034f + Dado(inicio + i, 991), 1f));
+                        var (r, g) = (Mathf.Sqrt(u), v * Mathf.PI * 2f);
+                        var d = tangente * (r * Mathf.Cos(g)) + otra * (r * Mathf.Sin(g)) + normal * Mathf.Sqrt(1f - u);
+                        ordenes[i * porPunto + k] = new RaycastCommand(origen, d, filtro, Lejos);
+                    }
+                    for (var k = 0; k < alSol; k++)
+                    {
+                        var (r, g) = (0.018f * Mathf.Sqrt((k + Dado(inicio + i, 500 + k)) / alSol), k * 2.4f + Dado(inicio + i, 77) * 6.283f);
+                        ordenes[i * porPunto + rayos + k] = new RaycastCommand(origen, (sol + ejeA * (r * Mathf.Cos(g)) + ejeB * (r * Mathf.Sin(g))).normalized, filtro, Lejos);
+                    }
+                    for (var k = 0; k < antorchas.Count; k++)
+                    {
+                        var hacia = antorchas[k].lugar - origen;
+                        ordenes[i * porPunto + rayos + alSol + k] = new RaycastCommand(origen, hacia.normalized, filtro, Mathf.Max(0.01f, Mathf.Min(hacia.magnitude - 0.25f, antorchas[k].alcance)));
+                    }
+                });
+                salida.CopyFrom(ordenes);
+                RaycastCommand.ScheduleBatch(salida, golpes, 256).Complete();
+                var primeros = golpes.Select(g => (g.distance, g.normal, hay: g.colliderEntityId != default)).ToArray();
+                golpes.Dispose();
+                salida.Dispose();
+
+                // Desde donde pega cada rayo se mira si a ese sitio le da el sol: es el rebote.
+                var rebotes = new NativeArray<RaycastCommand>(n * rayos, Allocator.TempJob);
+                var vistos = new NativeArray<RaycastHit>(n * rayos, Allocator.TempJob);
+                var segundas = new RaycastCommand[n * rayos];
+                Parallel.For(0, n, i =>
+                {
+                    for (var k = 0; k < rayos; k++)
+                    {
+                        var g = primeros[i * porPunto + k];
+                        var o = ordenes[i * porPunto + k];
+                        var util = g.hay && Vector3.Dot(g.normal, sol) > 0.05f;
+                        segundas[i * rayos + k] = new RaycastCommand(o.from + o.direction * g.distance + g.normal * 0.02f, sol, filtro, util ? Lejos : 0.001f);
+                    }
+                });
+                rebotes.CopyFrom(segundas);
+                RaycastCommand.ScheduleBatch(rebotes, vistos, 256).Complete();
+                var tapados = vistos.Select(g => g.colliderEntityId != default).ToArray();
+                vistos.Dispose();
+                rebotes.Dispose();
+
+                Parallel.For(0, n, i =>
+                {
+                    var (p, normal) = (puntos[inicio + i], normales[inicio + i]);
+                    var suma = Vector3.zero;
+                    for (var k = 0; k < rayos; k++)
+                    {
+                        var g = primeros[i * porPunto + k];
+                        var d = ordenes[i * porPunto + k].direction;
+                        if (!g.hay)
+                        {
+                            suma += Cielo(d);
+                            continue;
+                        }
+                        var cos = Vector3.Dot(g.normal, sol);
+                        var lugar = segundas[i * rayos + k].from;
+                        var llega = cos > 0.05f && !tapados[i * rayos + k] ? cos * copas(lugar) : 0f;
+                        suma += Mezclar(V(colorSol) * llega + V(cieloAlto) * 0.22f, suelo);
+                    }
+                    resto[inicio + i] = suma / rayos;
+
+                    var claro = 0f;
+                    for (var k = 0; k < alSol; k++)
+                        claro += primeros[i * porPunto + rayos + k].hay ? 0f : 1f / alSol;
+                    directa[inicio + i] = V(colorSol) * (claro * Mathf.Max(0f, Vector3.Dot(normal, sol)) * (claro > 0f ? copas(p) : 0f));
+                    for (var k = 0; k < antorchas.Count; k++)
+                    {
+                        var hacia = antorchas[k].lugar - p;
+                        var lejos = hacia.magnitude;
+                        if (lejos > antorchas[k].alcance || primeros[i * porPunto + rayos + alSol + k].hay)
+                            continue;
+                        var fuerza = Mathf.Pow(1f - lejos / antorchas[k].alcance, 2f) / (0.35f + lejos * lejos) * (0.25f + 0.75f * Mathf.Max(0f, Vector3.Dot(normal, hacia / lejos)));
+                        resto[inicio + i] += V(antorchas[k].color) * fuerza;
+                    }
+                });
+            }
+            return (directa, resto);
+        }
+
+        // --- Imagen de luz -----------------------------------------------------------
+
+        // Dentro de otra piedra no hay luz que valga: ese punto se rellena con lo que tenga al lado.
+        bool Enterrado(Vector3 p, List<Bloqueo>[,] cerca)
+        {
+            var lista = cerca[Celda(p.x), Celda(p.z)];
+            if (lista == null)
+                return false;
+            foreach (var s in lista)
+            {
+                var q = Quaternion.Inverse(s.giro) * (p - s.centro);
+                if (Mathf.Abs(q.x) < s.medio.x - 0.004f && Mathf.Abs(q.y) < s.medio.y - 0.004f && Mathf.Abs(q.z) < s.medio.z - 0.004f)
+                    return true;
+            }
+            return false;
+        }
+
+        static int Celda(float x) => Mathf.Clamp(Mathf.FloorToInt((x + 40f) / 1.5f), 0, 53);
+
+        float Musgo(Vector3 p, Vector3 n, float extra, float sombra)
+        {
+            var manchas = Escultor.Ruido(p * 0.55f) * 0.5f + Escultor.Ruido(p * 1.9f + Vector3.one * 7f) * 0.3f + Escultor.Ruido(p * 6.5f) * 0.2f;
+            return Mathf.Clamp01((manchas - 0.5f) * 1.5f + extra + 0.24f + Mathf.Clamp01(n.y) * 0.2f + Mathf.Clamp01(0.75f - p.y) * 0.24f + sombra * 0.08f);
+        }
+
+        Texture2D GuardarLuz(string clave, List<Bloqueo>[,] cerca, Vector3[] puntos, Vector3[] normales, Vector3[] directa, Vector3[] resto)
+        {
+            var pixeles = new Color[LadoDeLuz * LadoDeLuz];
+            // La esquina blanca es para las formas propias, que llevan su luz en cada punto.
+            var blanco = Mathf.Sqrt(1f / TopeDeLuz);
+            for (var y = 0; y < 4; y++)
+            for (var x = 0; x < 4; x++)
+                pixeles[y * LadoDeLuz + x] = new Color(blanco, blanco, blanco, 0f);
+
+            var inicios = new int[caras.Count];
+            for (int i = 0, n = 0; i < caras.Count; i++)
+            {
+                inicios[i] = n;
+                n += caras[i].sitio.width * caras[i].sitio.height;
+            }
+            Parallel.For(0, caras.Count, c =>
+            {
+                var (cara, inicio) = (caras[c], inicios[c]);
+                var (w, h) = (cara.sitio.width, cara.sitio.height);
+                var valido = new bool[w * h];
+                for (var i = 0; i < w * h; i++)
+                    valido[i] = !Enterrado(puntos[inicio + i] + normales[inicio + i] * 0.012f, cerca);
+                // El cielo y el rebote cambian despacio: se alisan para quitarles el grano.
+                var liso = Alisar(resto, inicio, w, h, valido, 3, 1.6f);
+                var sol = Alisar(directa, inicio, w, h, valido, 1, 0.7f);
+                for (var y = -1; y <= h; y++)
+                for (var x = -1; x <= w; x++)
+                {
+                    var i = Mathf.Clamp(y, 0, h - 1) * w + Mathf.Clamp(x, 0, w - 1);
+                    var luz = (sol[i] + liso[i]) / TopeDeLuz;
+                    var (p, normal) = (puntos[inicio + i], normales[inicio + i]);
+                    var a = cara.capa?.Invoke(p) ?? Musgo(p, normal, cara.musgo, 1f - Mathf.Clamp01(sol[i].x));
+                    pixeles[(cara.sitio.y + y) * LadoDeLuz + cara.sitio.x + x] =
+                        new Color(Mathf.Sqrt(Mathf.Clamp01(luz.x)), Mathf.Sqrt(Mathf.Clamp01(luz.y)), Mathf.Sqrt(Mathf.Clamp01(luz.z)), a);
+                }
+            });
+
+            var ruta = $"{TexturasMapa.Destino}{clave}_luz.png";
+            var imagen = new Texture2D(LadoDeLuz, LadoDeLuz, TextureFormat.RGBA32, false);
+            imagen.SetPixels(pixeles);
+            File.WriteAllBytes(ruta, imagen.EncodeToPNG());
+            Object.DestroyImmediate(imagen);
+            AssetDatabase.ImportAsset(ruta);
+            var importador = (TextureImporter)AssetImporter.GetAtPath(ruta);
+            importador.sRGBTexture = false;
+            importador.mipmapEnabled = false;
+            importador.wrapMode = TextureWrapMode.Clamp;
+            importador.maxTextureSize = LadoDeLuz;
+            importador.textureCompression = TextureImporterCompression.CompressedHQ;
+            importador.SetPlatformTextureSettings(new TextureImporterPlatformSettings
+                { name = "Android", overridden = true, maxTextureSize = LadoDeLuz, format = TextureImporterFormat.ASTC_5x5 });
+            importador.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(ruta);
+        }
+
+        static Vector3[] Alisar(Vector3[] luz, int inicio, int w, int h, bool[] valido, int radio, float ancho)
+        {
+            var salida = new Vector3[w * h];
+            for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+            {
+                var (suma, peso) = (Vector3.zero, 0f);
+                // Si alrededor no hay nada válido se busca más lejos.
+                for (var r = radio; peso <= 0f && r < 40; r *= 2)
+                for (var j = Mathf.Max(0, y - r); j <= Mathf.Min(h - 1, y + r); j++)
+                for (var i = Mathf.Max(0, x - r); i <= Mathf.Min(w - 1, x + r); i++)
+                {
+                    if (!valido[j * w + i])
+                        continue;
+                    var k = Mathf.Exp(-((i - x) * (i - x) + (j - y) * (j - y)) / (2f * ancho * ancho * r / radio));
+                    suma += luz[inicio + j * w + i] * k;
+                    peso += k;
+                }
+                salida[y * w + x] = peso > 0f ? suma / peso : luz[inicio + y * w + x];
+            }
+            return salida;
+        }
+
+        // --- Mallas y prefab -----------------------------------------------------------
+
+        sealed class Monton
+        {
+            public readonly List<Vector3> puntos = new();
+            public readonly List<Color> colores = new();
+            public readonly List<Vector2> uv = new(), uvLuz = new();
+            public readonly List<int> triangulos = new();
+        }
+
+        void Guardar(string clave, Mapa plantilla, Texture2D luces, Vector3[] puntos, Vector3[] normales, Vector3[] directa, Vector3[] resto)
+        {
+            var montones = new Dictionary<(string, int), Monton>();
+            // Por cuadrantes, para no dibujar lo que queda a la espalda.
+            Monton En(string material, Vector3 p) => montones.TryGetValue((material, (p.x > 0f ? 1 : 0) + (p.z > 0f ? 2 : 0)), out var m)
+                ? m : montones[(material, (p.x > 0f ? 1 : 0) + (p.z > 0f ? 2 : 0))] = new Monton();
+
+            var n = 0;
+            foreach (var cara in caras)
+            {
+                var m = En(cara.material, (cara.esquinas[0] + cara.esquinas[2]) / 2f);
+                var (w, h) = (cara.sitio.width, cara.sitio.height);
+                var primero = m.puntos.Count;
+                for (var j = 0; j <= cara.nv; j++)
+                for (var i = 0; i <= cara.nu; i++)
+                {
+                    var (s, t) = (i / (float)cara.nu, j / (float)cara.nv);
+                    m.puntos.Add(cara.Punto(s, t));
+                    m.colores.Add(new Color(cara.tono.r / 2f, cara.tono.g / 2f, cara.tono.b / 2f, 0f));
+                    m.uv.Add(Vector2.Lerp(Vector2.Lerp(cara.uv[0], cara.uv[1], s), Vector2.Lerp(cara.uv[3], cara.uv[2], s), t));
+                    m.uvLuz.Add(new Vector2(cara.sitio.x + 0.5f + s * (w - 1), cara.sitio.y + 0.5f + t * (h - 1)) / LadoDeLuz);
+                }
+                for (var j = 0; j < cara.nv; j++)
+                for (var i = 0; i < cara.nu; i++)
+                {
+                    var (a, b) = (primero + j * (cara.nu + 1) + i, primero + (j + 1) * (cara.nu + 1) + i);
+                    // Los triángulos se guardan como cuatro esquinas con las dos últimas iguales.
+                    if (cara.esquinas[2] != cara.esquinas[3])
+                        m.triangulos.AddRange(new[] { a, b, b + 1 });
+                    m.triangulos.AddRange(new[] { a, b + 1, a + 1 });
+                }
+                n += w * h;
+            }
+            foreach (var libre in libres)
+            {
+                var m = En(libre.material, libre.puntos[0]);
+                var primero = m.puntos.Count;
+                for (var i = 0; i < libre.puntos.Length; i++, n++)
+                {
+                    var luz = directa[n] + resto[n];
+                    if (libre.esHoja)
+                        luz *= Escultor.Ruido(puntos[n] * 0.8f) * 0.35f + 0.75f;
+                    var tono = libre.tonos[i];
+                    m.puntos.Add(libre.puntos[i]);
+                    var alfa = libre.esHoja ? 1f : Musgo(puntos[n], normales[n], libre.musgo, 1f - Mathf.Clamp01(directa[n].x));
+                    m.colores.Add(new Color(Mathf.Clamp01(luz.x * tono.r / 2f), Mathf.Clamp01(luz.y * tono.g / 2f), Mathf.Clamp01(luz.z * tono.b / 2f), alfa));
+                    m.uv.Add(libre.uv[i]);
+                    m.uvLuz.Add(Vector2.one * (2f / LadoDeLuz));
+                }
+                m.triangulos.AddRange(libre.triangulos.Select(t => t + primero));
+            }
+
+            var raiz = new GameObject(clave);
+            var mapa = raiz.AddComponent<Mapa>();
+            EditorUtility.CopySerialized(plantilla, mapa);
+            foreach (Transform hijo in plantilla.transform.Cast<Transform>().ToArray())
+                hijo.SetParent(raiz.transform, false);
+
+            var ruta = $"{TexturasMapa.Destino}{clave}.asset";
+            AssetDatabase.DeleteAsset(ruta);
+            var primera = true;
+            void Archivar(Mesh malla)
+            {
+                if (primera)
+                    AssetDatabase.CreateAsset(malla, ruta);
+                else
+                    AssetDatabase.AddObjectToAsset(malla, ruta);
+                primera = false;
+            }
+
+            var materiales = montones.Keys.Select(k => k.Item1).Distinct().ToDictionary(k => k, k => Material(clave, k, luces));
+            foreach (var ((material, zona), m) in montones.OrderBy(k => k.Key.Item1))
+            {
+                var malla = new Mesh { name = $"{material}_{zona}", indexFormat = m.puntos.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
+                malla.SetVertices(m.puntos);
+                malla.SetColors(m.colores.Select(c => (Color32)c).ToArray());
+                malla.SetUVs(0, m.uv);
+                if (material != "hojas")
+                    malla.SetUVs(1, m.uvLuz);
+                malla.SetTriangles(m.triangulos, 0);
+                malla.RecalculateBounds();
+                MeshUtility.Optimize(malla);
+                malla.UploadMeshData(false);
+                Archivar(malla);
+                var pieza = new GameObject(malla.name, typeof(MeshFilter), typeof(MeshRenderer));
+                pieza.transform.SetParent(raiz.transform, false);
+                pieza.GetComponent<MeshFilter>().sharedMesh = malla;
+                Lisa(pieza.GetComponent<MeshRenderer>(), materiales[material]);
+            }
+
+            foreach (var (malla, sombreado, ajustar) in extras)
+            {
+                malla.hideFlags = HideFlags.None;
+                Archivar(malla);
+                var rutaMaterial = $"{TexturasMapa.Destino}{clave}_{malla.name}.mat";
+                var material = AssetDatabase.LoadAssetAtPath<Material>(rutaMaterial);
+                if (material == null)
+                    AssetDatabase.CreateAsset(material = new Material(Shader.Find(sombreado)), rutaMaterial);
+                material.shader = Shader.Find(sombreado);
+                ajustar?.Invoke(material);
+                EditorUtility.SetDirty(material);
+                var pieza = new GameObject(malla.name, typeof(MeshFilter), typeof(MeshRenderer));
+                pieza.transform.SetParent(raiz.transform, false);
+                pieza.GetComponent<MeshFilter>().sharedMesh = malla;
+                Lisa(pieza.GetComponent<MeshRenderer>(), material);
+            }
+
+            var solido = new GameObject("Choques").transform;
+            solido.SetParent(raiz.transform, false);
+            foreach (var (centro, medida, giro) in choques)
+            {
+                // Las cajas sin girar van juntas en un objeto; las demás necesitan el suyo.
+                var recta = Quaternion.Angle(giro, Quaternion.identity) < 0.01f;
+                var caja = (recta ? solido.gameObject : new GameObject("Caja")).AddComponent<BoxCollider>();
+                caja.size = medida;
+                if (recta)
+                    caja.center = centro;
+                else
+                {
+                    caja.transform.SetParent(solido, false);
+                    caja.transform.SetLocalPositionAndRotation(centro, giro);
+                }
+            }
+            foreach (var (centro, radio, alto) in troncos)
+            {
+                var tronco = solido.gameObject.AddComponent<CapsuleCollider>();
+                (tronco.center, tronco.radius, tronco.height) = (centro, radio, alto);
+            }
+            foreach (var malla in choquesDeMalla.Select(c => c.malla).Distinct())
+                Archivar(malla);
+            foreach (var (malla, lugar, giro, tamano) in choquesDeMalla)
+            {
+                var pieza = new GameObject("Forma", typeof(MeshCollider));
+                pieza.transform.SetParent(solido, false);
+                pieza.transform.SetLocalPositionAndRotation(lugar, giro);
+                pieza.transform.localScale = Vector3.one * tamano;
+                var choque = pieza.GetComponent<MeshCollider>();
+                choque.convex = true;
+                choque.sharedMesh = malla;
+            }
+
+            Directory.CreateDirectory("Assets/Resources/Mapas");
+            PrefabUtility.SaveAsPrefabAsset(raiz, $"Assets/Resources/Mapas/{clave}.prefab");
+            AssetDatabase.SaveAssets();
+            Debug.Log($"MAPA {clave}: {montones.Values.Sum(m => m.triangulos.Count) / 3} triángulos en {montones.Count} piezas; "
+                + string.Join(", ", montones.GroupBy(m => m.Key.Item1).Select(g => $"{g.Key} {g.Sum(m => m.Value.triangulos.Count) / 3}")));
+            Object.DestroyImmediate(raiz);
+        }
+
+        static void Lisa(MeshRenderer dibujo, Material material)
+        {
+            dibujo.sharedMaterial = material;
+            dibujo.shadowCastingMode = ShadowCastingMode.Off;
+            dibujo.receiveShadows = false;
+            dibujo.lightProbeUsage = LightProbeUsage.Off;
+            dibujo.reflectionProbeUsage = ReflectionProbeUsage.Off;
+        }
+
+        static Material Material(string clave, string nombre, Texture2D luces)
+        {
+            var ruta = $"{TexturasMapa.Destino}{clave}_{nombre}.mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(ruta);
+            var sombreado = Shader.Find(nombre == "hojas" ? "LightWars/MapaHojas" : "LightWars/Mapa");
+            if (material == null)
+                AssetDatabase.CreateAsset(material = new Material(sombreado), ruta);
+            material.shader = sombreado;
+            material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(TexturasMapa.Destino + (nombre == "hojas" ? "hojas.png" : nombre + ".jpg")));
+            if (nombre != "hojas")
+            {
+                material.SetTexture("_Luces", luces);
+                material.SetTexture("_Encima", AssetDatabase.LoadAssetAtPath<Texture2D>(TexturasMapa.Destino + (nombre == "suelo" ? "losa.jpg" : "musgo.jpg")));
+                material.SetFloat("_EscalaEncima", nombre == "suelo" ? 0.95f : 1.5f);
+            }
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+    }
+}

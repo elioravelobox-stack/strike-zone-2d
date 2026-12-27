@@ -23,6 +23,9 @@ namespace LightWars.Combate
             fogonazo = modelo.Find("Fogonazo");
         }
 
+        /// <summary>La punta del cañón.</summary>
+        public Vector3 Boca => fogonazo.position;
+
         /// <summary>Gira el destello, para que no salga igual en cada disparo.</summary>
         public void GirarFogonazo() => fogonazo.localRotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
 

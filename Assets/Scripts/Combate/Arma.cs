@@ -25,6 +25,19 @@ namespace LightWars.Combate
         public int Balas { get; private set; }
         public bool Recargando { get; private set; }
 
+        /// <summary>La punta del cañón.</summary>
+        public Vector3 Boca => modelo.Boca;
+
+        /// <summary>Escondida sigue sonando y gastando balas: en tercera persona se ve la del personaje.</summary>
+        public bool Visible
+        {
+            set
+            {
+                foreach (Transform pieza in transform)
+                    pieza.gameObject.SetActive(value);
+            }
+        }
+
         public static Arma Crear(Transform camara, DatosArma datos)
         {
             var arma = new GameObject("Arma").AddComponent<Arma>();
@@ -57,6 +70,15 @@ namespace LightWars.Combate
             Recargando = true;
             finRecarga = Time.time + Datos.SegundosDeRecarga;
             Sonar(sonidoRecarga, 1f);
+        }
+
+        /// <summary>Cargador lleno al momento, para volver a empezar.</summary>
+        public void Rellenar()
+        {
+            Recargando = false;
+            Balas = Datos.Cargador;
+            foreach (var altavoz in altavoces)
+                altavoz.Stop();
         }
 
         void Update()

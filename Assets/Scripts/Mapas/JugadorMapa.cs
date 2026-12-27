@@ -1,0 +1,228 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using LightWars.Combate;
+using UnityEngine;
+using UnityEngine.Rendering.Universal;
+
+namespace LightWars.Mapas
+{
+    /// <summary>
+    /// Quien juega dentro de un mapa: carga el mapa, camina, mira, dispara y cambia de vista. No sabe de vidas ni de red:
+    /// eso lo ponen <see cref="PartidaMapa"/> y <see cref="PracticaMapa"/>.
+    /// </summary>
+    public sealed class JugadorMapa : MonoBehaviour
+    {
+        const string PrefTercera = "lightwars_tercera_persona";
+        const float Alcance = 90f;
+        // El arma se dibuja pequeña y muy cerca del ojo: se ve igual y no se mete en las paredes.
+        const float EscalaDeArma = 0.36f;
+        const float SubeAlDisparar = 0.14f;
+
+        // Lo que se apaga mientras se está en el mapa.
+        readonly List<Behaviour> apagados = new();
+        Mapa mapa;
+        Caminante caminante;
+        Camera camara;
+        Arma arma;
+        Muneco muneco;
+        MandosMapa mandos;
+        BalasMapa balas;
+        Transform inicio;
+        float finEspera;
+        bool espectador;
+        byte disparos;
+
+        public Mapa Mapa => mapa;
+        public HudCombate Hud { get; private set; }
+        public Arma Arma => arma;
+        public Caminante Caminante => caminante;
+        public MandosMapa Mandos => mandos;
+        public BalasMapa Balas => balas;
+        /// <summary>Le dio a un rival.</summary>
+        public event Action<Rival> AlImpactar;
+
+        /// <summary>Carga el mapa sin congelar la pantalla y deja al jugador en su sitio.</summary>
+        public static async Task<JugadorMapa> EntrarAsync(DatosMapa datos, int puesto, string personaje, DatosArma arma, Color color)
+        {
+            var telon = TelonMapa.Bajar(datos);
+            var carga = Resources.LoadAsync<GameObject>("Mapas/" + datos.Clave);
+            await carga;
+            var jugador = new GameObject("JugadorMapa").AddComponent<JugadorMapa>();
+            jugador.Entrar(Instantiate((GameObject)carga.asset).GetComponent<Mapa>(), puesto, personaje, arma, color);
+            telon.Subir();
+            return jugador;
+        }
+
+        void Entrar(Mapa mapa, int puesto, string personaje, DatosArma datos, Color color)
+        {
+            this.mapa = mapa;
+            // Las demás cámaras, luces y oídos vuelven al salir.
+            foreach (var otra in FindObjectsByType<Camera>(FindObjectsSortMode.None))
+                Apagar(otra);
+            foreach (var otro in FindObjectsByType<AudioListener>(FindObjectsSortMode.None))
+                Apagar(otro);
+            foreach (var otra in FindObjectsByType<Light>(FindObjectsSortMode.None))
+            {
+                if (!otra.transform.IsChildOf(mapa.transform))
+                    Apagar(otra);
+            }
+            Physics.SyncTransforms();
+            Screen.sleepTimeout = SleepTimeout.NeverSleep;
+            Application.targetFrameRate = 60;
+
+            camara = new GameObject("CamaraMapa", typeof(AudioListener)).AddComponent<Camera>();
+            camara.transform.SetParent(transform, false);
+            camara.nearClipPlane = 0.04f;
+            camara.farClipPlane = 90f;
+            camara.clearFlags = CameraClearFlags.SolidColor;
+            camara.allowMSAA = false;
+            // La luz del mapa ya está calculada: nada proyecta sombras en vivo.
+            camara.GetUniversalAdditionalCameraData().renderShadows = false;
+            gameObject.AddComponent<AjusteDeNitidez>();
+
+            inicio = mapa.Inicio(puesto);
+            caminante = Caminante.Crear(camara);
+            caminante.transform.SetParent(transform, false);
+            caminante.Colocar(inicio);
+            balas = gameObject.AddComponent<BalasMapa>();
+
+            var mano = new GameObject("Mano").transform;
+            mano.SetParent(camara.transform, false);
+            mano.localScale = Vector3.one * EscalaDeArma;
+            arma = Arma.Crear(mano, datos);
+            muneco = Muneco.Crear(personaje, datos, color, true);
+
+            Hud = new GameObject("HudCombate").AddComponent<HudCombate>();
+            Hud.MostrarArma(datos.Nombre);
+            Hud.AlRecargar = arma.Recargar;
+            mandos = MandosMapa.Crear(Hud, () => Ver(!caminante.TerceraPersona));
+            Ver(PlayerPrefs.GetInt(PrefTercera, 0) == 1);
+        }
+
+        void Apagar(Behaviour pieza)
+        {
+            if (!pieza.enabled)
+                return;
+            pieza.enabled = false;
+            apagados.Add(pieza);
+        }
+
+        void Ver(bool tercera)
+        {
+            caminante.TerceraPersona = tercera;
+            arma.Visible = !tercera;
+            muneco.Visible = tercera;
+            PlayerPrefs.SetInt(PrefTercera, tercera ? 1 : 0);
+        }
+
+        /// <summary>Lo eliminaron y le quedan vidas: vuelve a su sitio con el arma llena.</summary>
+        public void Reaparecer()
+        {
+            Muneco.Crear(muneco).Caer();
+            caminante.Colocar(inicio);
+            arma.Rellenar();
+            // Un instante sin disparar, para que nadie gaste balas sin darse cuenta de que ha vuelto.
+            finEspera = Time.time + 0.35f;
+        }
+
+        /// <summary>Se quedó sin vidas: cae y mira el resto de la partida desde arriba.</summary>
+        public void Espectar()
+        {
+            if (espectador)
+                return;
+            espectador = true;
+            muneco.Visible = true;
+            muneco.Caer();
+            Destroy(arma.gameObject);
+            Destroy(Hud.gameObject);
+            Destroy(mandos.gameObject);
+            Destroy(caminante.gameObject);
+        }
+
+        /// <summary>Lo que ven los demás de este jugador.</summary>
+        public Movimiento Estado(int puesto, int caidas) => new()
+        {
+            puesto = (byte)puesto, recargando = arma.Recargando, posicion = caminante.transform.position, giro = caminante.Giro,
+            altura = caminante.Altura, disparos = disparos, reapariciones = (byte)caidas,
+            reloj = (ushort)((long)(Time.realtimeSinceStartupAsDouble * 1000.0) & 0xFFFF)
+        };
+
+        void Update()
+        {
+            if (espectador)
+            {
+                // Una vuelta lenta por encima del mapa.
+                var lugar = Quaternion.Euler(0f, Time.time * 5f, 0f) * new Vector3(0f, 13f, -17f);
+                camara.transform.SetPositionAndRotation(lugar, Quaternion.LookRotation(new Vector3(0f, 2f, 0f) - lugar));
+                return;
+            }
+
+            caminante.Mover(mandos.Paso, mandos.TomarGiro());
+            muneco.transform.SetPositionAndRotation(caminante.transform.position, caminante.transform.rotation);
+            muneco.Mover(caminante.Marcha, caminante.Altura);
+            if (arma.Recargando)
+                muneco.Recargar();
+            if (Hud.Disparando && Time.time >= finEspera && arma.IntentarDisparar())
+                Disparar();
+        }
+
+        void Disparar()
+        {
+            disparos++;
+            muneco.Disparar();
+            var rival = EnLaMira(out var punto, out var normal);
+            balas.Trazar(caminante.TerceraPersona ? muneco.Boca : arma.Boca, punto, normal, rival != null);
+            caminante.Girar(new Vector2(UnityEngine.Random.Range(-0.5f, 0.5f), 1f) * (arma.Datos.Retroceso * SubeAlDisparar));
+            if (rival == null)
+                return;
+            Hud.MarcarImpacto();
+            AlImpactar?.Invoke(rival);
+        }
+
+        /// <summary>El rival al que daría un disparo ahora mismo, o null.</summary>
+        /// <param name="normal">Hacia dónde mira lo que golpea, o cero si no golpea nada.</param>
+        public Rival EnLaMira(out Vector3 punto, out Vector3 normal)
+        {
+            var rayo = camara.ViewportPointToRay(new Vector3(0.5f, 0.5f));
+            // En tercera persona no cuenta lo que hay entre la cámara y el jugador.
+            rayo.origin += rayo.direction * Mathf.Max(0f, Vector3.Dot(caminante.Ojos - rayo.origin, rayo.direction));
+            normal = Vector3.zero;
+            punto = rayo.GetPoint(Alcance);
+            Rival rival = null;
+            if (Physics.Raycast(rayo, out var golpe, Alcance, Capas.Mapa | Capas.Jugadores))
+            {
+                (punto, normal) = (golpe.point, golpe.normal);
+                rival = golpe.collider.GetComponent<Rival>();
+            }
+            // Ni se dispara a través de la esquina que la cámara sí ve por encima.
+            var camino = punto - caminante.Ojos;
+            if (!Physics.Raycast(caminante.Ojos, camino, out var pared, camino.magnitude - 0.1f, Capas.Mapa))
+                return rival;
+            (punto, normal) = (pared.point, pared.normal);
+            return null;
+        }
+
+        public void Salir()
+        {
+            foreach (var pieza in apagados)
+            {
+                if (pieza != null)
+                    pieza.enabled = true;
+            }
+            if (!espectador)
+            {
+                Destroy(Hud.gameObject);
+                Destroy(mandos.gameObject);
+            }
+            if (muneco != null)
+                Destroy(muneco.gameObject);
+            Destroy(mapa.gameObject);
+            Destroy(gameObject);
+            Application.targetFrameRate = -1;
+            Screen.sleepTimeout = SleepTimeout.SystemSetting;
+            // Las texturas del mapa ocupan mucho para dejarlas cargadas en el menú.
+            Resources.UnloadUnusedAssets();
+        }
+    }
+}

@@ -42,7 +42,8 @@ namespace LightWars.Partida
 
         void Actualizar()
         {
-            if (sala.Sala is not { Jugando: true } || sala.Yo == null)
+            // En los mapas manda PartidaMapa.
+            if (sala.Sala is not { Jugando: true, EnMapa: false } || sala.Yo == null)
             {
                 Cerrar();
                 return;

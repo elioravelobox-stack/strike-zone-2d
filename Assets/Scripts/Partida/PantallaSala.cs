@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using LightWars.AR;
 using LightWars.Backend;
 using LightWars.Combate;
+using LightWars.Mapas;
 using LightWars.UI;
 using LightWars.Vision;
 using UnityEngine;
@@ -33,6 +34,7 @@ namespace LightWars.Partida
         Func<string, Task> alElegirColor;
         Func<Task> abrirPersonajes;
         Func<Task> abrirArmas;
+        Func<Task> invitar;
         ControlProgreso progreso;
         string salaElegida;
         string[] coloresOcupados;
@@ -40,8 +42,9 @@ namespace LightWars.Partida
         bool consultando;
 
         public void Construir(Transform lienzo, ControlSala sala, VistaAR vista, MusicaLobby musica, ControlProgreso progreso,
-            Func<Task> abrirPersonajes, Func<Task> abrirArmas)
+            Func<Task> abrirPersonajes, Func<Task> abrirArmas, Func<Task> invitar)
         {
+            this.invitar = invitar;
             this.sala = sala;
             this.progreso = progreso;
             this.abrirPersonajes = abrirPersonajes;
@@ -78,6 +81,7 @@ namespace LightWars.Partida
 
             sala.AlCambiar += Pintar;
             gameObject.AddComponent<Enfrentamiento>().Iniciar(sala, vista, () => new DetectorPersonas());
+            gameObject.AddComponent<PartidaMapa>().Iniciar(sala);
         }
 
         void Avisar(string mensaje) => Decir(mensaje, Aviso);
@@ -201,7 +205,7 @@ namespace LightWars.Partida
         void PintarEspera(EstadoSala estado)
         {
             var anfitrion = estado.Buscar(estado.anfitrion_id);
-            titulo.text = "Sala de " + anfitrion?.gamertag;
+            titulo.text = "Sala de " + anfitrion?.gamertag + "  ·  " + CatalogoMapas.NombreDeSala(estado.mapa);
             // Los sitios libres se ven como estatuas, que cobran vida cuando entra un amigo.
             var jugadores = new List<JugadorSala>(PrimeroYo(estado));
             while (jugadores.Count < ColorRopa.Todos.Length)
@@ -209,19 +213,31 @@ namespace LightWars.Partida
             foreach (var jugador in Centrar(jugadores))
             {
                 if (jugador != null)
-                    Jugador(jugador, ColorRopa.Buscar(jugador.color).Nombre
-                        + (jugador.id == estado.anfitrion_id ? "  ·  Anfitrión" : ""), Claro, false);
+                    Jugador(jugador, Detalle(estado, jugador), Claro, false);
                 else
                     SitioLibre();
             }
 
             OtrosBotones();
             if (estado.jugadores.Length < 2)
-                Nota("Tus amigos verán el botón «Unirse» junto a tu nombre en su lista.");
+                ui.Boton(pie, "Invitar amigos", Acento, invitar, alto: 116);
             else if (estado.anfitrion_id != sala.YoId)
                 Nota($"Esperando a que {anfitrion?.gamertag} empiece...");
             else
-                ui.Boton(pie, "Empezar partida", Acento, sala.EmpezarAsync, alto: 116);
+            {
+                if (estado.jugadores.Length < ColorRopa.Todos.Length)
+                    ui.Boton(pie, "Invitar", Secundario, invitar, ancho: 220, alto: 116);
+                ui.Boton(pie, "Iniciar partida", Acento, sala.EmpezarAsync, alto: 116);
+            }
+        }
+
+        // En los mapas el color de la ropa solo sirve para distinguirse, y no hay que llevarlo puesto.
+        static string Detalle(EstadoSala estado, JugadorSala jugador)
+        {
+            var anfitrion = jugador.id == estado.anfitrion_id;
+            if (estado.EnMapa)
+                return anfitrion ? "Anfitrión" : "Listo";
+            return ColorRopa.Buscar(jugador.color).Nombre + (anfitrion ? "  ·  Anfitrión" : "");
         }
 
         void PintarResultado(EstadoSala estado)

@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: parca
+  m_Shader: {fileID: 4800000, guid: 93efc67f23380cd429ebe6dc747a4af8, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _Camuflaje:
+        m_Texture: {fileID: 2800000, guid: 5fc756ca01944e942beac77911faf3fc, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Colores:
+        m_Texture: {fileID: 2800000, guid: f0f5f5ac31dc73d4e8ad2795ea1c177b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Aparece: 0
+    - _Sombra: 0
+    m_Colors:
+    - _Borde: {r: 0.55, g: 0.25, b: 1, a: 1}
+    - _Chaleco: {r: 0.07, g: 0.065, b: 0.08, a: 1}
+    - _Clara: {r: 0.2, g: 0.18, b: 0.25, a: 1}
+    - _Correaje: {r: 0.06, g: 0.05, b: 0.06, a: 1}
+    - _Guantes: {r: 0.04, g: 0.038, b: 0.045, a: 1}
+    - _Jugador: {r: 1, g: 1, b: 1, a: 1}
+    - _Oscura: {r: 0.025, g: 0.023, b: 0.032, a: 1}
+    - _Tela: {r: 0.085, g: 0.08, b: 0.1, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

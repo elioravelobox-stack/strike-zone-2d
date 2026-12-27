@@ -136,6 +136,30 @@ namespace LightWars.EditorTools
         // El soldado de pie, con las manos donde van a quedar en el arma.
         static GameObject Posar(string postura, out Dictionary<string, Transform> huesos)
         {
+            var soldado = DePie(out huesos);
+            soldado.transform.SetPositionAndRotation(Vector3.zero, Quaternion.Euler(0f, 180f, 0f));
+
+            var arriba = GiroArma * Vector3.up;
+            Agarrar(huesos, "R", Empunadura - arriba * 0.05f, new Vector3(-0.7f, -0.5f, 0.25f), Canon);
+            Agarrar(huesos, "L", Empunadura + Canon.normalized * ManoDelantera[postura] - arriba * 0.02f,
+                new Vector3(0.8f, -0.5f, 0.2f), new Vector3(-0.5f, 0.35f, -0.6f));
+            return soldado;
+        }
+
+        /// <summary>Dónde queda cada mano respecto al arma. Vale para cualquier postura del cuerpo.</summary>
+        internal static (Pose derecha, Pose izquierda) Agarres(string postura)
+        {
+            var soldado = Posar(postura, out var huesos);
+            var alArma = Quaternion.Inverse(GiroArma);
+            Pose Mano(string hueso) => new(alArma * (huesos[hueso].position - Empunadura), alArma * huesos[hueso].rotation);
+            var manos = (Mano("Wrist.R"), Mano("Wrist.L"));
+            Object.DestroyImmediate(soldado);
+            return manos;
+        }
+
+        /// <summary>El soldado mirando hacia +z, con los brazos caídos y los dedos cerrados.</summary>
+        internal static GameObject DePie(out Dictionary<string, Transform> huesos)
+        {
             var soldado = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Modelo));
             var clips = AssetDatabase.LoadAllAssetsAtPath(Modelo).OfType<AnimationClip>().ToArray();
             huesos = soldado.GetComponentsInChildren<Transform>().GroupBy(t => t.name).ToDictionary(g => g.Key, g => g.First());
@@ -149,16 +173,10 @@ namespace LightWars.EditorTools
                 // La mano izquierda es el reflejo de la derecha.
                 huesos[nombre.Replace(".R", ".L")].localRotation = new Quaternion(giro.x, -giro.y, -giro.z, giro.w);
             }
-            soldado.transform.SetPositionAndRotation(Vector3.zero, Quaternion.Euler(0f, 180f, 0f));
-
-            var arriba = GiroArma * Vector3.up;
-            Agarrar(huesos, "R", Empunadura - arriba * 0.05f, new Vector3(-0.7f, -0.5f, 0.25f), Canon);
-            Agarrar(huesos, "L", Empunadura + Canon.normalized * ManoDelantera[postura] - arriba * 0.02f,
-                new Vector3(0.8f, -0.5f, 0.2f), new Vector3(-0.5f, 0.35f, -0.6f));
             return soldado;
         }
 
-        static Cuerpo Medir(Transform soldado, Dictionary<string, Transform> huesos, Operador operador)
+        internal static Cuerpo Medir(Transform soldado, Dictionary<string, Transform> huesos, Operador operador)
         {
             Vector3 Lugar(string hueso) => soldado.InverseTransformPoint(huesos[hueso].position);
             var puntos = new List<(Vector3 lugar, string hueso, string malla)>();
@@ -337,7 +355,7 @@ namespace LightWars.EditorTools
             }
         }
 
-        static string Parte(string material, bool enCuerpo, string hueso)
+        internal static string Parte(string material, bool enCuerpo, string hueso)
         {
             if (material == "Skin")
                 return "guantes";
@@ -351,7 +369,7 @@ namespace LightWars.EditorTools
         }
 
         // Normales medias entre las caras que se tocan y casi miran igual: quita el aspecto de papel doblado.
-        static Vector3[] Suavizar(Vector3[] puntos)
+        internal static Vector3[] Suavizar(Vector3[] puntos)
         {
             var caras = new Vector3[puntos.Length / 3];
             for (var i = 0; i < caras.Length; i++)

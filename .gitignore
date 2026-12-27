@@ -34,3 +34,6 @@ sysinfo.txt
 .claude/settings.local.json
 .env
 .env.*
+
+# Restos de la herramienta que sube el servidor de movimiento
+.wrangler/

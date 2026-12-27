@@ -57,6 +57,13 @@ namespace LightWars.Combate
             circulo.gameObject.AddComponent<BotonMantener>().AlPulsar = () => etiqueta.text = subir();
         }
 
+        /// <summary>Arrastrar el pulgar sin soltar el gatillo. Recibe píxeles.</summary>
+        public void AlArrastrarGatillo(Action<Vector2> accion) =>
+            gatillo.gameObject.AddComponent<Mapas.ZonaTactil>().AlArrastrar = (_, movido) => accion(movido);
+
+        /// <summary>Botón para pasar de primera a tercera persona, encima del de recargar.</summary>
+        public void PonerBotonDeVista(Action accion) => Boton("VISTA", "vista", new Vector2(-450, 300), 140f).AlPulsar = accion;
+
         /// <summary>Consejo para el jugador en la parte alta. "" para quitarlo.</summary>
         public void MostrarAyuda(string texto) => ayuda.text = texto;
 
@@ -100,6 +107,9 @@ namespace LightWars.Combate
             ayuda = Texto(Rectangulo("Ayuda", centro, new Vector2(0, 420), new Vector2(980, 160), Color.clear), "", 38);
             rival = Texto(Rectangulo("Rival", centro, new Vector2(0, -90), new Vector2(500, 50), Color.clear), "", 34);
             rival.color = EnLaMira;
+            // Con borde, para que se lea sobre cualquier ropa y cualquier fondo.
+            var borde = rival.gameObject.AddComponent<Outline>();
+            (borde.effectColor, borde.effectDistance) = (new Color(0f, 0f, 0f, 0.85f), new Vector2(2f, -2f));
             diagnostico = Texto(Rectangulo("Diagnostico", new Vector2(0, 0), new Vector2(500, 30), new Vector2(960, 36), Color.clear), "", 24);
             diagnostico.alignment = TextAnchor.MiddleLeft;
             marcador = Texto(Rectangulo("Marcador", new Vector2(1, 1), new Vector2(-170, -72), new Vector2(260, 66), Oscuro), "", 42);

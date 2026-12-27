@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using LightWars.AR;
 using LightWars.Backend;
 using LightWars.Combate;
+using LightWars.Mapas;
 using LightWars.Partida;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -17,7 +18,7 @@ namespace LightWars.UI
     /// </summary>
     public sealed class PantallaCuentas : MonoBehaviour
     {
-        const float SegundosEntreRefrescos = 8f;
+        const float SegundosEntreRefrescos = 5f;
         const float AnchoIzquierda = 860f;
         const float AnchoDerecha = 460f;
 
@@ -28,6 +29,10 @@ namespace LightWars.UI
         ControlProgreso progreso;
         PantallaArmas pantallaArmas;
         PantallaPersonajes pantallaPersonajes;
+        PantallaModo pantallaModo;
+        PantallaInvitar pantallaInvitar;
+        AvisoInvitacion invitacion;
+        PracticaMapa practica;
         MusicaLobby musica;
         EjecutorUI ejecutor;
         ConstructorUI ui;
@@ -75,11 +80,11 @@ namespace LightWars.UI
         void VestirSoldado() => figura.Vestir(progreso.Personaje, progreso.Arma, null);
 
         // Si se ven los menús, y no la cámara.
-        bool EnLobby() => !vistaAR.activeSelf && sala.Sala is not { Jugando: true };
+        bool EnLobby() => !vistaAR.activeSelf && practica == null && sala.Sala is not { Jugando: true };
 
         void AlCambiarSala()
         {
-            menu.SetActive(sala.Sala == null);
+            menu.SetActive(sala.Sala == null && practica == null);
             var jugando = sala.Sala is { Jugando: true };
             // Al acabar una partida puede haber algo ganado.
             if (jugaba && !jugando && backend.HaySesion)
@@ -175,6 +180,7 @@ namespace LightWars.UI
             if (this == null)
                 return;
             PintarLista(amistades);
+            invitacion.Revisar(salas, amistades);
         }
 
         async Task<SalaAmigo[]> ListarSalasAsync()
@@ -185,7 +191,7 @@ namespace LightWars.UI
             }
             catch (SupabaseError e) when (e.Codigo == SupabaseError.FuncionInexistente)
             {
-                // Sin 02_salas.sql los amigos deben seguir viéndose.
+                // Sin 05_mapas.sql los amigos deben seguir viéndose.
                 return Array.Empty<SalaAmigo>();
             }
         }
@@ -244,16 +250,46 @@ namespace LightWars.UI
                 MostrarPanel(false);
         }
 
-        Task CrearSalaAsync()
+        void BotonDeModo(string nombre, string detalle, Func<Task> crear)
+        {
+            var texto = ui.Boton(panelJugar.transform, nombre, Acento, crear, alto: 150);
+            texto.supportRichText = true;
+            texto.text = $"<size=48>{nombre}</size>\n<size=25>{detalle}</size>";
+        }
+
+        Task CrearSalaRealAsync()
         {
             pantallaSala.ElegirColorParaCrear();
             return Task.CompletedTask;
         }
 
-        Task UnirseAsync(string amigo, SalaAmigo destino)
+        Task CrearSalaEnMapaAsync() => pantallaModo.AbrirAsync("¿En qué mapa van a jugar?", mapa => sala.CrearEnMapaAsync(mapa.Clave));
+
+        async Task UnirseAsync(string amigo, SalaAmigo destino)
         {
-            pantallaSala.ElegirColorParaUnirse(amigo, destino);
-            return Task.CompletedTask;
+            if (!destino.EnMapa)
+                pantallaSala.ElegirColorParaUnirse(amigo, destino);
+            else if (CatalogoMapas.Buscar(destino.mapa) == null)
+                aviso.text = "Actualiza el juego para entrar en ese mapa.";
+            else
+                await sala.UnirseEnMapaAsync(destino.sala_id);
+        }
+
+        Task PracticarAsync() => pantallaModo.AbrirAsync("¿Dónde quieres practicar?", PracticarEnMapaAsync,
+            "Derriba drones que vuelan a tu alrededor, vistos con la cámara.", AbrirARAsync);
+
+        async Task PracticarEnMapaAsync(DatosMapa mapa)
+        {
+            practica = gameObject.AddComponent<PracticaMapa>();
+            menu.SetActive(false);
+            await practica.AbrirAsync(mapa, progreso.Personaje, progreso.Arma, new Color(0.85f, 0.15f, 0.15f), () =>
+            {
+                practica.Cerrar();
+                Destroy(practica);
+                practica = null;
+                menu.SetActive(true);
+                return Task.CompletedTask;
+            });
         }
 
         // --- Lista ------------------------------------------------------------
@@ -299,7 +335,7 @@ namespace LightWars.UI
             {
                 var salaAmigo = Array.Find(salas, x => x.amigo_id == a.jugador_id);
                 if (salaAmigo != null)
-                    Fila(a.gamertag, "Te espera en su sala", Conectado,
+                    Fila(a.gamertag, "Te espera: " + CatalogoMapas.NombreDeSala(salaAmigo.mapa), Conectado,
                         ("Unirse", Acento, () => UnirseAsync(a.gamertag, salaAmigo)));
                 else
                     Fila(a.gamertag, a.en_linea ? "En línea" : "Desconectado", a.en_linea ? Conectado : Apagado,
@@ -389,8 +425,9 @@ namespace LightWars.UI
             panelJugar.GetComponent<VerticalLayoutGroup>().childAlignment = TextAnchor.LowerRight;
             ui.Boton(panelJugar.transform, "Personajes", Secundario, () => pantallaPersonajes.AbrirAsync(), alto: 120);
             ui.Boton(panelJugar.transform, "Armas", Secundario, () => pantallaArmas.AbrirAsync(), alto: 120);
-            ui.Boton(panelJugar.transform, "Practicar con drones", Secundario, AbrirARAsync, alto: 120);
-            ui.Boton(panelJugar.transform, "Crear sala", Acento, CrearSalaAsync, alto: 170).fontSize = 52;
+            ui.Boton(panelJugar.transform, "Practicar", Secundario, PracticarAsync, alto: 120);
+            BotonDeModo(CatalogoMapas.ModoReal, "Con la cámara, todos juntos", CrearSalaRealAsync);
+            BotonDeModo("Multijugador", "En un mapa, cada uno en su casa", CrearSalaEnMapaAsync);
 
             vistaAR = new GameObject("VistaAR", typeof(RectTransform));
             AjustarAZonaSegura(Estirar(vistaAR, lienzo.transform));
@@ -398,7 +435,14 @@ namespace LightWars.UI
             vistaAR.SetActive(false);
 
             pantallaSala = gameObject.AddComponent<PantallaSala>();
-            pantallaSala.Construir(lienzo.transform, sala, camaraAR, musica, progreso, () => pantallaPersonajes.AbrirAsync(), () => pantallaArmas.AbrirAsync());
+            pantallaSala.Construir(lienzo.transform, sala, camaraAR, musica, progreso, () => pantallaPersonajes.AbrirAsync(), () => pantallaArmas.AbrirAsync(),
+                () => pantallaInvitar.AbrirAsync());
+            pantallaModo = gameObject.AddComponent<PantallaModo>();
+            pantallaModo.Construir(lienzo.transform);
+            pantallaInvitar = gameObject.AddComponent<PantallaInvitar>();
+            pantallaInvitar.Construir(lienzo.transform, backend, sala);
+            invitacion = gameObject.AddComponent<AvisoInvitacion>();
+            invitacion.Construir(menu.transform, ui, UnirseAsync);
             // Las últimas, para que queden por encima de las demás.
             pantallaArmas = gameObject.AddComponent<PantallaArmas>();
             pantallaArmas.Construir(lienzo.transform, progreso, sala);

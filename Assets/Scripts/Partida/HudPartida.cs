@@ -14,6 +14,7 @@ namespace LightWars.Partida
         const float SegundosDeAviso = 4f;
         const float SegundosDeGolpe = 0.4f;
         const float AltoDeAviso = 66f;
+        const float SegundosDeCaida = 2.5f;
 
         static readonly Color Oscuro = new(0.03f, 0.04f, 0.05f, 0.38f);
 
@@ -27,17 +28,41 @@ namespace LightWars.Partida
         Text cartel;
         Text verdugo;
         GameObject panelVida;
+        Image[] corazones = Array.Empty<Image>();
+        float finCaida;
+        bool enMapa;
         string problema = "";
         long ultimaBaja;
         int vidaAnterior = 100;
+        int vidasAnteriores;
+        float finCartel;
         float finGolpe;
 
-        public static HudPartida Crear(Func<Task> salir)
+        /// <param name="enMapa">Con tres vidas y la palanca ocupando la esquina de la izquierda.</param>
+        public static HudPartida Crear(Func<Task> salir, bool enMapa = false)
         {
             var hud = new GameObject("HudPartida", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster),
                 typeof(CanvasGroup)).AddComponent<HudPartida>();
+            hud.enMapa = enMapa;
             hud.Construir(salir);
             return hud;
+        }
+
+        /// <summary>Quien practica solo no pierde vida ni tiene contra quién contarse.</summary>
+        public void MostrarPractica()
+        {
+            panelVida.SetActive(false);
+            textoVivos.transform.parent.gameObject.SetActive(false);
+            cartel.text = "Camina con la palanca de la izquierda.\nArrastra el dedo por la derecha para mirar.";
+            finCartel = Time.time + 7f;
+        }
+
+        /// <summary>Lo acaban de eliminar, pero le quedan vidas.</summary>
+        public void AvisarCaida(string quien, string cuantas)
+        {
+            verdugo.text = quien;
+            cartel.text = cuantas;
+            finCaida = Time.time + SegundosDeCaida;
         }
 
         /// <summary>Deja fijo un mensaje que impide disparar, como la falta de permiso de cámara.</summary>
@@ -55,9 +80,11 @@ namespace LightWars.Partida
                     : $"{baja.asesino} eliminó a {baja.victima}");
             }
 
-            if (yo.vida < vidaAnterior)
+            if (yo.vida < vidaAnterior || yo.vidas < vidasAnteriores)
                 finGolpe = Time.time + SegundosDeGolpe;
-            vidaAnterior = yo.vida;
+            (vidaAnterior, vidasAnteriores) = (yo.vida, yo.vidas);
+            for (var i = 0; i < corazones.Length; i++)
+                corazones[i].color = i < yo.vidas ? new Color(1f, 0.25f, 0.22f) : new Color(0f, 0f, 0f, 0.5f);
 
             textoVivos.text = $"En pie: {sala.Vivos}";
             textoVida.text = $"Vida {yo.vida}";
@@ -66,6 +93,8 @@ namespace LightWars.Partida
 
             if (!yo.Vivo)
                 MostrarEspectador(sala, yo);
+            else if (Time.time < finCaida)
+                return;
             else if (sinConexion)
                 cartel.text = "Sin conexión. Reintentando...";
             else
@@ -78,10 +107,12 @@ namespace LightWars.Partida
             verdugo.text = "Te eliminó " + sala.QuienElimino(yo);
             var vivos = Array.FindAll(sala.jugadores, j => j.Vivo);
             cartel.text = "Estás de espectador.\n\n"
-                          + string.Join("\n", Array.ConvertAll(vivos, j => $"{j.gamertag}: {j.vida} de vida"));
+                          + string.Join("\n", Array.ConvertAll(vivos, j => enMapa
+                              ? $"{j.gamertag}: " + (j.vidas == 1 ? "1 vida" : $"{j.vidas} vidas") : $"{j.gamertag}: {j.vida} de vida"));
         }
 
-        void Avisar(string mensaje)
+        /// <summary>Renglón en la lista de arriba a la izquierda, que se borra solo.</summary>
+        public void Avisar(string mensaje)
         {
             var fondo = Rectangulo("Aviso", new Vector2(0, 1), Vector2.zero, new Vector2(620, AltoDeAviso - 8), Oscuro);
             fondo.rectTransform.pivot = new Vector2(0, 1);
@@ -94,6 +125,19 @@ namespace LightWars.Partida
             var color = golpe.color;
             color.a = Mathf.Clamp01((finGolpe - Time.time) / SegundosDeGolpe) * 0.45f;
             golpe.color = color;
+
+            if (finCaida > 0f && Time.time >= finCaida)
+            {
+                finCaida = 0f;
+                // El de la última caída se queda: ya no vuelve.
+                if (panelVida.activeSelf)
+                    verdugo.text = cartel.text = "";
+            }
+            if (finCartel > 0f && Time.time >= finCartel)
+            {
+                finCartel = 0f;
+                cartel.text = "";
+            }
 
             // Los avisos viejos se quitan y los demás suben a ocupar su sitio.
             for (var i = avisos.Count - 1; i >= 0; i--)
@@ -126,12 +170,27 @@ namespace LightWars.Partida
             textoVivos = Rellenar(Rectangulo("EnPie", new Vector2(1, 1), new Vector2(-170, -146),
                 new Vector2(260, 66), Oscuro).transform, "", 42, TextAnchor.MiddleCenter);
 
-            var marco = Rectangulo("Vida", Vector2.zero, new Vector2(230, 90), new Vector2(380, 64), Oscuro);
+            var marco = enMapa
+                ? Rectangulo("Vida", new Vector2(0.5f, 0f), new Vector2(0, 60), new Vector2(420, 48), Oscuro)
+                : Rectangulo("Vida", Vector2.zero, new Vector2(230, 90), new Vector2(380, 64), Oscuro);
             panelVida = marco.gameObject;
             barraVida = new GameObject("Barra", typeof(Image)).GetComponent<Image>();
             ConstructorUI.Estirar(barraVida.gameObject, marco.transform);
             barraVida.raycastTarget = false;
-            textoVida = Rellenar(marco.transform, "", 36, TextAnchor.MiddleCenter);
+            textoVida = Rellenar(marco.transform, "", enMapa ? 30 : 36, TextAnchor.MiddleCenter);
+            if (enMapa)
+            {
+                corazones = new Image[Mapas.PartidaMapa.VidasAlEmpezar];
+                for (var i = 0; i < corazones.Length; i++)
+                {
+                    var corazon = corazones[i] = new GameObject("Corazon", typeof(Image)).GetComponent<Image>();
+                    corazon.rectTransform.SetParent(marco.transform, false);
+                    corazon.rectTransform.sizeDelta = Vector2.one * 52f;
+                    corazon.rectTransform.anchoredPosition = new Vector2((i - (corazones.Length - 1) / 2f) * 62f, 58f);
+                    corazon.sprite = Imagenes.Buscar("Iconos/corazon");
+                    corazon.raycastTarget = false;
+                }
+            }
 
             cartel = Rellenar(Rectangulo("Cartel", new Vector2(0.5f, 0.5f), new Vector2(0, 120),
                 new Vector2(960, 420), Color.clear).transform, "", 44, TextAnchor.MiddleCenter);
