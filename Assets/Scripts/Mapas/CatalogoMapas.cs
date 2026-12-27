@@ -19,7 +19,8 @@ namespace LightWars.Mapas
     {
         public static readonly DatosMapa[] Todos =
         {
-            new("templo", "Templo en la selva", "Una pirámide con túnel, casas en ruinas y columnas entre los árboles.")
+            new("templo", "Templo en la selva", "Una pirámide con túnel, casas en ruinas y columnas entre los árboles."),
+            new("puerto", "Puerto de noche", "Un muelle entre dos barcos, con contenedores, una grúa y dos almacenes.")
         };
 
         /// <summary>Así se llama en la app la partida con cámara.</summary>

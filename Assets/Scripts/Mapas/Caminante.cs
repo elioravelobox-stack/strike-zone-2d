@@ -2,13 +2,22 @@ using UnityEngine;
 
 namespace LightWars.Mapas
 {
-    /// <summary>Cuerpo de quien juega: camina, choca con el mapa, sube escaleras y lleva la cámara en primera o tercera persona.</summary>
+    /// <summary>Cuerpo de quien juega: camina, salta, se agacha, choca con el mapa y lleva la cámara en primera o tercera persona.</summary>
     public sealed class Caminante : MonoBehaviour
     {
         public const float Alto = 1.8f;
         public const float Radio = 0.34f;
-        const float AltoOjos = 1.62f;
+        /// <summary>Altura de los ojos sobre los pies.</summary>
+        public const float OjosDePie = 1.62f;
+        public const float OjosAgachado = 1.04f;
+        const float AltoAgachado = 1.2f;
+        const float SegundosParaAgacharse = 0.16f;
         const float Velocidad = 4.4f;
+        const float FrenoAgachado = 0.5f;
+        // Sube 1,25 m: alcanza para una caja o un murete, no para un muro.
+        const float Impulso = 7.1f;
+        // Vale pulsar un poco antes de tocar el suelo o justo después de dejarlo.
+        const float MargenDeSalto = 0.12f;
         // De lado y hacia atrás se va algo más despacio.
         const float FrenoDeEspaldas = 0.8f;
         const float Gravedad = 20f;
@@ -24,6 +33,9 @@ namespace LightWars.Mapas
         Camera lente;
         Vector3 marcha;
         float caida;
+        float altoOjos = OjosDePie;
+        float finSalto;
+        float ultimoSuelo;
         float lejos;
         float zancada;
         bool terceraPersona;
@@ -32,7 +44,9 @@ namespace LightWars.Mapas
         public float Altura { get; private set; }
         /// <summary>En metros por segundo, sin contar las caídas.</summary>
         public Vector3 Marcha => marcha;
-        public Vector3 Ojos => transform.position + Vector3.up * AltoOjos;
+        public Vector3 Ojos => transform.position + Vector3.up * altoOjos;
+        public bool Agachado { get; private set; }
+        public bool EnElAire => Time.time - ultimoSuelo > MargenDeSalto;
 
         public bool TerceraPersona
         {
@@ -51,15 +65,43 @@ namespace LightWars.Mapas
             caminante.lente = lente;
             caminante.camara = lente.transform;
             var cuerpo = caminante.cuerpo = caminante.gameObject.AddComponent<CharacterController>();
-            cuerpo.height = Alto;
             cuerpo.radius = Radio;
-            cuerpo.center = Vector3.up * (Alto / 2f + 0.02f);
-            cuerpo.stepOffset = 0.36f;
+            caminante.PonerAlto(Alto);
             cuerpo.slopeLimit = 48f;
             cuerpo.skinWidth = 0.03f;
             // Los jugadores se atraviesan: así nadie queda atascado ni tapa una puerta.
             Physics.IgnoreLayerCollision(Capas.NumeroJugadores, Capas.NumeroJugadores);
             return caminante;
+        }
+
+        void PonerAlto(float alto)
+        {
+            cuerpo.height = alto;
+            cuerpo.center = Vector3.up * (alto / 2f + 0.02f);
+        }
+
+        /// <summary>Agachado, el primer toque solo levanta.</summary>
+        public void Saltar()
+        {
+            if (Agachado)
+                Agacharse(false);
+            else
+                finSalto = Time.time + MargenDeSalto;
+        }
+
+        /// <summary>Debajo de algo bajo no se levanta.</summary>
+        public void Agacharse(bool agachado)
+        {
+            if (agachado == Agachado || !agachado && !CabeDePie())
+                return;
+            Agachado = agachado;
+            PonerAlto(agachado ? AltoAgachado : Alto);
+        }
+
+        bool CabeDePie()
+        {
+            var pie = transform.position;
+            return !Physics.CheckCapsule(pie + Vector3.up * (AltoAgachado - Radio), pie + Vector3.up * (Alto - Radio + 0.04f), Radio * 0.9f, Capas.Mapa);
         }
 
         public void Colocar(Transform inicio)
@@ -69,6 +111,8 @@ namespace LightWars.Mapas
             transform.position = inicio.position + Vector3.up * 0.05f;
             cuerpo.enabled = true;
             (Giro, Altura, caida, marcha) = (inicio.eulerAngles.y, 0f, 0f, Vector3.zero);
+            (Agachado, altoOjos, finSalto, ultimoSuelo) = (false, OjosDePie, 0f, Time.time);
+            PonerAlto(Alto);
             SeguirConCamara(0f);
         }
 
@@ -79,12 +123,28 @@ namespace LightWars.Mapas
             var t = Mathf.Min(Time.deltaTime, 0.1f);
             Girar(giro);
 
-            var rapidez = Velocidad * Mathf.Lerp(FrenoDeEspaldas, 1f, Mathf.InverseLerp(-0.2f, 0.7f, paso.y));
-            // Arranca y frena en una décima, sin patinar.
-            marcha = Vector3.MoveTowards(marcha, transform.rotation * new Vector3(paso.x, 0f, paso.y) * rapidez, t * 40f);
-            caida = cuerpo.isGrounded && caida < 0f ? -2f : caida - Gravedad * t;
-            cuerpo.Move((marcha + Vector3.up * caida) * t);
+            var rapidez = Velocidad * Mathf.Lerp(FrenoDeEspaldas, 1f, Mathf.InverseLerp(-0.2f, 0.7f, paso.y)) * (Agachado ? FrenoAgachado : 1f);
+            // Arranca y frena en una décima, sin patinar. En el aire apenas se puede cambiar de rumbo.
+            marcha = Vector3.MoveTowards(marcha, transform.rotation * new Vector3(paso.x, 0f, paso.y) * rapidez, t * (EnElAire ? 12f : 40f));
+            Caer(t);
+            altoOjos = Mathf.MoveTowards(altoOjos, Agachado ? OjosAgachado : OjosDePie, t * (OjosDePie - OjosAgachado) / SegundosParaAgacharse);
             SeguirConCamara(t);
+        }
+
+        void Caer(float t)
+        {
+            if (cuerpo.isGrounded && caida <= 0f)
+                ultimoSuelo = Time.time;
+            if (Time.time < finSalto && !EnElAire)
+                // Ya está en el aire: no vale volver a saltar hasta tocar el suelo.
+                (caida, finSalto, ultimoSuelo) = (Impulso, 0f, float.MinValue);
+            else
+                caida = cuerpo.isGrounded && caida < 0f ? -2f : caida - Gravedad * t;
+            // Los escalones se suben andando; en el aire no hay que trepar por las paredes.
+            cuerpo.stepOffset = EnElAire ? 0.08f : 0.36f;
+            var tocado = cuerpo.Move((marcha + Vector3.up * caida) * t);
+            if (caida > 0f && (tocado & CollisionFlags.Above) != 0)
+                caida = 0f;
         }
 
         /// <summary>Mueve solo la vista, como el retroceso del arma. La cámara lo sigue en el próximo fotograma.</summary>
@@ -101,7 +161,7 @@ namespace LightWars.Mapas
             if (!terceraPersona)
             {
                 // Un leve vaivén al andar.
-                var rapidez = marcha.magnitude / Velocidad;
+                var rapidez = EnElAire ? 0f : marcha.magnitude / Velocidad;
                 zancada += t * 10.5f * rapidez;
                 var vaiven = new Vector3(Mathf.Sin(zancada * 0.5f) * 0.014f, Mathf.Abs(Mathf.Cos(zancada * 0.5f)) * 0.024f, 0f) * rapidez;
                 camara.SetPositionAndRotation(Ojos + mira * vaiven, mira);
@@ -110,7 +170,7 @@ namespace LightWars.Mapas
 
             // Del cuello al hombro y de ahí hacia atrás, sin meterse en las paredes.
             var recto = Quaternion.Euler(0f, Giro, 0f);
-            var centro = transform.position + Vector3.up * Hombro.y;
+            var centro = Ojos + Vector3.up * (Hombro.y - OjosDePie);
             var lado = recto * Vector3.right;
             var aparte = Physics.SphereCast(centro, 0.16f, lado, out var pared, Hombro.x, Capas.Mapa) ? pared.distance : Hombro.x;
             var hombro = centro + lado * aparte;

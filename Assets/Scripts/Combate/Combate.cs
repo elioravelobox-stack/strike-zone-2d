@@ -15,6 +15,8 @@ namespace LightWars.Combate
         const float SegundosParaReaparecer = 1.2f;
         const float SegundosDeAyuda = 8f;
         const float Alcance = 100f;
+        // Sin giroscopio no se puede apuntar tan fino: vale pasar cerca del dron.
+        const float AyudaAlApuntar = 0.4f;
 
         readonly List<Dron> drones = new();
         Camera camara;
@@ -76,6 +78,7 @@ namespace LightWars.Combate
             if (hud.Disparando && arma.IntentarDisparar())
                 ResolverDisparo();
             hud.MostrarDiagnostico(Diagnostico?.Invoke() ?? "");
+            hud.MostrarRival(EnLaMira() == null ? null : "Dron");
             hud.Mostrar(arma.Balas, arma.Datos.Cargador, arma.Recargando, $"Drones: {derribados}");
             MostrarAyuda();
         }
@@ -92,17 +95,22 @@ namespace LightWars.Combate
             if (finAyuda == 0f)
                 finAyuda = Time.time + SegundosDeAyuda;
             hud.MostrarAyuda(Time.time < finAyuda
-                ? "Este teléfono no tiene giroscopio: se guía por la cámara.\nGira despacio, o arrastra el dedo para apuntar."
+                ? "Este teléfono apunta con la cámara.\nGira despacio o arrastra el dedo."
                 : "");
+        }
+
+        /// <summary>El dron al que daría un disparo ahora mismo, o null.</summary>
+        Dron EnLaMira()
+        {
+            var rayo = camara.ViewportPointToRay(new Vector3(0.5f, 0.5f));
+            var hay = Physics.Raycast(rayo, out var golpe, Alcance)
+                || SinSensorDeGiro?.Invoke() == true && Physics.SphereCast(rayo, AyudaAlApuntar, out golpe, Alcance);
+            return hay ? golpe.collider.GetComponentInParent<Dron>() : null;
         }
 
         void ResolverDisparo()
         {
-            var rayo = camara.ViewportPointToRay(new Vector3(0.5f, 0.5f));
-            if (!Physics.Raycast(rayo, out var golpe, Alcance))
-                return;
-
-            var dron = golpe.collider.GetComponentInParent<Dron>();
+            var dron = EnLaMira();
             if (dron == null)
                 return;
 
@@ -142,7 +150,7 @@ namespace LightWars.Combate
             var posicion = camara.transform.position
                            + Quaternion.Euler(0f, rumbo, 0f) * Vector3.forward * Random.Range(3.5f, 6.5f)
                            + Vector3.up * Random.Range(-0.4f, 1f);
-            drones.Add(Dron.Crear(posicion, camara.transform, materialBase));
+            drones.Add(Dron.Crear(posicion, camara.transform, materialBase, SinSensorDeGiro?.Invoke() == true ? 0.4f : 1f));
         }
     }
 }

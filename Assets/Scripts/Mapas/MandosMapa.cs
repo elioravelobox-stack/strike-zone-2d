@@ -28,10 +28,10 @@ namespace LightWars.Mapas
         /// <summary>Hacia dónde camina, respecto a la vista: de -1 a 1 a los lados y hacia delante.</summary>
         public Vector2 Paso { get; private set; }
 
-        public static MandosMapa Crear(HudCombate hud, System.Action cambiarVista)
+        public static MandosMapa Crear(HudCombate hud)
         {
             var mandos = new GameObject("MandosMapa", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster)).AddComponent<MandosMapa>();
-            mandos.Construir(hud, cambiarVista);
+            mandos.Construir(hud);
             return mandos;
         }
 
@@ -43,7 +43,7 @@ namespace LightWars.Mapas
             return tomado;
         }
 
-        void Construir(HudCombate hud, System.Action cambiarVista)
+        void Construir(HudCombate hud)
         {
             var lienzo = GetComponent<Canvas>();
             lienzo.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -66,7 +66,6 @@ namespace LightWars.Mapas
 
             // Con el pulgar en el gatillo también se puede seguir al rival.
             hud.AlArrastrarGatillo(Girar);
-            hud.PonerBotonDeVista(cambiarVista);
         }
 
         void Girar(Vector2 pixeles) => giro += pixeles * (GradosPorAlto / Screen.height);

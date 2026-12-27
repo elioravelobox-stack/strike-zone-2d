@@ -75,6 +75,7 @@ namespace LightWars.EditorTools
         readonly List<(Mesh malla, Vector3 lugar, Quaternion giro, float tamano)> choquesDeMalla = new();
         readonly List<(Vector3 lugar, Color color, float alcance)> antorchas = new();
         readonly List<(Mesh malla, string sombreado, Action<Material> ajustar)> extras = new();
+        readonly List<(Vector3 centro, Vector3 medida)> limites = new();
         readonly System.Random azar;
 
         /// <summary>Hacia dónde está el sol.</summary>
@@ -84,6 +85,10 @@ namespace LightWars.EditorTools
         public Func<Vector3, float> copas = _ => 1f;
         /// <summary>Más allá de esta distancia del centro, lo que mira hacia fuera no se ve.</summary>
         public float limite = 100f;
+        /// <summary>Si el color de cada pieza tiñe también la segunda textura. El óxido es del mismo color en cualquier chapa.</summary>
+        public bool tinteEncima = true;
+        /// <summary>Segunda textura de cada material y cuántas veces se repite por cada vez de la primera.</summary>
+        public Func<string, (string textura, float escala)> encima = material => material == "suelo" ? ("losa", 0.95f) : ("musgo", 1.5f);
 
         public Obra(int semilla)
         {
@@ -98,7 +103,8 @@ namespace LightWars.EditorTools
 
         static readonly Dictionary<string, float> MetrosPorTextura = new()
         {
-            ["muro"] = 2.6f, ["arenisca"] = 2.2f, ["losa"] = 3.2f, ["roca"] = 2.2f, ["suelo"] = 3f, ["corteza"] = 1.6f
+            ["muro"] = 2.6f, ["arenisca"] = 2.2f, ["losa"] = 3.2f, ["roca"] = 2.2f, ["suelo"] = 3f, ["corteza"] = 1.6f,
+            ["asfalto"] = 4f, ["hormigon"] = 3f, ["chapa"] = 3f, ["ladrillo"] = 1.8f, ["pintura"] = 2.5f, ["tablas"] = 1.3f
         };
 
         /// <summary>Superficie plana. Se da lo que mide a lo ancho y a lo alto vista de frente.</summary>
@@ -135,6 +141,7 @@ namespace LightWars.EditorTools
         }
 
         /// <summary>Piedra tallada con los cantos gastados.</summary>
+        /// <param name="bisel">Con 0 los cantos quedan vivos: basta para lo fino y ahorra muchas caras.</param>
         /// <param name="base">Con false no se dibuja la cara de abajo.</param>
         public void Bloque(string material, Vector3 centro, Vector3 medida, Quaternion giro, float bisel = 0.035f, float musgo = 0f,
             Color? tono = null, bool choca = true, bool conBase = false, bool corrida = true)
@@ -164,7 +171,7 @@ namespace LightWars.EditorTools
             }
 
             // Cantos: uno por cada par de caras que se tocan.
-            for (var eje = 0; eje < 3; eje++)
+            for (var eje = 0; eje < 3 && bisel > 0f; eje++)
             for (var sa = -1; sa <= 1; sa += 2)
             for (var sb = -1; sb <= 1; sb += 2)
             {
@@ -184,7 +191,7 @@ namespace LightWars.EditorTools
                 Cuadro(material, esquinas, Enumerable.Repeat(n, 4).ToArray(), color * 1.06f, musgo, salto);
             }
 
-            for (var i = 0; i < 8; i++)
+            for (var i = 0; i < 8 && bisel > 0f; i++)
             {
                 var s = new Vector3((i & 1) * 2 - 1, (i >> 1 & 1) * 2 - 1, (i >> 2 & 1) * 2 - 1);
                 if (s.y < 0f && !conBase)
@@ -247,6 +254,8 @@ namespace LightWars.EditorTools
 
         /// <summary>Obstáculo que no se ve, como la rampa que hay debajo de una escalera.</summary>
         public void Choque(Vector3 centro, Vector3 medida, Quaternion giro) => choques.Add((centro, medida, giro));
+        /// <summary>Tope para los jugadores que las balas atraviesan.</summary>
+        public void Limite(Vector3 centro, Vector3 medida) => limites.Add((centro, medida));
         public void ChoqueDeTronco(Vector3 centro, float radio, float alto) => troncos.Add((centro, radio, alto));
         public void Antorcha(Vector3 lugar, Color color, float alcance) => antorchas.Add((lugar, color, alcance));
 
@@ -349,13 +358,14 @@ namespace LightWars.EditorTools
             choques.Add((pie + Vector3.up * (alto / 2f), new Vector3(radio * 1.75f, alto, radio * 1.75f), Quaternion.identity));
         }
 
-        public void Tambor(Vector3 pie, Quaternion giro, float radio, float alto, float musgo, bool conTapas)
+        public void Tambor(Vector3 pie, Quaternion giro, float radio, float alto, float musgo, bool conTapas, string material = "arenisca",
+            string tapas = "roca", Color? color = null)
         {
             const int lados = 14;
-            var tono = Color.white * Azar(0.88f, 1.08f);
+            var tono = (color ?? Color.white) * Azar(0.88f, 1.08f);
             tono.a = 1f;
             var salto = new Vector2(Azar(0f, 1f), Azar(0f, 1f));
-            var escala = 1f / MetrosPorTextura["arenisca"];
+            var escala = 1f / MetrosPorTextura[material];
             Vector3 Dir(int i) => new(Mathf.Cos(i * Mathf.PI * 2f / lados), 0f, Mathf.Sin(i * Mathf.PI * 2f / lados));
             for (var i = 0; i < lados; i++)
             {
@@ -378,7 +388,7 @@ namespace LightWars.EditorTools
                     var vuelta = radio * Mathf.Deg2Rad * escala;
                     caras.Add(new Cara
                     {
-                        material = "arenisca", esquinas = esquinas.Select(e => pie + giro * e).ToArray(), normales = normales, tono = tono, musgo = musgo,
+                        material = material, esquinas = esquinas.Select(e => pie + giro * e).ToArray(), normales = normales, tono = tono, musgo = musgo,
                         uv = new[] { new Vector2(u0 * vuelta, V(0)), new Vector2(u1 * vuelta, V(1)), new Vector2(u1 * vuelta, V(2)), new Vector2(u0 * vuelta, V(3)) }
                     });
                 }
@@ -389,7 +399,7 @@ namespace LightWars.EditorTools
                     var tapa = new[] { Vector3.up * y, a * radio * 0.965f + Vector3.up * y, b * radio * 0.965f + Vector3.up * y };
                     if (Vector3.Cross(tapa[2] - tapa[0], tapa[1] - tapa[0]).y * arriba < 0f)
                         (tapa[1], tapa[2]) = (tapa[2], tapa[1]);
-                    Cuadro("roca", new[] { tapa[0], tapa[1], tapa[2], tapa[2] }.Select(p => pie + giro * p).ToArray(),
+                    Cuadro(tapas, new[] { tapa[0], tapa[1], tapa[2], tapa[2] }.Select(p => pie + giro * p).ToArray(),
                         Enumerable.Repeat(giro * Vector3.up * arriba, 4).ToArray(), tono, musgo + 0.1f);
                 }
             }

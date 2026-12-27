@@ -1,4 +1,4 @@
-Texturas del mapa "Templo en la selva"
+Texturas de los mapas
 
 De Poly Haven (https://polyhaven.com), con licencia CC0: se pueden usar y cambiar sin pedir permiso.
   muro.jpg       japanese_stone_wall
@@ -7,8 +7,15 @@ De Poly Haven (https://polyhaven.com), con licencia CC0: se pueden usar y cambia
   roca.jpg       mossy_rock
   suelo.jpg      brown_mud_leaves_01
   corteza.jpg    tree_bark_03
+  asfalto.jpg    asphalt_02
+  hormigon.jpg   concrete_wall_003
+  chapa.jpg      corrugated_iron_02
+  oxido.jpg      rust_coarse_01
+  ladrillo.jpg   factory_brick
+  tablas.jpg     weathered_planks
 
 Dibujadas por el propio proyecto (Assets/Editor/Mapas/TexturasMapa.cs):
-  musgo.jpg, hojas.png, cielo.jpg, fuego.png
+  musgo.jpg, hojas.png, cielo.jpg, fuego.png, cielo_puerto.jpg, pintura.jpg
 
 Los archivos que empiezan por "templo" los crea el menú LightWars > Mapas > Construir el templo.
+Los que empiezan por "puerto", LightWars > Mapas > Construir el puerto.

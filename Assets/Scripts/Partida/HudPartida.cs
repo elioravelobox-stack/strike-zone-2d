@@ -48,6 +48,10 @@ namespace LightWars.Partida
             return hud;
         }
 
+        /// <summary>Plano pequeño con dónde está cada uno, a la derecha del botón de salir.</summary>
+        public Mapas.MiniMapa PonerPlano(Mapas.JugadorMapa jugador, Color color) =>
+            Mapas.MiniMapa.Crear(zona, new Vector2(200f, -30f), jugador, color);
+
         /// <summary>Quien practica solo no pierde vida ni tiene contra quién contarse.</summary>
         public void MostrarPractica()
         {
@@ -148,7 +152,7 @@ namespace LightWars.Partida
                 avisos.RemoveAt(i);
             }
             for (var i = 0; i < avisos.Count; i++)
-                avisos[i].rect.anchoredPosition = new Vector2(40, -190 - i * AltoDeAviso);
+                avisos[i].rect.anchoredPosition = new Vector2(40, (enMapa ? -345 : -190) - i * AltoDeAviso);
         }
 
         void Construir(Func<Task> salir)

@@ -13,6 +13,7 @@ namespace LightWars.Combate
 
         static readonly Color EnLaMira = new(1f, 0.75f, 0.1f);
         static readonly Color Oscuro = new(0.03f, 0.04f, 0.05f, 0.38f);
+        static readonly Color Encendido = new(1f, 0.62f, 0.1f, 0.6f);
 
         Font fuente;
         RectTransform zona;
@@ -22,6 +23,7 @@ namespace LightWars.Combate
         Text marcador;
         Image[] mira;
         BotonMantener gatillo;
+        Image agacharse;
         Text rival;
         Text diagnostico;
         float finMarca;
@@ -61,8 +63,19 @@ namespace LightWars.Combate
         public void AlArrastrarGatillo(Action<Vector2> accion) =>
             gatillo.gameObject.AddComponent<Mapas.ZonaTactil>().AlArrastrar = (_, movido) => accion(movido);
 
-        /// <summary>Botón para pasar de primera a tercera persona, encima del de recargar.</summary>
-        public void PonerBotonDeVista(Action accion) => Boton("VISTA", "vista", new Vector2(-450, 300), 140f).AlPulsar = accion;
+        /// <summary>Los botones que solo hacen falta en los mapas, alrededor del de recargar.</summary>
+        /// <param name="vista">Pasar de primera a tercera persona.</param>
+        public void PonerBotonesDeCuerpo(Action saltar, Action agachar, Action vista)
+        {
+            Boton("SALTAR", "saltar", new Vector2(-455, 325), 175f).AlPulsar = saltar;
+            var boton = Boton("AGACHAR", "agacharse", new Vector2(-655, 130), 175f);
+            boton.AlPulsar = agachar;
+            agacharse = boton.GetComponent<Image>();
+            Boton("VISTA", "vista", new Vector2(-645, 315), 130f).AlPulsar = vista;
+        }
+
+        /// <summary>El botón se queda encendido mientras se está agachado.</summary>
+        public void MostrarAgachado(bool agachado) => agacharse.color = agachado ? Encendido : BotonRedondo.Relleno;
 
         /// <summary>Consejo para el jugador en la parte alta. "" para quitarlo.</summary>
         public void MostrarAyuda(string texto) => ayuda.text = texto;

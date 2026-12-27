@@ -489,7 +489,7 @@ namespace LightWars.EditorTools
                     return muneco.gameObject;
                 }).ToArray();
                 camara.transform.SetPositionAndRotation(new Vector3(0f, 1.35f, 14.2f + 1.05f * claves.Length + 1.6f), Quaternion.Euler(3f, 180f, 0f));
-                Templo.Fotografiar(camara, carpeta + (deEspaldas ? "munecos_espalda.jpg" : "munecos_frente.jpg"), 1400, 620);
+                Obra.Fotografiar(camara, carpeta + (deEspaldas ? "munecos_espalda.jpg" : "munecos_frente.jpg"), 1400, 620);
                 foreach (var objeto in puestos)
                     Object.DestroyImmediate(objeto);
             }

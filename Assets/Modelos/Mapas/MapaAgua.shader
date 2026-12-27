@@ -1,7 +1,7 @@
 // Agua quieta de los estanques: refleja el cielo y deja ver algo del fondo verde.
 Shader "LightWars/MapaAgua"
 {
-    Properties { _Fondo("Fondo", Color) = (0.07, 0.19, 0.16, 1) _Reflejo("Reflejo", Color) = (0.62, 0.8, 0.82, 1) }
+    Properties { _Fondo("Fondo", Color) = (0.07, 0.19, 0.16, 1) _Reflejo("Reflejo", Color) = (0.62, 0.8, 0.82, 1) _Brillo("Brillo del sol", Color) = (1, 0.8, 0.5, 1) }
     SubShader
     {
         Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Opaque" "Queue" = "Geometry+10" }
@@ -14,6 +14,7 @@ Shader "LightWars/MapaAgua"
             CBUFFER_START(UnityPerMaterial)
             half4 _Fondo;
             half4 _Reflejo;
+            half4 _Brillo;
             CBUFFER_END
 
             struct Salida { float4 posicion : SV_POSITION; float3 mundo : TEXCOORD0; half4 bruma : TEXCOORD1; };
@@ -35,7 +36,7 @@ Shader "LightWars/MapaAgua"
                 half3 v = normalize(_WorldSpaceCameraPos - s.mundo);
                 half roce = pow(1.0 - saturate(dot(n, v)), 3.0);
                 half brillo = pow(saturate(dot(reflect(-v, n), (half3)_MapaSol.xyz)), 90.0);
-                half3 color = lerp(_Fondo.rgb, _Reflejo.rgb, 0.12 + 0.8 * roce) + brillo * half3(1.0, 0.8, 0.5);
+                half3 color = lerp(_Fondo.rgb, _Reflejo.rgb, 0.12 + 0.8 * roce) + brillo * _Brillo.rgb;
                 return half4(lerp(color, s.bruma.rgb, s.bruma.a), 1);
             }
             ENDHLSL

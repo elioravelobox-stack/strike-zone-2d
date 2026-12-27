@@ -1,0 +1,141 @@
+using System;
+using System.Collections.Generic;
+using LightWars.UI;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace LightWars.Mapas
+{
+    /// <summary>
+    /// Plano pequeño del mapa entero: una flecha para quien juega y un punto del color de la camiseta para cada rival.
+    /// </summary>
+    public sealed class MiniMapa : MonoBehaviour
+    {
+        public const float Lado = 290f;
+        // Metros del centro al borde. Los mapas miden 46 de lado.
+        const float Medio = 23.5f;
+        const int Cuadros = 94;
+        const int PuntosDeMarca = 64;
+
+        static readonly Color32 Libre = new(8, 10, 13, 242);
+        static readonly Color32 Pared = new(150, 163, 174, 248);
+        static Sprite[] punto;
+        static Sprite[] flecha;
+
+        readonly List<(Rival rival, RectTransform marca)> rivales = new();
+        JugadorMapa jugador;
+        RectTransform yo;
+        Texture2D plano;
+
+        public static MiniMapa Crear(Transform padre, Vector2 esquina, JugadorMapa jugador, Color color)
+        {
+            var mini = new GameObject("MiniMapa", typeof(RawImage)).AddComponent<MiniMapa>();
+            var rect = (RectTransform)mini.transform;
+            rect.SetParent(padre, false);
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 1f);
+            rect.anchoredPosition = esquina;
+            rect.sizeDelta = Vector2.one * Lado;
+            mini.jugador = jugador;
+            mini.plano = Dibujar();
+            var fondo = mini.GetComponent<RawImage>();
+            (fondo.texture, fondo.raycastTarget) = (mini.plano, false);
+            punto ??= Marca((x, y) => 1f - Mathf.Sqrt(x * x + y * y));
+            flecha ??= Marca(DentroDeFlecha);
+            mini.yo = mini.Marcar("Yo", flecha, color, 46f);
+            return mini;
+        }
+
+        public void Anadir(Rival rival)
+        {
+            rivales.Add((rival, Marcar("Punto " + rival.Id, punto, rival.Color, 32f)));
+            // La flecha propia siempre queda encima.
+            yo.SetAsLastSibling();
+        }
+
+        void LateUpdate()
+        {
+            // Quien se queda mirando ya no está en el mapa.
+            yo.gameObject.SetActive(jugador != null && jugador.Caminante != null);
+            if (yo.gameObject.activeSelf)
+            {
+                Colocar(yo, jugador.Caminante.transform.position);
+                yo.localRotation = Quaternion.Euler(0f, 0f, -jugador.Caminante.Giro);
+            }
+            foreach (var (rival, marca) in rivales)
+            {
+                marca.gameObject.SetActive(rival != null && rival.Vivo);
+                if (marca.gameObject.activeSelf)
+                    Colocar(marca, rival.transform.position);
+            }
+        }
+
+        static void Colocar(RectTransform marca, Vector3 lugar) =>
+            marca.anchorMin = marca.anchorMax = new Vector2(Mathf.InverseLerp(-Medio, Medio, lugar.x), Mathf.InverseLerp(-Medio, Medio, lugar.z));
+
+        RectTransform Marcar(string nombre, Sprite[] forma, Color color, float tamano)
+        {
+            var marca = Pintar(nombre, transform, forma[0], Color.white);
+            marca.sizeDelta = Vector2.one * tamano;
+            ConstructorUI.Estirar(Pintar("Color", marca, forma[1], color).gameObject, marca);
+            return marca;
+        }
+
+        static RectTransform Pintar(string nombre, Transform padre, Sprite forma, Color color)
+        {
+            var imagen = new GameObject(nombre, typeof(Image)).GetComponent<Image>();
+            imagen.transform.SetParent(padre, false);
+            (imagen.sprite, imagen.color, imagen.raycastTarget) = (forma, color, false);
+            return imagen.rectTransform;
+        }
+
+        // Es pared lo que no deja pasar a alguien de pie.
+        static Texture2D Dibujar()
+        {
+            var colores = new Color32[Cuadros * Cuadros];
+            for (var i = 0; i < colores.Length; i++)
+            {
+                var pie = new Vector3((i % Cuadros + 0.5f) / Cuadros * 2f - 1f, 0f, (i / Cuadros + 0.5f) / Cuadros * 2f - 1f) * Medio;
+                colores[i] = Physics.CheckCapsule(pie + Vector3.up * 0.6f, pie + Vector3.up * 1.5f, 0.2f, Capas.Mapa | Capas.Limite) ? Pared : Libre;
+            }
+            var textura = new Texture2D(Cuadros, Cuadros, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            textura.SetPixels32(colores);
+            textura.Apply(false, true);
+            return textura;
+        }
+
+        static float DentroDeFlecha(float x, float y)
+        {
+            x = Mathf.Abs(x);
+            var costado = ((1f - y) * 0.8f - x * 1.85f) / 2.016f;
+            var cola = (y + 0.45f + x * 0.5f) / 1.118f;
+            return Mathf.Min(costado, cola);
+        }
+
+        /// <param name="dentro">Lo que falta para salirse de la forma, de 1 en el centro a 0 en el borde.</param>
+        /// <returns>El borde, oscuro por fuera y blanco por dentro, y el relleno que lleva el color.</returns>
+        static Sprite[] Marca(Func<float, float, float> dentro)
+        {
+            var borde = new Color[PuntosDeMarca * PuntosDeMarca];
+            var relleno = new Color[borde.Length];
+            for (var i = 0; i < borde.Length; i++)
+            {
+                var d = dentro((i % PuntosDeMarca + 0.5f) / PuntosDeMarca * 2f - 1f, (i / PuntosDeMarca + 0.5f) / PuntosDeMarca * 2f - 1f);
+                float Desde(float inicio) => Mathf.Clamp01((d - inicio) * PuntosDeMarca / 3f);
+                var blanco = Desde(0.09f);
+                borde[i] = new Color(blanco, blanco, blanco, Desde(0f));
+                relleno[i] = new Color(1f, 1f, 1f, Desde(0.21f));
+            }
+            return new[] { Imagen(borde), Imagen(relleno) };
+        }
+
+        static Sprite Imagen(Color[] colores)
+        {
+            var textura = new Texture2D(PuntosDeMarca, PuntosDeMarca, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
+            textura.SetPixels(colores);
+            textura.Apply(true, true);
+            return Sprite.Create(textura, new Rect(0f, 0f, PuntosDeMarca, PuntosDeMarca), Vector2.one * 0.5f);
+        }
+
+        void OnDestroy() => Destroy(plano);
+    }
+}

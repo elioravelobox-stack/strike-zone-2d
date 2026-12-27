@@ -106,9 +106,13 @@ namespace LightWars.Mapas
 
             jugador = listo;
             jugador.AlImpactar += rival => impactosPorEnviar[rival.Id] = impactosPorEnviar.GetValueOrDefault(rival.Id) + 1;
+            var plano = hud.PonerPlano(jugador, ColorRopa.Buscar(yo.color).Muestra);
             foreach (var otro in sala.Sala.jugadores.Where(j => j.id != sala.YoId && j.Vivo))
-                rivales[otro.puesto] = Rival.Crear(otro.id, CatalogoPersonajes.Buscar(otro.personaje).Clave, CatalogoArmas.Buscar(otro.arma),
+            {
+                var rival = rivales[otro.puesto] = Rival.Crear(otro.id, CatalogoPersonajes.Buscar(otro.personaje).Clave, CatalogoArmas.Buscar(otro.arma),
                     ColorRopa.Buscar(otro.color).Muestra, jugador.Mapa.Inicio(otro.puesto), VidasAlEmpezar - otro.vidas, jugador.Balas);
+                plano.Anadir(rival);
+            }
             canal = new CanalMovimiento(ServidorMovimiento.Direccion, sala.Sala.id, sala.YoId);
             ultimaConexion = Time.unscaledTime;
             RevisarVidas();

@@ -17,6 +17,8 @@ namespace LightWars.EditorTools
     {
         const string Escena = "Assets/Scenes/SampleScene.unity";
         const string Salida = "Builds/JuegoAR.apk";
+        // GitHub rechaza archivos más grandes, y desde allí se descarga la app.
+        const long BytesComoMucho = 100L * 1024 * 1024;
         const string IdPlantilla = "com.UnityTechnologies.URPBlank";
         const string IdJuego = "com.elioravelobox.juegoar";
 
@@ -59,12 +61,18 @@ namespace LightWars.EditorTools
                 scenes = new[] { Escena },
                 locationPathName = Salida,
                 target = BuildTarget.Android,
-                options = BuildOptions.None
+                options = BuildOptions.None,
+                extraScriptingDefines = new[] { QuitarAppUI.Marca }
             });
 
             var r = reporte.summary;
             Debug.Log($"RESULTADO_APK {r.result} errores={r.totalErrors} MB={r.totalSize / 1048576} minutos={r.totalTime.TotalMinutes:F1}");
-            return r.result == BuildResult.Succeeded;
+            if (r.result != BuildResult.Succeeded)
+                return false;
+            var sobra = new FileInfo(Salida).Length - BytesComoMucho;
+            if (sobra > 0)
+                Debug.LogError($"RESULTADO_APK no cabe en GitHub: sobran {sobra} bytes");
+            return sobra <= 0;
         }
 
         static void Configurar()

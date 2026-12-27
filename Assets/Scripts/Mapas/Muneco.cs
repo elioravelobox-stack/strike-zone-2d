@@ -4,8 +4,8 @@ using UnityEngine;
 namespace LightWars.Mapas
 {
     /// <summary>
-    /// Personaje en 3D: camina según su velocidad y apunta con las dos manos en el arma hacia donde mira. Lo crea el menú
-    /// LightWars > Preparar muñecos.
+    /// Personaje en 3D: camina según su velocidad, salta, se agacha y apunta con las dos manos en el arma hacia donde mira.
+    /// Lo crea el menú LightWars > Preparar muñecos.
     /// </summary>
     public sealed class Muneco : MonoBehaviour
     {
@@ -13,6 +13,10 @@ namespace LightWars.Mapas
         static readonly Vector3 Hombros = new(0f, 1.42f, 0.02f);
         static readonly Vector3 Empunadura = new(0.13f, -0.1f, 0.3f);
         const float VelocidadDeCarrera = 4.4f;
+        // Agachado: cuánto bajan la cadera y los hombros, y cuánto se echa hacia delante.
+        const float BajaCadera = 0.44f;
+        const float BajanHombros = 0.5f;
+        const float Inclinacion = 16f;
 
         static readonly int X = Animator.StringToHash("x");
         static readonly int Z = Animator.StringToHash("z");
@@ -57,7 +61,37 @@ namespace LightWars.Mapas
         float sombraVista;
         float proximaSombra;
         bool caido;
+        bool agachado;
+        bool enElAire;
+        // De 0 a 1, para pasar de una postura a otra sin saltos.
+        float agache;
+        float vuelo;
+        Transform cadera;
+        Vector3 reposoCadera;
+        Quaternion giroTorso;
+        Pierna izquierda;
+        Pierna derecha;
         static Material sombraRedonda;
+
+        /// <summary>El pie no cuelga de la pierna: la pierna se dobla hasta alcanzarlo.</summary>
+        readonly struct Pierna
+        {
+            readonly Transform muslo, tibia, tobillo;
+            public readonly Transform pie;
+
+            readonly Pose reposo;
+
+            public Pierna(Transform[] huesos, string lado)
+            {
+                Transform Hueso(string nombre) => System.Array.Find(huesos, h => h.name == nombre + lado);
+                (muslo, tibia, tobillo, pie) = (Hueso("UpperLeg."), Hueso("LowerLeg."), Hueso("LowerLeg.").GetChild(0), Hueso("Foot."));
+                reposo = new Pose(pie.localPosition, pie.localRotation);
+            }
+
+            public void Reposar() => pie.SetLocalPositionAndRotation(reposo.position, reposo.rotation);
+
+            public void Alcanzar(Vector3 rodilla) => Doblar(muslo, tibia, tobillo, pie.position, rodilla);
+        }
 
         public void Configurar(SkinnedMeshRenderer piel, Transform torso, Transform cabeza, Transform[] derecho, Transform[] izquierdo,
             Pose derechaLarga, Pose izquierdaLarga, Pose derechaCorta, Pose izquierdaCorta) =>
@@ -100,6 +134,10 @@ namespace LightWars.Mapas
             animador = GetComponent<Animator>();
             material = piel.material;
             material.SetColor(Jugador, color);
+            var huesos = GetComponentsInChildren<Transform>();
+            cadera = System.Array.Find(huesos, h => h.name == "Body");
+            (reposoCadera, giroTorso) = (cadera.localPosition, torso.localRotation);
+            (izquierda, derecha) = (new Pierna(huesos, "L"), new Pierna(huesos, "R"));
             soporte = new GameObject("Arma").transform;
             soporte.SetParent(transform, false);
             arma = new ModeloArma(soporte, datos.Clave);
@@ -127,6 +165,8 @@ namespace LightWars.Mapas
             paso = Vector2.ClampMagnitude(new Vector2(propia.x, propia.z) / VelocidadDeCarrera, 1f);
             this.altura = altura;
         }
+
+        public void Postura(bool agachado, bool enElAire) => (this.agachado, this.enElAire) = (agachado, enElAire);
 
         public void Disparar()
         {
@@ -163,7 +203,14 @@ namespace LightWars.Mapas
 
         void Update()
         {
-            pasoVisto = Vector2.MoveTowards(pasoVisto, paso, Time.deltaTime * 7f);
+            // Si nadie lo ve, la animación se para: sin esto se iría hundiendo y doblando.
+            cadera.localPosition = reposoCadera;
+            torso.localRotation = giroTorso;
+            izquierda.Reposar();
+            derecha.Reposar();
+            pasoVisto = Vector2.MoveTowards(pasoVisto, enElAire ? Vector2.zero : paso, Time.deltaTime * 7f);
+            agache = Mathf.MoveTowards(agache, agachado && !caido ? 1f : 0f, Time.deltaTime / 0.16f);
+            vuelo = Mathf.MoveTowards(vuelo, enElAire && !caido ? 1f : 0f, Time.deltaTime / 0.12f);
             animador.SetFloat(X, pasoVisto.x);
             animador.SetFloat(Z, pasoVisto.y);
 
@@ -188,6 +235,9 @@ namespace LightWars.Mapas
         void LateUpdate()
         {
             PosarSombra();
+            // El arma sigue el vaivén del cuerpo al correr. Se mide antes de agacharlo.
+            var vaiven = Vector3.Scale(transform.InverseTransformPoint(torso.position) - reposoTorso, new Vector3(0.6f, 0.7f, 0.3f));
+            DoblarPiernas();
             if (caido)
                 return;
             torso.rotation = Quaternion.AngleAxis(-altura * 0.45f, transform.right) * torso.rotation;
@@ -199,10 +249,9 @@ namespace LightWars.Mapas
 
             var retroceso = Mathf.Clamp01(1f - disparo * 8f) * datos.Retroceso;
             var ladeo = recarga == null ? 0f : ModeloArma.Tramo(recarga.Value, 0f, 0.14f) - ModeloArma.Tramo(recarga.Value, 0.86f, 1f);
-            // El arma sigue el vaivén del cuerpo al correr.
-            var vaiven = Vector3.Scale(transform.InverseTransformPoint(torso.position) - reposoTorso, new Vector3(0.6f, 0.7f, 0.3f));
+            var hombros = Hombros + vaiven + new Vector3(0f, -BajanHombros, 0.1f) * Suave(agache);
             var mira = Quaternion.Euler(-altura - 2.5f * retroceso + 16f * ladeo, 0f, 0f);
-            soporte.SetLocalPositionAndRotation(Hombros + vaiven + mira * (Empunadura + Vector3.back * (0.035f * retroceso) + Vector3.down * (0.08f * ladeo)),
+            soporte.SetLocalPositionAndRotation(hombros + mira * (Empunadura + Vector3.back * (0.035f * retroceso) + Vector3.down * (0.08f * ladeo)),
                 mira * Quaternion.Euler(0f, 0f, -22f * ladeo));
 
             var larga = datos.Postura == "larga";
@@ -212,22 +261,47 @@ namespace LightWars.Mapas
             Agarrar(brazoIzquierdo, larga ? izquierdaLarga : izquierdaCorta, new Vector3(0f, -0.3f, -0.14f) * baja, new Vector3(-0.6f, -0.8f, 0.1f));
         }
 
+        static float Suave(float x) => x * x * (3f - 2f * x);
+
+        void DoblarPiernas()
+        {
+            if (agache <= 0f && vuelo <= 0f)
+                return;
+            var (baja, sube) = (Suave(agache), Suave(vuelo) * (1f - agache));
+            // Quieto y agachado apoya una rodilla atrás; andando, los pies siguen la zancada.
+            var quieto = baja * (1f - Mathf.Clamp01(pasoVisto.magnitude * 2f));
+            Vector3 De(float alto, float adelante) => transform.up * alto + transform.forward * adelante;
+            izquierda.pie.position += De(0.3f * sube, 0.2f * quieto + 0.1f * sube);
+            derecha.pie.position += De(0.12f * sube + 0.07f * quieto, -0.24f * quieto - 0.2f * sube);
+            derecha.pie.rotation = Quaternion.AngleAxis(38f * quieto + 30f * sube, transform.right) * derecha.pie.rotation;
+            cadera.position += De(-BajaCadera * baja, -0.06f * baja);
+            torso.rotation = Quaternion.AngleAxis(Inclinacion * baja, transform.right) * torso.rotation;
+            izquierda.Alcanzar(transform.TransformDirection(-0.3f, 0.2f, 1f));
+            derecha.Alcanzar(transform.TransformDirection(0.35f, 0.1f, 1f));
+        }
+
         public void Reposo(Quaternion cabeza, Vector3 torso) => (reposoCabeza, reposoTorso) = (cabeza, torso);
 
         void Agarrar(Transform[] brazo, Pose mano, Vector3 corrida, Vector3 codo)
         {
             var (hombro, antebrazo, muneca) = (brazo[0], brazo[1], brazo[2]);
-            var destino = soporte.TransformPoint(mano.position + corrida);
-            var (largoBrazo, largoAntebrazo) = (Vector3.Distance(hombro.position, antebrazo.position), Vector3.Distance(antebrazo.position, muneca.position));
-            var hacia = destino - hombro.position;
-            var distancia = Mathf.Clamp(hacia.magnitude, 0.05f, largoBrazo + largoAntebrazo - 0.002f);
-            hacia.Normalize();
-            var coseno = Mathf.Clamp((largoBrazo * largoBrazo + distancia * distancia - largoAntebrazo * largoAntebrazo) / (2f * largoBrazo * distancia), -1f, 1f);
-            var puntoCodo = hombro.position + hacia * (largoBrazo * coseno)
-                + Vector3.ProjectOnPlane(transform.TransformDirection(codo), hacia).normalized * (largoBrazo * Mathf.Sqrt(1f - coseno * coseno));
-            Girar(hombro, antebrazo.position - hombro.position, puntoCodo - hombro.position);
-            Girar(antebrazo, muneca.position - antebrazo.position, hombro.position + hacia * distancia - antebrazo.position);
+            Doblar(hombro, antebrazo, muneca, soporte.TransformPoint(mano.position + corrida), transform.TransformDirection(codo));
             muneca.rotation = soporte.rotation * mano.rotation;
+        }
+
+        /// <summary>Dobla un brazo o una pierna para que su punta llegue a un sitio.</summary>
+        /// <param name="articulacion">Hacia dónde sale el codo o la rodilla, en el mundo.</param>
+        static void Doblar(Transform arriba, Transform abajo, Transform punta, Vector3 destino, Vector3 articulacion)
+        {
+            var (primero, segundo) = (Vector3.Distance(arriba.position, abajo.position), Vector3.Distance(abajo.position, punta.position));
+            var hacia = destino - arriba.position;
+            var distancia = Mathf.Clamp(hacia.magnitude, Mathf.Abs(primero - segundo) + 0.05f, primero + segundo - 0.002f);
+            hacia.Normalize();
+            var coseno = Mathf.Clamp((primero * primero + distancia * distancia - segundo * segundo) / (2f * primero * distancia), -1f, 1f);
+            var medio = arriba.position + hacia * (primero * coseno)
+                + Vector3.ProjectOnPlane(articulacion, hacia).normalized * (primero * Mathf.Sqrt(1f - coseno * coseno));
+            Girar(arriba, abajo.position - arriba.position, medio - arriba.position);
+            Girar(abajo, punta.position - abajo.position, arriba.position + hacia * distancia - abajo.position);
         }
 
         static void Girar(Transform hueso, Vector3 desde, Vector3 hasta) =>
@@ -242,5 +316,8 @@ namespace LightWars.Mapas
         public const int NumeroJugadores = 2; // "Ignore Raycast", que ya existe en todo proyecto.
         public const int Mapa = 1;
         public const int Jugadores = 1 << NumeroJugadores;
+        /// <summary>Frena a los jugadores y deja pasar las balas, como el borde de un muelle.</summary>
+        public const int NumeroLimite = 1; // "TransparentFX", que también existe siempre.
+        public const int Limite = 1 << NumeroLimite;
     }
 }

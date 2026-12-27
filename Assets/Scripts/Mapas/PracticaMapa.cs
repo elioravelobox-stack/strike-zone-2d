@@ -23,6 +23,7 @@ namespace LightWars.Mapas
             public Vector3 lugar;
             public float giro;
             public float parado;
+            public bool agachado;
             public int vida = 100;
             public int caidas;
         }
@@ -41,6 +42,7 @@ namespace LightWars.Mapas
             jugador = await JugadorMapa.EntrarAsync(mapa, 0, personaje.Clave, arma, color);
             hud = HudPartida.Crear(salir, enMapa: true);
             hud.MostrarPractica();
+            var plano = hud.PonerPlano(jugador, color);
             jugador.AlImpactar += Impactar;
             rejilla = new RejillaMapa();
             var colores = Vision.ColorRopa.Todos;
@@ -51,6 +53,7 @@ namespace LightWars.Mapas
                 var paseante = new Paseante { personaje = otro, lugar = inicio.position, giro = inicio.eulerAngles.y };
                 paseante.rival = Rival.Crear("practica" + i, otro.Clave, CatalogoArmas.Todas[Random.Range(0, CatalogoArmas.Todas.Length)],
                     colores[(i + 1) % colores.Length].Muestra, inicio, 0, jugador.Balas);
+                plano.Anadir(paseante.rival);
                 paseantes.Add(paseante);
             }
         }
@@ -111,9 +114,11 @@ namespace LightWars.Mapas
             {
                 p.ruta = rejilla.Ruta(p.lugar, rejilla.LugarLibre());
                 p.parado = Random.Range(0.5f, 2.5f);
+                p.agachado = Random.value < 0.4f;
             }
             else if (p.parado <= 0f)
             {
+                p.agachado = false;
                 var falta = p.ruta[0] - p.lugar;
                 p.giro = Mathf.MoveTowardsAngle(p.giro, Mathf.Atan2(falta.x, falta.z) * Mathf.Rad2Deg, 36f);
                 p.lugar = Vector3.MoveTowards(p.lugar, p.ruta[0], Velocidad * SegundosEntrePasos);
@@ -122,7 +127,7 @@ namespace LightWars.Mapas
             }
             p.rival.Recibir(new Movimiento
             {
-                puesto = (byte)puesto, posicion = p.lugar, giro = p.giro, reapariciones = (byte)p.caidas,
+                puesto = (byte)puesto, posicion = p.lugar, giro = p.giro, agachado = p.agachado, reapariciones = (byte)p.caidas,
                 reloj = (ushort)((long)(Time.realtimeSinceStartupAsDouble * 1000.0) & 0xFFFF)
             });
         }
@@ -141,7 +146,7 @@ namespace LightWars.Mapas
             for (var i = 0; i < libre.Length; i++)
             {
                 var pie = Centro(i);
-                libre[i] = !Physics.CheckCapsule(pie + Vector3.up * 0.6f, pie + Vector3.up * 1.5f, 0.45f, Capas.Mapa);
+                libre[i] = !Physics.CheckCapsule(pie + Vector3.up * 0.6f, pie + Vector3.up * 1.5f, 0.45f, Capas.Mapa | Capas.Limite);
             }
         }
 

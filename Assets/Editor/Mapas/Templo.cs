@@ -1,10 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using LightWars.Mapas;
 using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 using static LightWars.EditorTools.Escultor;
 
@@ -49,7 +47,7 @@ namespace LightWars.EditorTools
             Arboles(obra);
             Suelo(obra);
             Piramide(obra);
-            DosVeces(giro =>
+            Obra.DosVeces(giro =>
             {
                 Casa(obra, giro);
                 Jardin(obra, giro);
@@ -60,13 +58,6 @@ namespace LightWars.EditorTools
             Plantas(obra);
             Cielo(obra);
             obra.Terminar("templo", Plantilla, calidad);
-        }
-
-        // Todo lo de fuera del templo se repite girado media vuelta.
-        static void DosVeces(Action<Quaternion> hacer)
-        {
-            hacer(Quaternion.identity);
-            hacer(Quaternion.Euler(0f, 180f, 0f));
         }
 
         static Mapa Plantilla()
@@ -125,7 +116,7 @@ namespace LightWars.EditorTools
             obra.Lamina("losa", new Vector3(0f, alto + 0.012f, 0f), Vector3.right * 15.9f, Vector3.forward * 13.9f, new Color(1.05f, 1f, 0.92f), 0.02f, 4, 4);
 
             // Zócalo y cornisa de piedras sueltas alrededor.
-            DosVeces(g =>
+            Obra.DosVeces(g =>
             {
                 Hilera(obra, g * new Vector3(-8f, 0f, 7f), g * new Vector3(-2.9f, 0f, 7f), 0f, 0.5f, 0.3f, 0.12f);
                 Hilera(obra, g * new Vector3(2.9f, 0f, 7f), g * new Vector3(8f, 0f, 7f), 0f, 0.5f, 0.3f, 0.12f);
@@ -149,7 +140,7 @@ namespace LightWars.EditorTools
 
             // Escaleras norte y sur, con pretiles y una cabeza de jaguar a cada lado.
             var jaguar = Jaguar();
-            DosVeces(g =>
+            Obra.DosVeces(g =>
             {
                 obra.Escalera("roca", g * new Vector3(0f, 0f, 12f), g * Vector3.back, 4.4f, alto, 5f, 0.04f);
                 foreach (var lado in new[] { -1f, 1f })
@@ -167,7 +158,7 @@ namespace LightWars.EditorTools
             // Segundo cuerpo y santuario.
             obra.Bloque("muro", new Vector3(0f, alto + 0.8f, 0f), new Vector3(9f, 1.6f, 8f), recto, 0.05f, 0.04f, corrida: false);
             obra.Lamina("losa", new Vector3(0f, alto + 1.612f, 0f), Vector3.right * 8.9f, Vector3.forward * 7.9f, new Color(1.05f, 1f, 0.92f), 0.02f, 2, 2);
-            DosVeces(g =>
+            Obra.DosVeces(g =>
             {
                 Hilera(obra, g * new Vector3(-4.5f, 0f, 4f), g * new Vector3(4.5f, 0f, 4f), alto + 1.3f, 0.32f, 0.16f, 0.14f);
                 Hilera(obra, g * new Vector3(4.5f, 0f, 4f), g * new Vector3(4.5f, 0f, 1.4f), alto + 1.3f, 0.32f, 0.16f, 0.14f);
@@ -203,8 +194,8 @@ namespace LightWars.EditorTools
 
             // El árbol que abraza la esquina del templo.
             var higuera = Higuera(obra);
-            DosVeces(g => obra.Poner(higuera, "corteza", g * new Vector3(-7f, alto, 6.1f), g, 1f, 0.02f, false, vertical: true, tono: new Color(1.15f, 1.08f, 0.95f)));
-            DosVeces(g => obra.Choque(g * new Vector3(-6.9f, alto + 1.5f, 6f), new Vector3(1.3f, 3f, 1.3f), Quaternion.identity));
+            Obra.DosVeces(g => obra.Poner(higuera, "corteza", g * new Vector3(-7f, alto, 6.1f), g, 1f, 0.02f, false, vertical: true, tono: new Color(1.15f, 1.08f, 0.95f)));
+            Obra.DosVeces(g => obra.Choque(g * new Vector3(-6.9f, alto + 1.5f, 6f), new Vector3(1.3f, 3f, 1.3f), Quaternion.identity));
         }
 
         // Fila de piedras pegadas a un muro que mira hacia la izquierda de quien va de "a" a "b".
@@ -468,7 +459,7 @@ namespace LightWars.EditorTools
         static void Arboles(Obra obra)
         {
             var ceiba = Ceiba(1);
-            DosVeces(g =>
+            Obra.DosVeces(g =>
             {
                 var lugar = g * new Vector3(-16.2f, 0f, 3.6f);
                 obra.Poner(ceiba, "corteza", lugar, g, 1f, 0.03f, false, vertical: true, tono: new Color(1.1f, 1.05f, 0.95f));
@@ -635,27 +626,7 @@ namespace LightWars.EditorTools
 
         static void Cielo(Obra obra)
         {
-            const int vueltas = 32;
-            const int alturas = 10;
-            var (puntos, uv, triangulos) = (new List<Vector3>(), new List<Vector2>(), new List<int>());
-            var norte = Mathf.Atan2(Sol.x, Sol.z);
-            for (var j = 0; j <= alturas; j++)
-            for (var i = 0; i <= vueltas; i++)
-            {
-                var (u, v) = (i / (float)vueltas, j / (float)alturas);
-                // Un poco más abajo del horizonte, por si alguien mira desde lo alto del templo.
-                var (g, h) = (norte + (u - 0.5f) * Mathf.PI * 2f, Mathf.Lerp(-0.16f, Mathf.PI / 2f, v));
-                puntos.Add(new Vector3(Mathf.Sin(g) * Mathf.Cos(h), Mathf.Sin(h), Mathf.Cos(g) * Mathf.Cos(h)) * 60f);
-                uv.Add(new Vector2(u, Mathf.Clamp(h / (Mathf.PI / 2f), 0.004f, 0.996f)));
-                if (i < vueltas && j < alturas)
-                {
-                    var a = j * (vueltas + 1) + i;
-                    triangulos.AddRange(new[] { a, a + vueltas + 1, a + vueltas + 2, a, a + vueltas + 2, a + 1 });
-                }
-            }
-            var cupula = new Mesh { name = "cielo", vertices = puntos.ToArray(), uv = uv.ToArray(), triangles = triangulos.ToArray() };
-            cupula.bounds = new Bounds(Vector3.zero, Vector3.one * 200f);
-            obra.Extra(cupula, "LightWars/MapaCielo", m => m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(TexturasMapa.Destino + "cielo.jpg")));
+            obra.Cupula("cielo.jpg");
 
             obra.Extra(Laminas("agua", aguas, 0f), "LightWars/MapaAgua", m =>
             {
@@ -686,70 +657,18 @@ namespace LightWars.EditorTools
 
         // --- Fotos de prueba ------------------------------------------------------------
 
-        /// <summary>Vistas del mapa para revisarlo sin abrir el juego. Se guardan en la carpeta de la variable SS.</summary>
-        public static void Fotos()
+        /// <summary>Vistas del mapa para revisarlo sin abrir el juego, y la foto de su tarjeta.</summary>
+        public static void Fotos() => Obra.Fotos("templo", new[]
         {
-            ShaderUtil.allowAsyncCompilation = false;
-            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            var mapa = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/Mapas/templo.prefab")).GetComponent<Mapa>();
-            mapa.enabled = false;
-            mapa.runInEditMode = true;
-            mapa.enabled = true;
-            var camara = new GameObject("Camara").AddComponent<Camera>();
-            camara.fieldOfView = 60f;
-            camara.nearClipPlane = 0.05f;
-            camara.farClipPlane = 90f;
-            camara.allowHDR = false;
-            camara.clearFlags = CameraClearFlags.SolidColor;
-            var carpeta = Environment.GetEnvironmentVariable("SS") + "/templo/";
-            Directory.CreateDirectory(carpeta);
-            foreach (var (nombre, desde, hacia) in new[]
-            {
-                ("1_inicio", new Vector3(0f, 1.6f, 20.6f), new Vector3(0f, 2.4f, 0f)),
-                ("2_esquina", new Vector3(-20.4f, 1.6f, -19.6f), new Vector3(0f, 2f, 0f)),
-                ("3_terraza", new Vector3(5.8f, 4.6f, 5.4f), new Vector3(-20f, 0f, 14f)),
-                ("4_tunel", new Vector3(-10.4f, 1.6f, 1.4f), new Vector3(8f, 1.4f, -0.6f)),
-                ("5_casa", new Vector3(9f, 1.6f, 6.4f), new Vector3(16f, 1.4f, 14f)),
-                ("6_jardin", new Vector3(-21f, 1.6f, 9f), new Vector3(-7f, 2.2f, 8f)),
-                ("7_santuario", new Vector3(-0.6f, 6.2f, 5.2f), new Vector3(0.2f, 5.8f, 0f)),
-                ("8_estanque", new Vector3(-20.6f, 1.6f, -7f), new Vector3(-10f, 1f, 1f)),
-                ("9_arriba", new Vector3(26f, 27f, -26f), new Vector3(0f, 0f, 0f))
-            })
-            {
-                camara.transform.SetPositionAndRotation(desde, Quaternion.LookRotation(hacia - desde));
-                Fotografiar(camara, carpeta + nombre + ".jpg", 1280, 576);
-            }
-            // La misma vista, para la tarjeta del mapa y la pantalla de carga.
-            var tarjeta = "Assets/Resources/Fondos/mapa_templo.jpg";
-            camara.fieldOfView = 52f;
-            var mirador = new Vector3(6.6f, 2.1f, 19.2f);
-            camara.transform.SetPositionAndRotation(mirador, Quaternion.LookRotation(new Vector3(-0.6f, 3.4f, 0f) - mirador));
-            Fotografiar(camara, tarjeta, 1600, 900);
-            File.Copy(tarjeta, carpeta + "tarjeta.jpg", true);
-            AssetDatabase.ImportAsset(tarjeta);
-            var importador = (TextureImporter)AssetImporter.GetAtPath(tarjeta);
-            importador.mipmapEnabled = false;
-            importador.npotScale = TextureImporterNPOTScale.None;
-            importador.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = 2048, format = TextureImporterFormat.ASTC_6x6 });
-            importador.SaveAndReimport();
-            Debug.Log("MAPA fotos listas");
-        }
-
-        public static void Fotografiar(Camera camara, string ruta, int ancho, int alto)
-        {
-            var destino = new RenderTexture(ancho, alto, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-            camara.aspect = ancho / (float)alto;
-            camara.targetTexture = destino;
-            camara.Render();
-            camara.Render();
-            RenderTexture.active = destino;
-            var foto = new Texture2D(ancho, alto, TextureFormat.RGB24, false);
-            foto.ReadPixels(new Rect(0, 0, ancho, alto), 0, 0);
-            File.WriteAllBytes(ruta, foto.EncodeToJPG(90));
-            camara.targetTexture = null;
-            RenderTexture.active = null;
-            UnityEngine.Object.DestroyImmediate(foto);
-            UnityEngine.Object.DestroyImmediate(destino);
-        }
+            ("1_inicio", new Vector3(0f, 1.6f, 20.6f), new Vector3(0f, 2.4f, 0f)),
+            ("2_esquina", new Vector3(-20.4f, 1.6f, -19.6f), new Vector3(0f, 2f, 0f)),
+            ("3_terraza", new Vector3(5.8f, 4.6f, 5.4f), new Vector3(-20f, 0f, 14f)),
+            ("4_tunel", new Vector3(-10.4f, 1.6f, 1.4f), new Vector3(8f, 1.4f, -0.6f)),
+            ("5_casa", new Vector3(9f, 1.6f, 6.4f), new Vector3(16f, 1.4f, 14f)),
+            ("6_jardin", new Vector3(-21f, 1.6f, 9f), new Vector3(-7f, 2.2f, 8f)),
+            ("7_santuario", new Vector3(-0.6f, 6.2f, 5.2f), new Vector3(0.2f, 5.8f, 0f)),
+            ("8_estanque", new Vector3(-20.6f, 1.6f, -7f), new Vector3(-10f, 1f, 1f)),
+            ("9_arriba", new Vector3(26f, 27f, -26f), new Vector3(0f, 0f, 0f))
+        }, new Vector3(6.6f, 2.1f, 19.2f), new Vector3(-0.6f, 3.4f, 0f), 52f);
     }
 }

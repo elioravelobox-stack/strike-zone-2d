@@ -14,11 +14,20 @@ namespace LightWars.AR
         const float CorreccionSinImagen = 8f;
         const float SegundosDeConfianza = 0.3f;
 
+        // Al girar rápido la imagen sale borrosa y no se puede medir: durante este rato se sigue girando igual.
+        const float SegundosSinVer = 0.45f;
+        const float SegundosParaCorregir = 0.8f;
+        const float RapidezMaxima = 220f;
+
         readonly MovimientoImagen movimiento = new();
         float inclinacion;
         float ladeo;
         float arrastreVertical;
         float imagenValidaHasta;
+        float ultimaMedida;
+        float ultimaImagen;
+        float rapidez;
+        float supuesto;
         int giroAnterior;
 
         /// <summary>Grados girados a la derecha. No se limita a 360, para poder medir vueltas completas.</summary>
@@ -34,6 +43,7 @@ namespace LightWars.AR
             ladeo = Mathf.DeltaAngle(0f, angulos.z);
             Rumbo = angulos.y;
             arrastreVertical = 0f;
+            rapidez = supuesto = 0f;
             movimiento.Reiniciar();
         }
 
@@ -47,8 +57,19 @@ namespace LightWars.AR
             if (giro != giroAnterior)
                 movimiento.Reiniciar();
             giroAnterior = giro;
+            var desdeLaAnterior = Mathf.Min(ahora - ultimaImagen, 0.25f);
+            ultimaImagen = ahora;
+            // Lo más probable es que siga girando como iba: la imagen se busca también por ahí.
+            var esperado = Mathf.Clamp(rapidez * desdeLaAnterior, -40f, 40f);
+            movimiento.Esperar(-Mathf.Tan(esperado * Mathf.Deg2Rad) / campo);
             if (!movimiento.Medir(pixeles, ancho, alto, giro, espejoVertical, out var avance))
+            {
+                if (ahora - ultimaMedida > SegundosSinVer)
+                    return;
+                supuesto += esperado;
+                Rumbo += esperado;
                 return;
+            }
             imagenValidaHasta = ahora + SegundosDeConfianza;
 
             // Con el teléfono ladeado, girar mueve la imagen en diagonal.
@@ -59,7 +80,16 @@ namespace LightWars.AR
 
             // Mirando hacia arriba o abajo, el mismo giro mueve menos la imagen.
             var alcance = Mathf.Max(Mathf.Cos(inclinacion * Mathf.Deg2Rad), 0.3f);
-            Rumbo -= Mathf.Atan(horizontal * campo) * Mathf.Rad2Deg / alcance;
+            var girado = -Mathf.Atan(horizontal * campo) * Mathf.Rad2Deg / alcance;
+            var nueva = Mathf.Clamp(girado / Mathf.Max(desdeLaAnterior, 0.01f), -RapidezMaxima, RapidezMaxima);
+            // En el rato sin ver se supuso que seguía igual, pero pudo frenar o dar la vuelta. Ahora se sabe a qué
+            // rapidez iba antes y después: la media acierta más.
+            if (ahora - ultimaMedida < SegundosParaCorregir)
+                Rumbo += (rapidez + nueva) * 0.5f * (ahora - ultimaMedida - desdeLaAnterior) - supuesto;
+            Rumbo += girado;
+            supuesto = 0f;
+            rapidez = nueva;
+            ultimaMedida = ahora;
             inclinacion += Mathf.Atan(vertical * campo) * Mathf.Rad2Deg;
         }
 
@@ -78,15 +108,15 @@ namespace LightWars.AR
                 ladeo = Mathf.LerpAngle(ladeo, LadeoDe(abajo), 1f - Mathf.Exp(-CorreccionSinImagen * segundos));
         }
 
-        /// <summary>Gira con el dedo, por si la cámara no ve nada que pueda seguir.</summary>
+        /// <summary>Gira con el dedo, por si la cámara no ve nada que pueda seguir. Va igual que en los mapas.</summary>
         public void Arrastrar(Vector2 grados)
         {
-            Rumbo -= grados.x;
-            arrastreVertical = Mathf.Clamp(arrastreVertical + grados.y, -85f, 85f);
+            Rumbo += grados.x;
+            arrastreVertical = Mathf.Clamp(arrastreVertical - grados.y, -85f, 85f);
         }
 
         // La pantalla mira al jugador y la cámara al lado contrario: de ahí el signo de z.
-        static float InclinacionDe(Vector3 abajo) => -Mathf.Asin(Mathf.Clamp(abajo.z, -1f, 1f)) * Mathf.Rad2Deg;
+        public static float InclinacionDe(Vector3 abajo) => -Mathf.Asin(Mathf.Clamp(abajo.z, -1f, 1f)) * Mathf.Rad2Deg;
         static float LadeoDe(Vector3 abajo) => Mathf.Atan2(-abajo.x, -abajo.y) * Mathf.Rad2Deg;
     }
 }

@@ -8,7 +8,7 @@ using UnityEngine.Rendering.Universal;
 namespace LightWars.Mapas
 {
     /// <summary>
-    /// Quien juega dentro de un mapa: carga el mapa, camina, mira, dispara y cambia de vista. No sabe de vidas ni de red:
+    /// Quien juega dentro de un mapa: carga el mapa, camina, salta, se agacha, mira, dispara y cambia de vista. No sabe de vidas ni de red:
     /// eso lo ponen <see cref="PartidaMapa"/> y <see cref="PracticaMapa"/>.
     /// </summary>
     public sealed class JugadorMapa : MonoBehaviour
@@ -109,7 +109,8 @@ namespace LightWars.Mapas
             Hud = new GameObject("HudCombate").AddComponent<HudCombate>();
             Hud.MostrarArma(datos.Nombre);
             Hud.AlRecargar = arma.Recargar;
-            mandos = MandosMapa.Crear(Hud, () => Ver(!caminante.TerceraPersona));
+            mandos = MandosMapa.Crear(Hud);
+            Hud.PonerBotonesDeCuerpo(caminante.Saltar, () => caminante.Agacharse(!caminante.Agachado), () => Ver(!caminante.TerceraPersona));
             Ver(PlayerPrefs.GetInt(PrefTercera, 0) == 1);
         }
 
@@ -156,7 +157,7 @@ namespace LightWars.Mapas
         /// <summary>Lo que ven los demás de este jugador.</summary>
         public Movimiento Estado(int puesto, int caidas) => new()
         {
-            puesto = (byte)puesto, recargando = arma.Recargando, posicion = caminante.transform.position, giro = caminante.Giro,
+            puesto = (byte)puesto, recargando = arma.Recargando, agachado = caminante.Agachado, enElAire = caminante.EnElAire, posicion = caminante.transform.position, giro = caminante.Giro,
             altura = caminante.Altura, disparos = disparos, reapariciones = (byte)caidas,
             reloj = (ushort)((long)(Time.realtimeSinceStartupAsDouble * 1000.0) & 0xFFFF)
         };
@@ -174,6 +175,8 @@ namespace LightWars.Mapas
             caminante.Mover(mandos.Paso, mandos.TomarGiro());
             muneco.transform.SetPositionAndRotation(caminante.transform.position, caminante.transform.rotation);
             muneco.Mover(caminante.Marcha, caminante.Altura);
+            muneco.Postura(caminante.Agachado, caminante.EnElAire);
+            Hud.MostrarAgachado(caminante.Agachado);
             if (arma.Recargando)
                 muneco.Recargar();
             if (Hud.Disparando && Time.time >= finEspera && arma.IntentarDisparar())

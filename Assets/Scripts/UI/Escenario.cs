@@ -176,7 +176,7 @@ namespace LightWars.UI
     /// <summary>Botones circulares y transparentes para la partida: dejan ver la cámara que hay detrás.</summary>
     public static class BotonRedondo
     {
-        static readonly Color Relleno = new(0.03f, 0.04f, 0.05f, 0.26f);
+        public static readonly Color Relleno = new(0.03f, 0.04f, 0.05f, 0.26f);
         static readonly Color Trazo = new(1f, 1f, 1f, 0.55f);
         static readonly Color Dibujo = new(1f, 1f, 1f, 0.85f);
 

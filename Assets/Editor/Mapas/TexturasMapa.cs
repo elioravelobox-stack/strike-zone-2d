@@ -15,7 +15,8 @@ namespace LightWars.EditorTools
     {
         public const string Destino = "Assets/Modelos/Mapas/";
         /// <summary>Las fotos originales. Solo hacen falta para volver a prepararlas; no van en el juego.</summary>
-        const string Originales = "PruebasPC/texturas-templo/";
+        const string Originales = "PruebasPC/";
+        public const string CieloDelPuerto = "cielo_puerto.jpg";
 
         // --- Hojas: dónde está cada dibujo dentro de la imagen, de 0 a 1 ---------
         public static readonly Rect Copa = new(0f, 0.5f, 0.25f, 0.5f);
@@ -32,16 +33,33 @@ namespace LightWars.EditorTools
         public static void Templo()
         {
             Directory.CreateDirectory(Destino);
-            Foto("japanese_stone_wall", "muro", 1.05f, new Vector3(0.25f, 0.62f, 0.74f), new Color(1.02f, 1f, 0.93f));
-            Foto("sandstone_blocks_05", "arenisca", 0.95f, new Vector3(0.25f, 0.62f, 0.74f), new Color(1f, 0.97f, 0.88f));
-            Foto("stone_tiles_02", "losa", 1.15f, new Vector3(0.45f, 0.25f, 0.86f), new Color(1.05f, 1.01f, 0.92f));
-            Foto("mossy_rock", "roca", 1.1f, new Vector3(0.3f, 0.5f, 0.8f), new Color(1f, 1.02f, 0.95f));
-            Foto("brown_mud_leaves_01", "suelo", 1.1f, new Vector3(0.45f, 0.25f, 0.86f), new Color(0.98f, 1.02f, 0.9f));
-            Foto("tree_bark_03", "corteza", 1.0f, new Vector3(0.6f, 0.2f, 0.77f), new Color(1f, 1f, 0.95f));
+            Foto("texturas-templo/japanese_stone_wall", "muro", 1.05f, new Vector3(0.25f, 0.62f, 0.74f), new Color(1.02f, 1f, 0.93f));
+            Foto("texturas-templo/sandstone_blocks_05", "arenisca", 0.95f, new Vector3(0.25f, 0.62f, 0.74f), new Color(1f, 0.97f, 0.88f));
+            Foto("texturas-templo/stone_tiles_02", "losa", 1.15f, new Vector3(0.45f, 0.25f, 0.86f), new Color(1.05f, 1.01f, 0.92f));
+            Foto("texturas-templo/mossy_rock", "roca", 1.1f, new Vector3(0.3f, 0.5f, 0.8f), new Color(1f, 1.02f, 0.95f));
+            Foto("texturas-templo/brown_mud_leaves_01", "suelo", 1.1f, new Vector3(0.45f, 0.25f, 0.86f), new Color(0.98f, 1.02f, 0.9f));
+            Foto("texturas-templo/tree_bark_03", "corteza", 1.0f, new Vector3(0.6f, 0.2f, 0.77f), new Color(1f, 1f, 0.95f));
             AssetDatabase.Refresh();
             foreach (var nombre in new[] { "muro", "arenisca", "losa", "roca", "suelo", "corteza" })
                 Ajustar(nombre + ".jpg", 1024, true, false);
             Dibujos();
+        }
+
+        [MenuItem("LightWars/Mapas/Texturas del puerto")]
+        public static void Puerto()
+        {
+            Foto("texturas-puerto/asphalt_02", "asfalto", 2f, new Vector3(0.45f, 0.25f, 0.86f), new Color(0.96f, 1f, 1.06f));
+            Foto("texturas-puerto/concrete_wall_003", "hormigon", 0.62f, new Vector3(0.25f, 0.62f, 0.74f), new Color(0.8f, 0.93f, 1.16f));
+            Foto("texturas-puerto/corrugated_iron_02", "chapa", 3.4f, new Vector3(0.62f, 0.3f, 0.72f), new Color(1.02f, 0.98f, 1f));
+            Foto("texturas-puerto/rust_coarse_01", "oxido", 1.2f, new Vector3(0.25f, 0.62f, 0.74f), Color.white);
+            Foto("texturas-puerto/factory_brick", "ladrillo", 1.05f, new Vector3(0.25f, 0.62f, 0.74f), new Color(1f, 0.97f, 0.95f));
+            Foto("texturas-puerto/weathered_planks", "tablas", 2.6f, new Vector3(0.45f, 0.5f, 0.74f), new Color(1.14f, 1f, 0.8f));
+            Pintura();
+            CieloDeNoche();
+            AssetDatabase.Refresh();
+            foreach (var nombre in new[] { "asfalto", "hormigon", "chapa", "oxido", "ladrillo", "tablas", "pintura" })
+                Ajustar(nombre + ".jpg", nombre is "oxido" or "pintura" ? 512 : 1024, true, false);
+            Ajustar(CieloDelPuerto, 4096, true, false);
         }
 
         /// <summary>Las que se pintan aquí, sin partir de ninguna foto.</summary>
@@ -456,6 +474,103 @@ namespace LightWars.EditorTools
                 }
             });
             Guardar("cielo.jpg", pixeles, ancho, alto);
+        }
+
+        // Metal pintado: casi liso, con chorretones suaves y algún roce.
+        static void Pintura()
+        {
+            const int lado = 512;
+            var pixeles = new Color[lado * lado];
+            Parallel.For(0, lado, y =>
+            {
+                for (var x = 0; x < lado; x++)
+                {
+                    var (u, v) = (x / (float)lado, y / (float)lado);
+                    var c = 0.66f + (Nubes(u, v, 4, 81, 5) - 0.5f) * 0.2f;
+                    c -= Mathf.Clamp01(Ruido(u * 64f, v * 4f, 64, 83) - 0.62f) * 0.22f;
+                    c -= Mathf.Clamp01(Nubes(u, v, 13, 85, 4) - 0.66f) * 1.1f;
+                    c += (Azar(x, y, 87) - 0.5f) * 0.03f;
+                    pixeles[y * lado + x] = new Color(c, c, c * 0.995f, 1f);
+                }
+            });
+            Guardar("pintura.jpg", pixeles, lado, lado);
+        }
+
+        // Noche con luna, estrellas y nubes finas, y la ciudad encendida al otro lado del agua.
+        static void CieloDeNoche()
+        {
+            const int ancho = 4096;
+            const int alto = 1024;
+            var pixeles = new Color[ancho * alto];
+            // La luna está en el centro de la imagen, a la altura de Puerto.Luna.
+            const float altura = 0.842f;
+            var luna = new Vector3(0f, Mathf.Sin(altura), Mathf.Cos(altura));
+
+            float Masa(Vector2 p)
+            {
+                var (suma, fuerza, q) = (0f, 0.5f, p * 1.9f);
+                for (var k = 0; k < 6; k++, fuerza *= 0.54f, q *= 2.1f)
+                    suma += Escultor.Ruido(new Vector3(q.x, q.y * 1.7f, 11f + k * 9f)) * fuerza;
+                return suma;
+            }
+
+            Parallel.For(0, alto, y =>
+            {
+                for (var x = 0; x < ancho; x++)
+                {
+                    var (u, v) = (x / (float)ancho, y / (float)alto);
+                    var (g, h) = ((u - 0.5f) * Mathf.PI * 2f, v * Mathf.PI / 2f);
+                    var d = new Vector3(Mathf.Sin(g) * Mathf.Cos(h), Mathf.Sin(h), Mathf.Cos(g) * Mathf.Cos(h));
+                    var angulo = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, luna), -1f, 1f));
+                    var c = Color.Lerp(new Color(0.27f, 0.29f, 0.42f), new Color(0.07f, 0.1f, 0.21f), Mathf.SmoothStep(0f, 1f, d.y * 1.9f));
+                    c = Color.Lerp(c, new Color(0.03f, 0.05f, 0.12f), Mathf.SmoothStep(0f, 1f, d.y * 1.2f - 0.2f));
+                    // Resplandor anaranjado de la ciudad.
+                    c += new Color(0.3f, 0.17f, 0.07f) * Mathf.Exp(-d.y * 9f) * (0.6f + 0.6f * Nubes(u, 0.2f, 6, 71, 3));
+
+                    var nube = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.47f, 0.68f, Masa(new Vector2(d.x, d.z) / (d.y + 0.14f) * 0.8f))) * Mathf.InverseLerp(0.02f, 0.16f, d.y);
+                    // Las estrellas son menos anchas cuanto más arriba, porque ahí la imagen se estrecha.
+                    var columnas = Mathf.Max(8, Mathf.RoundToInt(620f * Mathf.Cos(h)));
+                    var (sx, sy) = (u * columnas, v * 155f);
+                    var (cx, cy) = (Mathf.FloorToInt(sx), Mathf.FloorToInt(sy));
+                    if (Azar(cx, cy, 5) > 0.955f)
+                    {
+                        var lejos = new Vector2(sx - cx - 0.25f - 0.5f * Azar(cx, cy, 6), sy - cy - 0.25f - 0.5f * Azar(cx, cy, 7)).magnitude;
+                        var fuerza = Mathf.Pow(Azar(cx, cy, 8), 3f) * 0.9f + 0.18f;
+                        c += Color.Lerp(new Color(1f, 0.86f, 0.7f), new Color(0.75f, 0.87f, 1f), Azar(cx, cy, 9)) * (fuerza * Mathf.Clamp01(1.25f - lejos * 7f) * (1f - nube) * Mathf.InverseLerp(0.04f, 0.3f, d.y));
+                    }
+                    c = Color.Lerp(c, Color.Lerp(new Color(0.15f, 0.17f, 0.26f), new Color(0.62f, 0.68f, 0.82f), Mathf.Exp(-angulo * 2.6f)), nube * 0.7f);
+                    c += new Color(0.62f, 0.74f, 1f) * (Mathf.Exp(-angulo * 5f) * 0.3f + Mathf.Exp(-angulo * 26f) * 0.5f);
+                    if (angulo < 0.045f)
+                    {
+                        var mares = Nubes(u * 6f % 1f, v * 5f % 1f, 9, 33, 4);
+                        c = Color.Lerp(c, new Color(1f, 0.99f, 0.94f) * Mathf.Lerp(0.72f, 1.05f, mares), Mathf.Clamp01((0.045f - angulo) * 420f) * (1f - nube * 0.35f));
+                    }
+
+                    // Edificios en tres filas; los más cercanos, más oscuros y altos.
+                    for (var fila = 0; fila < 3; fila++)
+                    {
+                        var cuantos = 150 - fila * 34;
+                        var lugar = u * cuantos;
+                        var casa = Mathf.FloorToInt(lugar);
+                        var torre = Azar(casa, fila, 41) > 0.86f ? 0.07f : 0f;
+                        var cima = 0.028f + fila * 0.012f + Azar(casa, fila, 40) * 0.055f + torre;
+                        if (v > cima)
+                        {
+                            // Luz roja en lo alto de las torres.
+                            if (torre > 0f && new Vector2((lugar - casa - 0.5f) / cuantos * ancho, (v - cima) * alto - 3f).magnitude < 2.3f)
+                                c = new Color(1f, 0.2f, 0.14f);
+                            continue;
+                        }
+                        c = Color.Lerp(new Color(0.2f, 0.2f, 0.3f), new Color(0.07f, 0.08f, 0.14f), fila / 2f) * Mathf.Lerp(1.25f, 0.9f, v / cima);
+                        var (px, py) = ((lugar - casa) / cuantos * ancho, v * alto);
+                        var (wx, wy) = (Mathf.FloorToInt(px / 5f), Mathf.FloorToInt(py / 6f));
+                        if (px % 5f < 2.6f && py % 6f < 3.2f && cima - v > 0.006f && Azar(casa * 37 + wx, wy, 50 + fila) > 0.66f)
+                            c = Color.Lerp(new Color(1f, 0.76f, 0.4f), new Color(0.8f, 0.9f, 1f), Azar(casa, wy, 60) > 0.8f ? 1f : 0f) * (0.55f + 0.45f * fila / 2f);
+                    }
+                    pixeles[y * ancho + x] = new Color(Mathf.Clamp01(c.r), Mathf.Clamp01(c.g), Mathf.Clamp01(c.b), 1f);
+                }
+            });
+            Guardar(CieloDelPuerto, pixeles, ancho, alto);
         }
 
         static void Fuego()

@@ -35,9 +35,13 @@ namespace LightWars.Vision
         float[][] actual = CrearNiveles();
         float[][] referencia = CrearNiveles();
         Vector2 desplazamiento;
+        float esperado;
         bool hayReferencia;
 
         public void Reiniciar() => hayReferencia = false;
+
+        /// <summary>Hacia dónde se cree que se movió la imagen desde la anterior: tan probable como que siga quieta.</summary>
+        public void Esperar(float avance) => esperado = avance;
 
         /// <summary>
         /// Devuelve false si la imagen no permite saberlo. El avance va en fracciones del cuadrado central
@@ -122,8 +126,10 @@ namespace LightWars.Vision
         {
             var lado = LadoFino >> nivel;
             return CosteDeAlejarse * LadoMiniatura / lado
-                   * (Mathf.Abs(x - desplazamiento.x * lado) + Mathf.Abs(y - desplazamiento.y * lado));
+                   * (Fuera(x, desplazamiento.x * lado, (desplazamiento.x + esperado) * lado) + Mathf.Abs(y - desplazamiento.y * lado));
         }
+
+        static float Fuera(float x, float a, float b) => Mathf.Max(Mathf.Min(a, b) - x, x - Mathf.Max(a, b), 0f);
 
         (int, int) Afinar(int nivel, int centroX, int centroY, float normal)
         {

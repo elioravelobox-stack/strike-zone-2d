@@ -15,6 +15,8 @@ namespace LightWars.Mapas
         /// <summary>Sitio de inicio en la sala, de 0 a 5. Dice de quién es el movimiento.</summary>
         public byte puesto;
         public bool recargando;
+        public bool agachado;
+        public bool enElAire;
         public Vector3 posicion;
         /// <summary>Hacia dónde mira, en grados: girar a los lados y levantar la vista.</summary>
         public float giro;
@@ -28,7 +30,7 @@ namespace LightWars.Mapas
         public readonly void Escribir(byte[] destino)
         {
             destino[0] = puesto;
-            destino[1] = (byte)(recargando ? 1 : 0);
+            destino[1] = (byte)((recargando ? 1 : 0) | (agachado ? 2 : 0) | (enElAire ? 4 : 0));
             Poner(destino, 2, Entero(posicion.x * PorMetro));
             Poner(destino, 4, Entero(posicion.y * PorMetro));
             Poner(destino, 6, Entero(posicion.z * PorMetro));
@@ -49,6 +51,8 @@ namespace LightWars.Mapas
             {
                 puesto = origen[0],
                 recargando = (origen[1] & 1) != 0,
+                agachado = (origen[1] & 2) != 0,
+                enElAire = (origen[1] & 4) != 0,
                 posicion = new Vector3(Corto(origen, 2), Corto(origen, 4), Corto(origen, 6)) / PorMetro,
                 giro = Corto(origen, 8) / PorGrado,
                 altura = Corto(origen, 10) / PorGrado,

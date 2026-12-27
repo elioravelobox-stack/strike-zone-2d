@@ -51,9 +51,10 @@ namespace LightWars.EditorTools
                 if (cara.relieve != null || cara.capa != null)
                     return;
                 var visible = false;
-                for (var i = 0; i < 25 && !visible; i++)
+                // Repartidos sin cuadrícula: unas vigas en fila podrían taparlos todos y se perdería un techo entero.
+                for (var i = 0; i < 40 && !visible; i++)
                 {
-                    var (s, t) = (0.03f + i % 5 * 0.235f, 0.03f + i / 5 * 0.235f);
+                    var (s, t) = (0.02f + 0.96f * Mathf.Repeat(0.31f + i * 0.7548777f, 1f), 0.02f + 0.96f * Mathf.Repeat(0.17f + i * 0.5698403f, 1f));
                     var (p, n) = (cara.Punto(s, t), cara.Normal(s, t));
                     var fuera = Mathf.Abs(p.x) > limite && p.x * n.x > 0f && Mathf.Abs(n.x) > 0.5f || Mathf.Abs(p.z) > limite && p.z * n.z > 0f && Mathf.Abs(n.z) > 0.5f;
                     visible = !fuera && !Enterrado(p + n * 0.012f, cerca);
@@ -520,6 +521,16 @@ namespace LightWars.EditorTools
                 var tronco = solido.gameObject.AddComponent<CapsuleCollider>();
                 (tronco.center, tronco.radius, tronco.height) = (centro, radio, alto);
             }
+            if (limites.Count > 0)
+            {
+                var tope = new GameObject("Limites") { layer = Capas.NumeroLimite };
+                tope.transform.SetParent(raiz.transform, false);
+                foreach (var (centro, medida) in limites)
+                {
+                    var caja = tope.AddComponent<BoxCollider>();
+                    (caja.center, caja.size) = (centro, medida);
+                }
+            }
             foreach (var malla in choquesDeMalla.Select(c => c.malla).Distinct())
                 Archivar(malla);
             foreach (var (malla, lugar, giro, tamano) in choquesDeMalla)
@@ -550,7 +561,7 @@ namespace LightWars.EditorTools
             dibujo.reflectionProbeUsage = ReflectionProbeUsage.Off;
         }
 
-        static Material Material(string clave, string nombre, Texture2D luces)
+        Material Material(string clave, string nombre, Texture2D luces)
         {
             var ruta = $"{TexturasMapa.Destino}{clave}_{nombre}.mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(ruta);
@@ -562,8 +573,10 @@ namespace LightWars.EditorTools
             if (nombre != "hojas")
             {
                 material.SetTexture("_Luces", luces);
-                material.SetTexture("_Encima", AssetDatabase.LoadAssetAtPath<Texture2D>(TexturasMapa.Destino + (nombre == "suelo" ? "losa.jpg" : "musgo.jpg")));
-                material.SetFloat("_EscalaEncima", nombre == "suelo" ? 0.95f : 1.5f);
+                var (textura, escala) = encima(nombre);
+                material.SetTexture("_Encima", AssetDatabase.LoadAssetAtPath<Texture2D>(TexturasMapa.Destino + textura + ".jpg"));
+                material.SetFloat("_EscalaEncima", escala);
+                material.SetFloat("_TinteEncima", tinteEncima ? 1f : 0f);
             }
             EditorUtility.SetDirty(material);
             return material;

@@ -14,16 +14,19 @@ namespace LightWars.Combate
         Transform jugador;
         Vector3 centro;
         float fase;
+        float vaiven;
         float finDestello;
         Material cuerpo;
         Material oscuro;
 
-        public static Dron Crear(Vector3 posicion, Transform jugador, Material materialBase)
+        /// <param name="vaiven">Cuánto se mueve de su sitio: 1 es lo normal.</param>
+        public static Dron Crear(Vector3 posicion, Transform jugador, Material materialBase, float vaiven)
         {
             var dron = new GameObject("Dron").AddComponent<Dron>();
             dron.transform.position = posicion;
             dron.centro = posicion;
             dron.jugador = jugador;
+            dron.vaiven = vaiven;
             dron.fase = Random.Range(0f, 10f);
             dron.cuerpo = Bloques.Pintar(materialBase, ColorCuerpo);
             dron.oscuro = Bloques.Pintar(materialBase, new Color(0.1f, 0.1f, 0.12f));
@@ -48,7 +51,7 @@ namespace LightWars.Combate
         void Update()
         {
             var t = Time.time + fase;
-            transform.position = centro + new Vector3(Mathf.Sin(t * 0.9f) * 0.5f, Mathf.Sin(t * 1.7f) * 0.15f, 0f);
+            transform.position = centro + new Vector3(Mathf.Sin(t * 0.9f) * 0.5f, Mathf.Sin(t * 1.7f) * 0.15f, 0f) * vaiven;
             transform.LookAt(jugador);
             cuerpo.color = Time.time < finDestello ? Color.white : ColorCuerpo;
         }

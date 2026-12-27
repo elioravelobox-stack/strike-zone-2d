@@ -174,7 +174,12 @@ namespace LightWars.AR
         {
             var frente = orientacion * Vector3.forward;
             var rumbo = Mathf.Atan2(frente.x, frente.z) * Mathf.Rad2Deg;
-            comprobador.Anotar(Mathf.DeltaAngle(rumboSensor, rumbo), gradosImagen, Time.unscaledTime);
+            var gradosSensor = Mathf.DeltaAngle(rumboSensor, rumbo);
+            comprobador.Anotar(gradosSensor, gradosImagen, Time.unscaledTime);
+            var aceleracion = Accelerometer.current?.acceleration.ReadValue() ?? Vector3.zero;
+            if (aceleracion.sqrMagnitude > 0.1f)
+                comprobador.Comparar(GiroPorImagen.InclinacionDe(aceleracion.normalized), -Mathf.Asin(Mathf.Clamp(frente.y, -1f, 1f)) * Mathf.Rad2Deg,
+                    gradosSensor, Time.unscaledDeltaTime);
             rumboSensor = rumbo;
             if (comprobador.Fiable != false)
                 return;
@@ -189,10 +194,22 @@ namespace LightWars.AR
             if (Accelerometer.current != null)
                 giro.Inclinar(Accelerometer.current.acceleration.ReadValue(), Time.unscaledTime, Time.unscaledDeltaTime);
 
-            var puntero = Pointer.current;
-            if (puntero != null && puntero.press.isPressed)
-                giro.Arrastrar(puntero.delta.ReadValue() * (GradosPorPantalla / Screen.height));
+            giro.Arrastrar(Arrastre() * (GradosPorPantalla / Screen.height));
             transform.localRotation = giro.Orientacion;
+        }
+
+        // Píxeles que se arrastraron todos los dedos: con uno se dispara y con otro se puede apuntar.
+        static Vector2 Arrastre()
+        {
+            if (Touchscreen.current == null)
+                return Pointer.current != null && Pointer.current.press.isPressed ? Pointer.current.delta.ReadValue() : Vector2.zero;
+            var suma = Vector2.zero;
+            foreach (var dedo in Touchscreen.current.touches)
+            {
+                if (dedo.press.isPressed)
+                    suma += dedo.delta.ReadValue();
+            }
+            return suma;
         }
 
         void VerImagen()
