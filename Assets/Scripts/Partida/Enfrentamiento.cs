@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using LightWars.AR;
 using LightWars.Backend;
 using LightWars.Combate;
@@ -64,19 +65,43 @@ namespace LightWars.Partida
         {
             rondaAbierta = ronda;
             hud = HudPartida.Crear(sala.SalirAsync);
+            hud.MostrarProblema("Abriendo la cámara...");
+            try
+            {
+                await PrepararAsync(ronda);
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                if (this == null || rondaAbierta != ronda)
+                    return;
+                SoltarArma();
+                hud.MostrarProblema("No se pudo abrir la cámara.\nSal y vuelve a entrar.\n\n"
+                    + $"{SystemInfo.deviceModel} · {Application.version}\n{e.Message}");
+            }
+        }
+
+        async Task PrepararAsync(int ronda)
+        {
+            // Lo justo para que se vea el mensaje, por si el teléfono se para al abrir la cámara.
+            await Awaitable.WaitForSecondsAsync(0.1f);
+            if (this == null || rondaAbierta != ronda)
+                return;
 
             var problema = vista == null
                 ? "Falta usar el menú LightWars > Preparar escena."
                 : await vista.AbrirPartidaAsync();
             // Mientras se pedía el permiso de cámara la partida pudo terminar.
             if (this == null || rondaAbierta != ronda)
-                return;
-            if (problema != null)
             {
-                hud.MostrarProblema(problema);
+                if (this != null && rondaAbierta == 0 && vista != null)
+                    vista.Cerrar();
                 return;
             }
-            if (sala.Yo is not { Vivo: true })
+            if (problema == null && sala.Yo is not { Vivo: true })
+                return;
+            hud.MostrarProblema(problema ?? "");
+            if (problema != null)
                 return;
 
             var camara = vista.CamaraPartida;
@@ -92,11 +117,12 @@ namespace LightWars.Partida
         void SoltarArma()
         {
             impactosPorEnviar.Clear();
-            if (arma == null)
-                return;
-            Destroy(arma.gameObject);
-            Destroy(hudArma.gameObject);
-            Destroy(buscador);
+            if (arma != null)
+                Destroy(arma.gameObject);
+            if (hudArma != null)
+                Destroy(hudArma.gameObject);
+            if (buscador != null)
+                Destroy(buscador);
             arma = null;
             hudArma = null;
             buscador = null;
@@ -115,7 +141,7 @@ namespace LightWars.Partida
 
         void Update()
         {
-            if (arma == null)
+            if (buscador == null)
                 return;
 
             var rivalId = buscador.RivalId;

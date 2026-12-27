@@ -46,12 +46,25 @@ namespace LightWars.Mapas
         public static async Task<JugadorMapa> EntrarAsync(DatosMapa datos, int puesto, string personaje, DatosArma arma, Color color)
         {
             var telon = TelonMapa.Bajar(datos);
-            var carga = Resources.LoadAsync<GameObject>("Mapas/" + datos.Clave);
-            await carga;
-            var jugador = new GameObject("JugadorMapa").AddComponent<JugadorMapa>();
-            jugador.Entrar(Instantiate((GameObject)carga.asset).GetComponent<Mapa>(), puesto, personaje, arma, color);
-            telon.Subir();
-            return jugador;
+            JugadorMapa jugador = null;
+            try
+            {
+                var carga = Resources.LoadAsync<GameObject>("Mapas/" + datos.Clave);
+                await carga;
+                jugador = new GameObject("JugadorMapa").AddComponent<JugadorMapa>();
+                jugador.Entrar(Instantiate((GameObject)carga.asset).GetComponent<Mapa>(), puesto, personaje, arma, color);
+                return jugador;
+            }
+            catch
+            {
+                if (jugador != null)
+                    jugador.Salir();
+                throw;
+            }
+            finally
+            {
+                telon.Subir();
+            }
         }
 
         void Entrar(Mapa mapa, int puesto, string personaje, DatosArma datos, Color color)
@@ -210,14 +223,12 @@ namespace LightWars.Mapas
                 if (pieza != null)
                     pieza.enabled = true;
             }
-            if (!espectador)
+            // Un espectador ya no tiene mandos, y si el mapa no llegó a abrirse puede faltar cualquiera.
+            foreach (var pieza in new Component[] { Hud, mandos, muneco, mapa })
             {
-                Destroy(Hud.gameObject);
-                Destroy(mandos.gameObject);
+                if (pieza != null)
+                    Destroy(pieza.gameObject);
             }
-            if (muneco != null)
-                Destroy(muneco.gameObject);
-            Destroy(mapa.gameObject);
             Destroy(gameObject);
             Application.targetFrameRate = -1;
             Screen.sleepTimeout = SleepTimeout.SystemSetting;

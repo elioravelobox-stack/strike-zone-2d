@@ -7,7 +7,7 @@ namespace LightWars.AR
     /// <summary>
     /// Abre la cámara trasera y comprueba que llega imagen y que tiene luz. Algunos teléfonos, como varios Tecno,
     /// entregan negro o casi negro con ciertas cámaras o tamaños: se prueba otra manera de abrirla y se recuerda
-    /// la mejor.
+    /// la mejor. Si una manera falla o congela el teléfono, se sigue con otra.
     /// </summary>
     public sealed class CamaraTrasera
     {
@@ -17,6 +17,8 @@ namespace LightWars.AR
         const string PrefUltima = "lightwars_camara";
         const string PrefDetalleFalla = "lightwars_camara_detalle_falla";
         const string PrefLuzComparada = "lightwars_camara_luz_comparada";
+        const string PrefUnityFalla = "lightwars_camara_unity_falla";
+        const string PrefSinClasica = "lightwars_camara_sin_clasica";
         const float SegundosSinImagen = 3.5f;
         const float SegundosEnNegro = 2f;
         const float SegundosDeDescanso = 6f;
@@ -24,6 +26,9 @@ namespace LightWars.AR
 
         // Al cargar el arma o el detector el teléfono se para un momento. Eso no es culpa de la cámara.
         const float MaximoPorFotograma = 0.1f;
+
+        // Si abrir o cerrar la cámara para el juego más que esto, no se vuelve a usar esa manera.
+        const float SegundosDeParon = 2.5f;
 
         // Una imagen de verdad, aunque sea de noche, tiene algo de luz y de ruido. El negro defectuoso no.
         const int LuzMinima = 3;
@@ -66,6 +71,9 @@ namespace LightWars.AR
         float conImagenDesde;
         float proximaRevision;
         bool descansando;
+        bool paron;
+        bool clasicaProbada;
+        bool faltanLasDeUnity;
 
         readonly Claridad claridad = new();
         float ajusteDesde;
@@ -93,7 +101,8 @@ namespace LightWars.AR
         /// <summary>Texto corto para saber qué cámara se usa cuando algo falla.</summary>
         public string Descripcion => $"{SystemInfo.deviceModel} · Cámara {intento + 1}/{intentos.Count}"
             + $" {(intentos[intento].nombre == Clasica ? "clásica " : "")}{Ancho}x{Alto} giro {Giro} luz {Mathf.Max(luz, 0)}"
-            + $" tono {Mathf.Max(claridad.Tono, 0f) * 100f:F0} x{claridad.Ganancia:F1}{(conPocaLuz ? " +luz" : "")}";
+            + $" tono {Mathf.Max(claridad.Tono, 0f) * 100f:F0} x{claridad.Ganancia:F1}{(conPocaLuz ? " +luz" : "")}{(paron ? " parón" : "")}"
+            + (fuente.Error == "" ? "" : " · " + fuente.Error);
 
         /// <summary>Mensaje para el jugador mientras no haya imagen. "" si todo va bien.</summary>
         public string Aviso => Confirmada ? ""
@@ -109,23 +118,16 @@ namespace LightWars.AR
         public static CamaraTrasera Abrir(bool masDetalle)
         {
             var android = Application.platform == RuntimePlatform.Android;
-            var nombres = new List<string>();
-            var dispositivos = WebCamTexture.devices;
-            foreach (var dispositivo in dispositivos)
-            {
-                if (!dispositivo.isFrontFacing)
-                    nombres.Add(dispositivo.name);
-            }
-            // Si Unity no ve ninguna cámara, ni la de delante, queda la API antigua.
-            if (nombres.Count == 0 && android && dispositivos.Length == 0)
-                nombres.Add(Clasica);
-            if (nombres.Count == 0)
+            var ultima = Recordada(android, SystemInfo.systemMemorySize);
+            // Hasta preguntar a Unity qué cámaras hay puede parar el juego: si se empieza por la clásica, se deja para
+            // cuando haga falta.
+            var soloClasica = android && (ultima == "" || ultima.StartsWith(Clasica));
+            var intentos = Ordenar(soloClasica ? new List<string>() : DeUnity(), ultima, android);
+            if (intentos.Count == 0)
                 return null;
 
-            var ultima = PlayerPrefs.GetString(PrefUltima, "");
-            var intentos = Ordenar(nombres, ultima, android);
             // Nunca la primera vez: si fallara, el jugador empezaría la partida mirando una pantalla negra.
-            if (masDetalle && Clave(intentos[0]) == ultima && intentos[0].nombre != Clasica
+            if (masDetalle && Clave(intentos[0]) == ultima
                 && SystemInfo.systemMemorySize >= MemoriaParaDetalle && PlayerPrefs.GetInt(PrefDetalleFalla, 0) == 0)
             {
                 intentos.Insert(0, (intentos[0].nombre, Detallado));
@@ -134,27 +136,61 @@ namespace LightWars.AR
                 PlayerPrefs.Save();
             }
 
-            var camara = new CamaraTrasera(intentos);
+            var camara = new CamaraTrasera(intentos) { faltanLasDeUnity = soloClasica };
             camara.Encender();
             return camara;
         }
 
+        // Las cámaras traseras que ve Unity.
+        static List<string> DeUnity()
+        {
+            var nombres = new List<string>();
+            foreach (var dispositivo in WebCamTexture.devices)
+            {
+                if (!dispositivo.isFrontFacing)
+                    nombres.Add(dispositivo.name);
+            }
+            return nombres;
+        }
+
         /// <summary>
-        /// Primero la que funcionó la última vez; luego la normal y la API antigua, que es la más distinta;
-        /// y después los demás tamaños y cámaras.
+        /// La cámara que funcionó la última vez, o "". La de Unity puede congelar el juego, así que en Android solo se
+        /// recuerda si nunca lo hizo y además da más detalle o la clásica no sirve en este teléfono.
+        /// </summary>
+        public static string Recordada(bool android, int memoria)
+        {
+            var ultima = PlayerPrefs.GetString(PrefUltima, "");
+            if (!android || ultima.StartsWith(Clasica))
+                return ultima;
+            var sirve = PlayerPrefs.GetInt(PrefUnityFalla, 0) == 0
+                && (memoria >= MemoriaParaDetalle || PlayerPrefs.GetInt(PrefSinClasica, 0) == 1);
+            return sirve ? ultima : "";
+        }
+
+        /// <summary>
+        /// Primero la que funcionó la última vez; luego la API antigua, que nunca congela el juego;
+        /// y después las de Unity, con todos los tamaños.
         /// </summary>
         public static List<(string nombre, Vector2Int tamano)> Ordenar(List<string> nombres, string ultima, bool conClasica)
         {
-            var lista = new List<(string nombre, Vector2Int tamano)> { (nombres[0], Normal) };
+            var lista = new List<(string nombre, Vector2Int tamano)>();
+            void Anadir(string nombre, Vector2Int tamano)
+            {
+                if (!lista.Contains((nombre, tamano)))
+                    lista.Add((nombre, tamano));
+            }
+
             if (conClasica)
-                lista.Add((Clasica, Normal));
+            {
+                Anadir(Clasica, Normal);
+                Anadir(Clasica, Pequeno);
+            }
+            if (nombres.Count > 0)
+                Anadir(nombres[0], Normal);
             foreach (var tamano in new[] { Pequeno, Normal, Vector2Int.zero })
             {
                 foreach (var nombre in nombres)
-                {
-                    if (!lista.Contains((nombre, tamano)))
-                        lista.Add((nombre, tamano));
-                }
+                    Anadir(nombre, tamano);
             }
 
             var recordada = lista.FindIndex(i => Clave(i) == ultima);
@@ -169,6 +205,24 @@ namespace LightWars.AR
 
         /// <summary>Llamar en cada fotograma. Devuelve true si cambió de cámara y hay que usar la nueva Textura.</summary>
         public bool Vigilar()
+        {
+            try
+            {
+                return Revisar();
+            }
+            catch (Exception e)
+            {
+                // Un fallo de la cámara no puede dejar la pantalla negra para siempre: se sigue con otra manera.
+                Debug.LogException(e);
+                CerrarFuente();
+                fuente = new FuenteNula(e.Message);
+                Confirmada = false;
+                Reiniciar();
+                return true;
+            }
+        }
+
+        bool Revisar()
         {
             fuente.Actualizar();
             if (Confirmada)
@@ -228,19 +282,11 @@ namespace LightWars.AR
                 return Comparar();
 
             if (conPocaLuz ? claridad.Tono > TonoClaro : claridad.Tono < TonoOscuro)
-            {
                 PocaLuz(!conPocaLuz);
-                // A la clásica se le nota el cambio: hay que volver a medirla antes de compararla.
-                if (intentos[intento].nombre == Clasica)
-                {
-                    ajusteDesde = Time.unscaledTime;
-                    return false;
-                }
-            }
 
-            // La de Unity y la clásica piden la luz de maneras distintas. Las demás se parecen a una de ellas.
-            var otra = intentos.FindIndex(i => i.nombre == Clasica != (intentos[intento].nombre == Clasica));
-            if (!conPocaLuz || luzComparada || otra < 0 || claridad.Tono < TonoComparable)
+            // La clásica es la que puede dar tiempo a recoger luz. Si ya es la que se usa, no hay otra mejor que probar.
+            var clasica = intentos.FindIndex(EsClasica);
+            if (!conPocaLuz || luzComparada || clasica < 0 || EsClasica(intentos[intento]) || claridad.Tono < TonoComparable)
                 return false;
 
             // Se apunta antes de cambiar: si la otra cámara cerrara la app, no lo haría cada vez.
@@ -248,7 +294,7 @@ namespace LightWars.AR
             PlayerPrefs.SetInt(PrefLuzComparada, 1);
             PlayerPrefs.Save();
             anterior = (intento, claridad.Tono);
-            Cambiar(otra);
+            Cambiar(clasica);
             PocaLuz(true);
             return true;
         }
@@ -281,7 +327,7 @@ namespace LightWars.AR
 
         void Cambiar(int nuevo)
         {
-            fuente.Cerrar();
+            CerrarFuente();
             intento = nuevo;
             Confirmada = false;
             Encender();
@@ -297,7 +343,7 @@ namespace LightWars.AR
 
         public void Pausar() => fuente.Pausar();
         public void Reanudar() => fuente.Reanudar();
-        public void Cerrar() => fuente.Cerrar();
+        public void Cerrar() => CerrarFuente();
 
         void Confirmar()
         {
@@ -307,6 +353,8 @@ namespace LightWars.AR
             claridad.Olvidar();
             claridad.Medir(pixeles);
             tonoAntes = claridad.Tono;
+            if (!paron)
+                AnotarUnity(falla: false);
             // Mientras se compara no se sabe aún con cuál quedarse.
             if (anterior == null)
                 Recordar();
@@ -317,13 +365,31 @@ namespace LightWars.AR
             if (intentos[intento].tamano == Detallado)
                 PlayerPrefs.SetInt(PrefDetalleFalla, 0);
             else
+            {
                 PlayerPrefs.SetString(PrefUltima, Clave(intentos[intento]));
+                if (EsClasica(intentos[intento]))
+                    PlayerPrefs.SetInt(PrefSinClasica, 0);
+                else if (clasicaProbada)
+                    PlayerPrefs.SetInt(PrefSinClasica, 1);
+            }
             PlayerPrefs.Save();
         }
 
         void Siguiente()
         {
-            fuente.Cerrar();
+            CerrarFuente();
+            clasicaProbada |= EsClasica(intentos[intento]);
+            // Los demás tamaños de una cámara que congela el juego lo congelarían otra vez.
+            if (paron && !EsClasica(intentos[intento]) && intentos.Exists(EsClasica))
+            {
+                intentos.RemoveAll(i => !EsClasica(i));
+                (intento, probados, mejorLuz) = (intentos.Count - 1, -1, -1);
+            }
+            else if (faltanLasDeUnity && probados + 1 >= intentos.Count)
+            {
+                faltanLasDeUnity = false;
+                intentos.AddRange(Ordenar(DeUnity(), "", conClasica: false));
+            }
             if (++probados < intentos.Count)
             {
                 intento = (intento + 1) % intentos.Count;
@@ -343,7 +409,25 @@ namespace LightWars.AR
         void Encender()
         {
             var (nombre, tamano) = intentos[intento];
-            fuente = Crear(nombre, tamano);
+            // Se da por mala hasta ver que funciona, por si congela el juego y el jugador lo cierra a la fuerza.
+            if (!EsClasica(intentos[intento]))
+                AnotarUnity(falla: true);
+            var antes = Time.realtimeSinceStartup;
+            try
+            {
+                fuente = Crear(nombre, tamano);
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                fuente = new FuenteNula(e.Message);
+            }
+            paron = Time.realtimeSinceStartup - antes > SegundosDeParon;
+            Reiniciar();
+        }
+
+        void Reiniciar()
+        {
             luz = -1;
             fotogramaLeido = -1;
             // Cada cámara se abre como siempre; si le falta luz, se vuelve a pedir.
@@ -351,6 +435,33 @@ namespace LightWars.AR
             espera = conImagenDesde = 0f;
             proximaRevision = 0f;
         }
+
+        void CerrarFuente()
+        {
+            var antes = Time.realtimeSinceStartup;
+            try
+            {
+                fuente.Cerrar();
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+            }
+            paron |= Time.realtimeSinceStartup - antes > SegundosDeParon;
+            AnotarUnity(falla: paron);
+        }
+
+        // Solo se apunta cuando se está usando la de Unity.
+        void AnotarUnity(bool falla)
+        {
+            var valor = falla ? 1 : 0;
+            if (EsClasica(intentos[intento]) || PlayerPrefs.GetInt(PrefUnityFalla, 0) == valor)
+                return;
+            PlayerPrefs.SetInt(PrefUnityFalla, valor);
+            PlayerPrefs.Save();
+        }
+
+        static bool EsClasica((string nombre, Vector2Int tamano) i) => i.nombre == Clasica;
 
         static IFuenteCamara Crear(string nombre, Vector2Int tamano)
         {

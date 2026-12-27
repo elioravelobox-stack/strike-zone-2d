@@ -41,6 +41,8 @@ namespace LightWars.UI
             catch (Exception e)
             {
                 Debug.LogException(e);
+                if (grupo != null)
+                    avisar("Algo salió mal. Inténtalo otra vez.");
             }
             finally
             {

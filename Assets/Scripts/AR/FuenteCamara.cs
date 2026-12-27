@@ -23,6 +23,9 @@ namespace LightWars.AR
         /// <summary>True si la imagen cambió en este fotograma.</summary>
         bool HayNueva { get; }
 
+        /// <summary>Por qué no llega imagen, si se sabe, o "".</summary>
+        string Error { get; }
+
         /// <summary>Llamar una vez en cada fotograma.</summary>
         void Actualizar();
         void Copiar(Color32[] destino);
@@ -34,9 +37,31 @@ namespace LightWars.AR
         void Cerrar();
     }
 
+    /// <summary>Ocupa el sitio de una cámara que falló al abrirse o en marcha: nunca da imagen.</summary>
+    public sealed class FuenteNula : IFuenteCamara
+    {
+        public FuenteNula(string error) => Error = error;
+
+        public string Error { get; }
+        public Texture Textura => null;
+        public int Ancho => 0;
+        public int Alto => 0;
+        public int Giro => 0;
+        public bool EspejoVertical => false;
+        public bool HayNueva => false;
+
+        public void Actualizar() { }
+        public void Copiar(Color32[] destino) { }
+        public void PocaLuz(bool si) { }
+        public void Pausar() { }
+        public void Reanudar() { }
+        public void Cerrar() { }
+    }
+
     /// <summary>
     /// La cámara de Unity. Va bien en la mayoría de los teléfonos, pero la obliga a dar siempre las mismas imágenes
     /// por segundo: dentro de casa, las cámaras sencillas no tienen tiempo de recoger luz y se ven casi negras.
+    /// Además para el juego entero mientras la cámara no contesta: hasta 8 segundos al abrirla y 12 al cerrarla.
     /// </summary>
     public sealed class FuenteUnity : IFuenteCamara
     {
@@ -60,6 +85,7 @@ namespace LightWars.AR
         public int Alto => Lista ? video.height : 0;
         public bool EspejoVertical => video.videoVerticallyMirrored;
         public bool HayNueva => Lista && video.didUpdateThisFrame;
+        public string Error => "";
 
         // Se guarda cómo está puesta la cámara en el teléfono, y lo que gire la pantalla se descuenta aquí.
         public int Giro
@@ -98,7 +124,8 @@ namespace LightWars.AR
 
 #if UNITY_ANDROID && !UNITY_EDITOR
     /// <summary>
-    /// La API antigua de cámara de Android, con CamaraClasica.java, para cuando la de Unity da la imagen negra u oscura.
+    /// La API antigua de cámara de Android, con CamaraClasica.java. Trabaja en su propio hilo: si la cámara no contesta,
+    /// el juego sigue respondiendo.
     /// </summary>
     public sealed class FuenteAndroid : IFuenteCamara
     {
@@ -121,6 +148,7 @@ namespace LightWars.AR
         public int Giro { get; private set; }
         public bool EspejoVertical => false;
         public bool HayNueva { get; private set; }
+        public string Error => Ancho > 0 ? "" : camara.Call<string>("error");
 
         public void Actualizar()
         {

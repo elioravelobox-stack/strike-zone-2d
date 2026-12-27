@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using LightWars.Backend;
 using LightWars.Combate;
 using LightWars.Partida;
@@ -72,6 +73,25 @@ namespace LightWars.Mapas
                 return;
             }
 
+            try
+            {
+                await EntrarAsync(datos, ronda);
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                if (this == null || rondaAbierta != ronda)
+                    return;
+                if (jugador != null)
+                    jugador.Salir();
+                jugador = null;
+                hud.MostrarProblema("No se pudo abrir el mapa.\nSal y vuelve a entrar.\n\n"
+                    + $"{SystemInfo.deviceModel} · {Application.version}\n{e.Message}");
+            }
+        }
+
+        async Task EntrarAsync(DatosMapa datos, int ronda)
+        {
             var yo = sala.Yo;
             puesto = yo.puesto;
             caidas = VidasAlEmpezar - yo.vidas;

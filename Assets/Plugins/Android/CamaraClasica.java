@@ -14,8 +14,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Cámara trasera con la API antigua de Android, que admiten todos los teléfonos. La usa CamaraTrasera.cs
- * cuando la de Unity entrega la imagen negra u oscura. Unity recoge las imágenes con tomar().
+ * Cámara trasera con la API antigua de Android, que admiten todos los teléfonos. Trabaja en su propio hilo, así que
+ * nunca para el juego. Unity recoge las imágenes con tomar().
  */
 @SuppressWarnings("deprecation")
 public final class CamaraClasica implements Camera.PreviewCallback, Camera.ErrorCallback {
@@ -141,7 +141,8 @@ public final class CamaraClasica implements Camera.PreviewCallback, Camera.Error
             return;
         }
         try {
-            preparar();
+            // Si no se deja abrir con los ajustes de luz y enfoque, a mitad de los intentos se prueba sin ellos.
+            preparar(quedan > INTENTOS / 2);
             error = "";
         } catch (IOException | RuntimeException e) {
             error = String.valueOf(e.getMessage());
@@ -152,7 +153,7 @@ public final class CamaraClasica implements Camera.PreviewCallback, Camera.Error
         }
     }
 
-    private void preparar() throws IOException {
+    private void preparar(boolean conAjustes) throws IOException {
         int id = buscarTrasera();
         camara = Camera.open(id);
         camara.setErrorCallback(this);
@@ -161,8 +162,10 @@ public final class CamaraClasica implements Camera.PreviewCallback, Camera.Error
         Camera.Size tamano = elegirTamano(ajustes.getSupportedPreviewSizes());
         ajustes.setPreviewSize(tamano.width, tamano.height);
         ajustes.setPreviewFormat(ImageFormat.NV21);
-        elegirLuz(ajustes);
-        elegirEnfoque(ajustes);
+        if (conAjustes) {
+            elegirLuz(ajustes);
+            elegirEnfoque(ajustes);
+        }
         camara.setParameters(ajustes);
 
         fila = new int[tamano.width];

@@ -19,6 +19,7 @@ namespace LightWars.UI
     public sealed class PantallaCuentas : MonoBehaviour
     {
         const float SegundosEntreRefrescos = 5f;
+        const float SegundosParaAvisar = 3f;
         const float AnchoIzquierda = 860f;
         const float AnchoDerecha = 460f;
 
@@ -135,6 +136,8 @@ namespace LightWars.UI
         {
             if (sala.Sala != null)
                 await sala.SalirAsync();
+            // Sin sesión ya no se podría avisar, pero tampoco se espera para siempre.
+            await Task.WhenAny(sala.AvisoDeSalida, Task.Delay(TimeSpan.FromSeconds(SegundosParaAvisar)));
             await backend.Cuenta.CerrarSesionAsync();
             progreso.Olvidar();
             VestirSoldado();
@@ -232,8 +235,9 @@ namespace LightWars.UI
 
         Task CerrarARAsync()
         {
-            camaraAR.Cerrar();
+            // El menú vuelve antes que nada, por si la cámara tarda en cerrarse o falla.
             MostrarAR(false);
+            camaraAR.Cerrar();
             return Task.CompletedTask;
         }
 
@@ -257,10 +261,19 @@ namespace LightWars.UI
             texto.text = $"<size=48>{nombre}</size>\n<size=25>{detalle}</size>";
         }
 
-        Task CrearSalaRealAsync()
+        async Task CrearSalaRealAsync()
         {
-            pantallaSala.ElegirColorParaCrear();
-            return Task.CompletedTask;
+            if (await HayCamaraAsync())
+                pantallaSala.ElegirColorParaCrear();
+        }
+
+        // Se pide aquí y no al empezar: en plena partida, los demás ya estarían disparando.
+        async Task<bool> HayCamaraAsync()
+        {
+            if (await PermisoCamara.PedirAsync())
+                return true;
+            aviso.text = PermisoCamara.Aviso;
+            return false;
         }
 
         Task CrearSalaEnMapaAsync() => pantallaModo.AbrirAsync("¿En qué mapa van a jugar?", mapa => sala.CrearEnMapaAsync(mapa.Clave));
@@ -268,7 +281,10 @@ namespace LightWars.UI
         async Task UnirseAsync(string amigo, SalaAmigo destino)
         {
             if (!destino.EnMapa)
-                pantallaSala.ElegirColorParaUnirse(amigo, destino);
+            {
+                if (await HayCamaraAsync())
+                    pantallaSala.ElegirColorParaUnirse(amigo, destino);
+            }
             else if (CatalogoMapas.Buscar(destino.mapa) == null)
                 aviso.text = "Actualiza el juego para entrar en ese mapa.";
             else
@@ -282,14 +298,27 @@ namespace LightWars.UI
         {
             practica = gameObject.AddComponent<PracticaMapa>();
             menu.SetActive(false);
-            await practica.AbrirAsync(mapa, progreso.Personaje, progreso.Arma, new Color(0.85f, 0.15f, 0.15f), () =>
+            try
             {
-                practica.Cerrar();
-                Destroy(practica);
-                practica = null;
-                menu.SetActive(true);
-                return Task.CompletedTask;
-            });
+                await practica.AbrirAsync(mapa, progreso.Personaje, progreso.Arma, new Color(0.85f, 0.15f, 0.15f), () =>
+                {
+                    CerrarPractica();
+                    return Task.CompletedTask;
+                });
+            }
+            catch
+            {
+                CerrarPractica();
+                throw;
+            }
+        }
+
+        void CerrarPractica()
+        {
+            menu.SetActive(true);
+            practica.Cerrar();
+            Destroy(practica);
+            practica = null;
         }
 
         // --- Lista ------------------------------------------------------------

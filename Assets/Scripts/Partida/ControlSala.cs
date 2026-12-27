@@ -14,6 +14,7 @@ namespace LightWars.Partida
         const float SegundosJugando = 0.6f;
         const float SegundosEsperando = 1.5f;
         const float SegundosTrasError = 2f;
+        const int AvisosDeSalida = 5;
 
         BackendJuego backend;
         int pedido;
@@ -22,6 +23,7 @@ namespace LightWars.Partida
         float proximaConsulta;
         bool consultando;
         bool revisadaAlEntrar;
+        bool insistirEnSalir;
 
         /// <summary>Null cuando el jugador no está en ninguna sala.</summary>
         public EstadoSala Sala { get; private set; }
@@ -31,13 +33,24 @@ namespace LightWars.Partida
 
         public event Action AlCambiar;
 
+        /// <summary>Termina cuando el servidor sabe que el jugador salió, o cuando se deja de intentar.</summary>
+        public Task AvisoDeSalida { get; private set; } = Task.CompletedTask;
+
         public void Iniciar(BackendJuego backend) => this.backend = backend;
 
-        public Task CrearAsync(string color) => AplicarAsync(() => backend.Salas.CrearAsync(color));
-        public Task UnirseAsync(string salaId, string color) => AplicarAsync(() => backend.Salas.UnirseAsync(salaId, color));
+        public Task CrearAsync(string color) => EntrarAsync(() => backend.Salas.CrearAsync(color));
+        public Task UnirseAsync(string salaId, string color) => EntrarAsync(() => backend.Salas.UnirseAsync(salaId, color));
 
-        public Task CrearEnMapaAsync(string mapa) => AplicarAsync(() => backend.Salas.CrearEnMapaAsync(mapa));
-        public Task UnirseEnMapaAsync(string salaId) => AplicarAsync(() => backend.Salas.UnirseEnMapaAsync(salaId));
+        public Task CrearEnMapaAsync(string mapa) => EntrarAsync(() => backend.Salas.CrearEnMapaAsync(mapa));
+        public Task UnirseEnMapaAsync(string salaId) => EntrarAsync(() => backend.Salas.UnirseEnMapaAsync(salaId));
+
+        async Task EntrarAsync(Func<Task<EstadoSala>> peticion)
+        {
+            // Un aviso de salida que llegara tarde lo sacaría de la sala nueva.
+            insistirEnSalir = false;
+            await AvisoDeSalida;
+            await AplicarAsync(peticion);
+        }
 
         /// <summary>Colores que ya eligieron en la sala de un amigo. Null si ya no se puede entrar.</summary>
         public async Task<string[]> ColoresOcupadosAsync(string salaId)
@@ -52,11 +65,34 @@ namespace LightWars.Partida
         public Task ImpactarAsync(string victimaId, int impactos) =>
             AplicarAsync(() => backend.Salas.ImpactarAsync(victimaId, impactos));
 
-        public Task SalirAsync() => AplicarAsync(async () =>
+        /// <summary>Sale en el acto, con o sin conexión: al servidor se le avisa por detrás.</summary>
+        public Task SalirAsync()
         {
-            await backend.Salas.SalirAsync();
-            return null;
-        });
+            // Lo que ya estuviera pedido habla de la sala que se deja.
+            aplicado = ++pedido;
+            AvisoDeSalida = AvisarSalidaAsync();
+            Cambiar(null);
+            return Task.CompletedTask;
+        }
+
+        async Task AvisarSalidaAsync()
+        {
+            insistirEnSalir = true;
+            for (var i = 0; i < AvisosDeSalida && insistirEnSalir && backend.HaySesion; i++)
+            {
+                try
+                {
+                    await backend.Salas.SalirAsync();
+                    return;
+                }
+                catch (SupabaseError e)
+                {
+                    // Si no se entera, el servidor lo saca solo cuando deje de dar señales.
+                    Debug.LogWarning("Aviso de salida: " + e.Message);
+                    await Task.Delay(TimeSpan.FromSeconds(SegundosTrasError));
+                }
+            }
+        }
 
         void Update()
         {
@@ -105,7 +141,25 @@ namespace LightWars.Partida
             if (SinConexion == sinConexion)
                 return;
             SinConexion = sinConexion;
-            AlCambiar?.Invoke();
+            Avisar();
+        }
+
+        // Si una pantalla falla, las demás deben enterarse igual: si no, el jugador se queda encerrado en la partida.
+        void Avisar()
+        {
+            if (AlCambiar == null)
+                return;
+            foreach (var pantalla in AlCambiar.GetInvocationList())
+            {
+                try
+                {
+                    ((Action)pantalla)();
+                }
+                catch (Exception e)
+                {
+                    Debug.LogException(e);
+                }
+            }
         }
 
         // Las respuestas pueden llegar desordenadas: una vieja no debe pisar a una más nueva.
@@ -126,7 +180,7 @@ namespace LightWars.Partida
                 return;
             huella = nueva;
             Sala = estado;
-            AlCambiar?.Invoke();
+            Avisar();
         }
     }
 }

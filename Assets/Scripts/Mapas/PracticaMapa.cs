@@ -60,8 +60,11 @@ namespace LightWars.Mapas
             foreach (var paseante in paseantes)
                 Destroy(paseante.rival.gameObject);
             paseantes.Clear();
-            Destroy(hud.gameObject);
-            jugador.Salir();
+            // Si el mapa no llegó a abrirse, faltan.
+            if (hud != null)
+                Destroy(hud.gameObject);
+            if (jugador != null)
+                jugador.Salir();
             jugador = null;
             bajas = 0;
         }
