@@ -5,8 +5,9 @@ using UnityEngine;
 namespace LightWars.AR
 {
     /// <summary>
-    /// Abre la cámara trasera y comprueba que llega imagen. Algunos teléfonos, como varios Tecno, entregan
-    /// negro con ciertas cámaras o tamaños: se prueba otra manera de abrirla y se recuerda la que funciona.
+    /// Abre la cámara trasera y comprueba que llega imagen y que tiene luz. Algunos teléfonos, como varios Tecno,
+    /// entregan negro o casi negro con ciertas cámaras o tamaños: se prueba otra manera de abrirla y se recuerda
+    /// la mejor.
     /// </summary>
     public sealed class CamaraTrasera
     {
@@ -15,8 +16,9 @@ namespace LightWars.AR
 
         const string PrefUltima = "lightwars_camara";
         const string PrefDetalleFalla = "lightwars_camara_detalle_falla";
-        const float SegundosSinImagen = 2.5f;
-        const float SegundosEnNegro = 1.2f;
+        const string PrefLuzComparada = "lightwars_camara_luz_comparada";
+        const float SegundosSinImagen = 3.5f;
+        const float SegundosEnNegro = 2f;
         const float SegundosDeDescanso = 6f;
         const float SegundosEntreRevisiones = 0.2f;
 
@@ -26,6 +28,24 @@ namespace LightWars.AR
         // Una imagen de verdad, aunque sea de noche, tiene algo de luz y de ruido. El negro defectuoso no.
         const int LuzMinima = 3;
         const int ContrasteMinimo = 4;
+
+        // Tono medio por debajo del cual falta luz, y por encima del cual ya sobra.
+        const float TonoOscuro = 0.17f;
+        const float TonoClaro = 0.5f;
+        const float SegundosEntreMedidas = 0.5f;
+
+        // Lo que tarda una cámara recién abierta en acostumbrarse a la luz que hay.
+        const float SegundosDeAjuste = 1.8f;
+
+        // Algunas tardan más: mientras la imagen siga aclarándose se espera, pero no para siempre.
+        const float MaximoDeAjuste = 5f;
+        const float SubidaMinima = 1.08f;
+
+        // Cambiar de cámara solo merece la pena si se nota mucho: lo demás ya lo arregla Claridad.
+        const float MejoraMinima = 1.3f;
+
+        // Con menos, la cámara está tapada o no se ve nada, y comparar no dice cuál es mejor.
+        const float TonoComparable = 0.02f;
 
         // Procesar imágenes grandes pide un teléfono con memoria de sobra.
         const int MemoriaParaDetalle = 5000;
@@ -47,6 +67,18 @@ namespace LightWars.AR
         float proximaRevision;
         bool descansando;
 
+        readonly Claridad claridad = new();
+        float ajusteDesde;
+        float tonoAntes;
+        float proximaMedida;
+        float leidaEn;
+        int fotogramaLeido = -1;
+        bool conPocaLuz;
+        bool luzComparada = PlayerPrefs.GetInt(PrefLuzComparada, 0) == 1;
+
+        // La cámara que se dejó, y su tono, mientras se mira si otra recoge más luz.
+        (int intento, float tono)? anterior;
+
         /// <summary>True cuando ya se comprobó que la imagen es buena.</summary>
         public bool Confirmada { get; private set; }
 
@@ -56,13 +88,16 @@ namespace LightWars.AR
         public int Giro => fuente.Giro;
         public bool EspejoVertical => fuente.EspejoVertical;
         public bool HayNueva => fuente.HayNueva;
+        public Claridad Claridad => claridad;
 
         /// <summary>Texto corto para saber qué cámara se usa cuando algo falla.</summary>
         public string Descripcion => $"{SystemInfo.deviceModel} · Cámara {intento + 1}/{intentos.Count}"
-            + $" {(intentos[intento].nombre == Clasica ? "clásica " : "")}{Ancho}x{Alto} giro {Giro} luz {Mathf.Max(luz, 0)}";
+            + $" {(intentos[intento].nombre == Clasica ? "clásica " : "")}{Ancho}x{Alto} giro {Giro} luz {Mathf.Max(luz, 0)}"
+            + $" tono {Mathf.Max(claridad.Tono, 0f) * 100f:F0} x{claridad.Ganancia:F1}{(conPocaLuz ? " +luz" : "")}";
 
         /// <summary>Mensaje para el jugador mientras no haya imagen. "" si todo va bien.</summary>
         public string Aviso => Confirmada ? ""
+            : anterior != null ? "Buscando más luz para la cámara..."
             : descansando ? "La cámara no da imagen.\nApunta a un sitio con luz y destapa la cámara."
             : probados == 0 ? "Abriendo la cámara..."
             : $"Este teléfono tarda en dar imagen.\nProbando otra manera ({probados + 1} de {intentos.Count})...";
@@ -73,17 +108,22 @@ namespace LightWars.AR
         /// <param name="masDetalle">Usa Full HD si este teléfono ya funcionó antes y tiene memoria de sobra.</param>
         public static CamaraTrasera Abrir(bool masDetalle)
         {
+            var android = Application.platform == RuntimePlatform.Android;
             var nombres = new List<string>();
-            foreach (var dispositivo in WebCamTexture.devices)
+            var dispositivos = WebCamTexture.devices;
+            foreach (var dispositivo in dispositivos)
             {
                 if (!dispositivo.isFrontFacing)
                     nombres.Add(dispositivo.name);
             }
+            // Si Unity no ve ninguna cámara, ni la de delante, queda la API antigua.
+            if (nombres.Count == 0 && android && dispositivos.Length == 0)
+                nombres.Add(Clasica);
             if (nombres.Count == 0)
                 return null;
 
             var ultima = PlayerPrefs.GetString(PrefUltima, "");
-            var intentos = Ordenar(nombres, ultima, Application.platform == RuntimePlatform.Android);
+            var intentos = Ordenar(nombres, ultima, android);
             // Nunca la primera vez: si fallara, el jugador empezaría la partida mirando una pantalla negra.
             if (masDetalle && Clave(intentos[0]) == ultima && intentos[0].nombre != Clasica
                 && SystemInfo.systemMemorySize >= MemoriaParaDetalle && PlayerPrefs.GetInt(PrefDetalleFalla, 0) == 0)
@@ -132,7 +172,7 @@ namespace LightWars.AR
         {
             fuente.Actualizar();
             if (Confirmada)
-                return false;
+                return VigilarLuz();
 
             espera += Mathf.Min(Time.unscaledDeltaTime, MaximoPorFotograma);
             if (Time.unscaledTime < proximaRevision)
@@ -158,8 +198,93 @@ namespace LightWars.AR
                 return false;
 
             Debug.LogWarning("Cámara sin imagen: " + Descripcion);
-            Siguiente();
+            if (anterior != null)
+                Volver();
+            else
+                Siguiente();
             return true;
+        }
+
+        // Aclara la imagen y, si la cámara recoge poca luz, prueba una vez en cada teléfono si la otra recoge más.
+        bool VigilarLuz()
+        {
+            claridad.Actualizar(Time.unscaledDeltaTime);
+            if (Time.unscaledTime < proximaMedida)
+                return false;
+            proximaMedida = Time.unscaledTime + SegundosEntreMedidas;
+            // El detector ya copia la imagen varias veces por segundo: si hay una reciente, vale esa.
+            if (Time.unscaledTime > leidaEn + SegundosEntreMedidas && !LeerPixeles())
+                return false;
+            luz = Luz(pixeles);
+            claridad.Medir(pixeles);
+
+            // Juzgarla antes de tiempo dejaría al teléfono para siempre con la peor de las dos.
+            var sigueSubiendo = claridad.Tono > tonoAntes * SubidaMinima;
+            tonoAntes = claridad.Tono;
+            var ajuste = Time.unscaledTime - ajusteDesde;
+            if (ajuste < SegundosDeAjuste || sigueSubiendo && ajuste < MaximoDeAjuste)
+                return false;
+            if (anterior != null)
+                return Comparar();
+
+            if (conPocaLuz ? claridad.Tono > TonoClaro : claridad.Tono < TonoOscuro)
+            {
+                PocaLuz(!conPocaLuz);
+                // A la clásica se le nota el cambio: hay que volver a medirla antes de compararla.
+                if (intentos[intento].nombre == Clasica)
+                {
+                    ajusteDesde = Time.unscaledTime;
+                    return false;
+                }
+            }
+
+            // La de Unity y la clásica piden la luz de maneras distintas. Las demás se parecen a una de ellas.
+            var otra = intentos.FindIndex(i => i.nombre == Clasica != (intentos[intento].nombre == Clasica));
+            if (!conPocaLuz || luzComparada || otra < 0 || claridad.Tono < TonoComparable)
+                return false;
+
+            // Se apunta antes de cambiar: si la otra cámara cerrara la app, no lo haría cada vez.
+            luzComparada = true;
+            PlayerPrefs.SetInt(PrefLuzComparada, 1);
+            PlayerPrefs.Save();
+            anterior = (intento, claridad.Tono);
+            Cambiar(otra);
+            PocaLuz(true);
+            return true;
+        }
+
+        // Se queda con la cámara que se está probando solo si recoge bastante más luz que la de antes.
+        bool Comparar()
+        {
+            if (claridad.Tono < anterior.Value.tono * MejoraMinima)
+            {
+                Volver();
+                return true;
+            }
+            anterior = null;
+            Recordar();
+            return false;
+        }
+
+        void PocaLuz(bool si)
+        {
+            conPocaLuz = si;
+            fuente.PocaLuz(si);
+        }
+
+        void Volver()
+        {
+            var (deAntes, _) = anterior.Value;
+            anterior = null;
+            Cambiar(deAntes);
+        }
+
+        void Cambiar(int nuevo)
+        {
+            fuente.Cerrar();
+            intento = nuevo;
+            Confirmada = false;
+            Encender();
         }
 
         /// <summary>Copia la imagen actual. Devuelve false si aún no ha llegado ninguna.</summary>
@@ -177,6 +302,18 @@ namespace LightWars.AR
         void Confirmar()
         {
             Confirmada = true;
+            ajusteDesde = Time.unscaledTime;
+            proximaMedida = ajusteDesde + SegundosEntreMedidas;
+            claridad.Olvidar();
+            claridad.Medir(pixeles);
+            tonoAntes = claridad.Tono;
+            // Mientras se compara no se sabe aún con cuál quedarse.
+            if (anterior == null)
+                Recordar();
+        }
+
+        void Recordar()
+        {
             if (intentos[intento].tamano == Detallado)
                 PlayerPrefs.SetInt(PrefDetalleFalla, 0);
             else
@@ -208,6 +345,9 @@ namespace LightWars.AR
             var (nombre, tamano) = intentos[intento];
             fuente = Crear(nombre, tamano);
             luz = -1;
+            fotogramaLeido = -1;
+            // Cada cámara se abre como siempre; si le falta luz, se vuelve a pedir.
+            conPocaLuz = false;
             espera = conImagenDesde = 0f;
             proximaRevision = 0f;
         }
@@ -226,9 +366,14 @@ namespace LightWars.AR
             var total = fuente.Ancho * fuente.Alto;
             if (total == 0)
                 return false;
+            // En un mismo fotograma la piden el detector, el seguimiento y el brillo.
+            if (fotogramaLeido == Time.frameCount)
+                return true;
             if (pixeles == null || pixeles.Length != total)
                 pixeles = new Color32[total];
             fuente.Copiar(pixeles);
+            leidaEn = Time.unscaledTime;
+            fotogramaLeido = Time.frameCount;
             return true;
         }
 

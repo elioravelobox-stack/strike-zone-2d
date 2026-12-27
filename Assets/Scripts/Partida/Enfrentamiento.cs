@@ -83,8 +83,9 @@ namespace LightWars.Partida
             hudArma = new GameObject("HudCombate").AddComponent<HudCombate>();
             hudArma.MostrarArma(arma.Datos.Nombre);
             hudArma.AlRecargar = arma.Recargar;
+            hudArma.PonerBrillo(camara.NivelDeBrillo, camara.SubirBrillo);
             buscador = gameObject.AddComponent<BuscadorRival>();
-            buscador.Iniciar(crearDetector(), camara.FotografiarCentro, () => sala.Sala, sala.YoId);
+            buscador.Iniciar(crearDetector(), camara.FotografiarCentro, camara.MedirMovimiento, () => sala.Sala, sala.YoId);
         }
 
         void SoltarArma()

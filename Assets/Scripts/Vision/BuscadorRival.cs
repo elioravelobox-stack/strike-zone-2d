@@ -12,14 +12,19 @@ namespace LightWars.Vision
     /// </summary>
     public sealed class BuscadorRival : MonoBehaviour
     {
-        // Lo que sigue contando un acierto si en el siguiente análisis no se ve al rival, por ejemplo al moverse.
-        const float SegundosMinimosValido = 0.6f;
+        // Medir el movimiento en cada fotograma sería mucho trabajo para un teléfono sencillo.
+        const float SegundosEntreMovimientos = 0.1f;
 
         // Parte del parecido que se conserva de un análisis al siguiente, para que el nombre no salte de uno a otro.
         const float Memoria = 0.5f;
 
         // Cuánto más debe parecerse a un eliminado que a cualquier vivo para no contar el disparo.
         const float VentajaDeEliminado = 2f;
+
+        // Con menos, la ropa no tiene nada que ver con el color que eligió ese jugador. Y si hay que aclarar la imagen
+        // más que esto, está tan oscura que el color no dice nada.
+        const float ParecidoMinimo = 0.06f;
+        const float AclaradoSinColor = 5.5f;
 
         static readonly float[] Ampliaciones = { 1f, 2f, 4f };
 
@@ -32,17 +37,19 @@ namespace LightWars.Vision
 
         readonly Color32[] imagen = new Color32[DetectorPersonas.Lado * DetectorPersonas.Lado];
         readonly Dictionary<string, float> parecidos = new();
+        readonly PersonaEnMira mira = new();
         IDetectorPersonas detector;
         Func<Color32[], float, bool> fotografiar;
+        Func<Vector2?> medirMovimiento;
         Func<EstadoSala> leerSala;
         string yoId;
         string rivalId;
-        float validoHasta;
+        float proximoMovimiento;
         int nivel;
         bool ocupado;
 
         /// <summary>Id del rival vivo que está en la mira, o null.</summary>
-        public string RivalId => Time.unscaledTime < validoHasta ? rivalId : null;
+        public string RivalId => mira.Hay(Time.unscaledTime) ? rivalId : null;
 
         /// <summary>Cuánto tardó el último análisis, para saber si el teléfono va sobrado.</summary>
         public int Milisegundos { get; private set; }
@@ -51,19 +58,32 @@ namespace LightWars.Vision
         public float Ampliacion => Ampliaciones[nivel];
 
         /// <param name="fotografiar">Copia el centro de la cámara con esa ampliación. Devuelve false si aún no hay imagen.</param>
+        /// <param name="medirMovimiento">Cuánto se movió la imagen desde la última llamada, en partes del cuadrado
+        /// central, o null si no se sabe.</param>
         public void Iniciar(IDetectorPersonas detector, Func<Color32[], float, bool> fotografiar,
-            Func<EstadoSala> leerSala, string yoId)
+            Func<Vector2?> medirMovimiento, Func<EstadoSala> leerSala, string yoId)
         {
             this.detector = detector;
             this.fotografiar = fotografiar;
+            this.medirMovimiento = medirMovimiento;
             this.leerSala = leerSala;
             this.yoId = yoId;
         }
 
         void Update()
         {
-            if (!ocupado && detector != null)
+            if (detector == null)
+                return;
+            if (Time.unscaledTime >= proximoMovimiento)
+                Seguir();
+            if (!ocupado)
                 Buscar();
+        }
+
+        void Seguir()
+        {
+            proximoMovimiento = Time.unscaledTime + SegundosEntreMovimientos;
+            mira.Mover(medirMovimiento(), Time.unscaledTime);
         }
 
         async void Buscar()
@@ -71,32 +91,33 @@ namespace LightWars.Vision
             ocupado = true;
             try
             {
-                if (!fotografiar(imagen, Ampliacion))
+                var ampliacion = Ampliacion;
+                if (!fotografiar(imagen, ampliacion))
                     return;
+                Seguir();
+                mira.Fotografiar();
 
                 var inicio = Time.unscaledTime;
-                var persona = await detector.BuscarEnCentroAsync(imagen, MargenDePulso * Ampliacion);
+                var persona = await detector.BuscarEnCentroAsync(imagen, MargenDePulso * ampliacion);
                 if (this == null)
                     return;
                 var duracion = Time.unscaledTime - inicio;
                 Milisegundos = Mathf.RoundToInt(duracion * 1000f);
-                nivel = SiguienteNivel(nivel, persona?.height / DetectorPersonas.Lado);
+                nivel = SiguienteNivel(nivel, persona?.caja.height / DetectorPersonas.Lado);
 
                 if (persona == null)
                 {
                     parecidos.Clear();
+                    mira.NoVer(Time.unscaledTime);
                     return;
                 }
-                var rival = Reconocer(imagen, persona.Value, leerSala(), yoId, parecidos);
+                var (caja, confianza) = persona.Value;
+                var rival = Reconocer(imagen, caja, leerSala(), yoId, parecidos);
                 if (rival == null)
-                {
-                    validoHasta = 0f;
-                    return;
-                }
-
-                rivalId = rival.id;
-                // En teléfonos lentos el acierto dura hasta que llegue el siguiente análisis.
-                validoHasta = Time.unscaledTime + Mathf.Max(SegundosMinimosValido, duracion * 2f);
+                    mira.Olvidar();
+                else if (mira.Ver(caja, confianza, DetectorPersonas.Lado, ampliacion,
+                    VaDeSuColor(imagen, caja, rival), duracion, Time.unscaledTime))
+                    rivalId = rival.id;
             }
             catch (Exception e)
             {
@@ -146,10 +167,7 @@ namespace LightWars.Vision
             if (rivales.Length == 1)
                 return rivales[0].Vivo ? rivales[0] : null;
 
-            // Pecho: el centro del recuadro, por debajo de la cabeza y por encima de la cintura.
-            var pecho = new RectInt(
-                (int)(persona.x + persona.width * 0.3f), (int)(persona.y + persona.height * 0.22f),
-                Mathf.Max((int)(persona.width * 0.4f), 2), Mathf.Max((int)(persona.height * 0.25f), 2));
+            var pecho = Pecho(persona);
             var luz = Recorte.CorregirLuz(imagen);
 
             JugadorSala vivo = null;
@@ -172,5 +190,15 @@ namespace LightWars.Vision
             }
             return deEliminado > deVivo * VentajaDeEliminado ? null : vivo;
         }
+
+        /// <summary>False si se ve bien el color y no es el suyo: quizá no es una persona, o es otra.</summary>
+        public static bool VaDeSuColor(Color32[] imagen, Rect persona, JugadorSala rival) =>
+            Recorte.Aclarado(imagen) > AclaradoSinColor || ColorRopa.Buscar(rival.color)
+                .Parecido(imagen, DetectorPersonas.Lado, Pecho(persona), Recorte.CorregirLuz(imagen)) >= ParecidoMinimo;
+
+        // El centro del recuadro, por debajo de la cabeza y por encima de la cintura.
+        static RectInt Pecho(Rect persona) => new(
+            (int)(persona.x + persona.width * 0.3f), (int)(persona.y + persona.height * 0.22f),
+            Mathf.Max((int)(persona.width * 0.4f), 2), Mathf.Max((int)(persona.height * 0.25f), 2));
     }
 }

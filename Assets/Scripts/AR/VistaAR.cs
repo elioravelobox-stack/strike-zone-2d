@@ -57,6 +57,9 @@ namespace LightWars.AR
                 ? origenAR.GetComponentInChildren<Camera>()
                 : camaraSimple.GetComponent<Camera>();
             combate.Iniciar(camara, MaterialBase, arma, alDerribar);
+            // ARCore ya ajusta la luz por su cuenta.
+            if (!usaARCore.Value)
+                combate.PonerBrillo(camaraSimple.NivelDeBrillo, camaraSimple.SubirBrillo);
             return null;
         }
 

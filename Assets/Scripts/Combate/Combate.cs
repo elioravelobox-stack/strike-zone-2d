@@ -50,6 +50,9 @@ namespace LightWars.Combate
             StartCoroutine(Repartir());
         }
 
+        /// <summary>Añade el botón de brillo de la cámara. Al pulsarlo se muestra lo que devuelva <paramref name="subir"/>.</summary>
+        public void PonerBrillo(string nivel, System.Func<string> subir) => hud.PonerBrillo(nivel, subir);
+
         public void Detener()
         {
             StopAllCoroutines();

@@ -26,12 +26,18 @@ namespace LightWars.AR
         /// <summary>Llamar una vez en cada fotograma.</summary>
         void Actualizar();
         void Copiar(Color32[] destino);
+
+        /// <summary>Pide dejar entrar más luz, aunque la imagen vaya menos fluida. No todas las cámaras pueden.</summary>
+        void PocaLuz(bool si);
         void Pausar();
         void Reanudar();
         void Cerrar();
     }
 
-    /// <summary>La cámara de Unity. Va bien en la mayoría de los teléfonos.</summary>
+    /// <summary>
+    /// La cámara de Unity. Va bien en la mayoría de los teléfonos, pero la obliga a dar siempre las mismas imágenes
+    /// por segundo: dentro de casa, las cámaras sencillas no tienen tiempo de recoger luz y se ven casi negras.
+    /// </summary>
     public sealed class FuenteUnity : IFuenteCamara
     {
         readonly WebCamTexture video;
@@ -79,6 +85,7 @@ namespace LightWars.AR
 
         public void Actualizar() { }
         public void Copiar(Color32[] destino) => video.GetPixels32(destino);
+        public void PocaLuz(bool si) { }
         public void Pausar() { }
         public void Reanudar() => video.Play();
 
@@ -91,7 +98,7 @@ namespace LightWars.AR
 
 #if UNITY_ANDROID && !UNITY_EDITOR
     /// <summary>
-    /// La API antigua de cámara de Android, con CamaraClasica.java, para los teléfonos en los que la de Unity da negro.
+    /// La API antigua de cámara de Android, con CamaraClasica.java, para cuando la de Unity da la imagen negra u oscura.
     /// </summary>
     public sealed class FuenteAndroid : IFuenteCamara
     {
@@ -144,6 +151,7 @@ namespace LightWars.AR
         }
 
         public void Copiar(Color32[] destino) => imagenes[ultima].Reinterpret<Color32>(1).CopyTo(destino);
+        public void PocaLuz(bool si) => camara.Call("pocaLuz", si);
 
         // Android quita la cámara a las apps que no se ven.
         public void Pausar() => camara.Call("cerrar");

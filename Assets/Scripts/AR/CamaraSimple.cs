@@ -13,6 +13,7 @@ namespace LightWars.AR
     [RequireComponent(typeof(Camera))]
     public sealed class CamaraSimple : MonoBehaviour
     {
+        static readonly int Ganancia = Shader.PropertyToID("_Ganancia");
         const float Suavizado = 20f;
         const float GradosPorPantalla = 90f;
 
@@ -21,9 +22,11 @@ namespace LightWars.AR
 
         Camera camara;
         RawImage fondo;
+        Material aclarado;
         CamaraTrasera trasera;
         readonly ComprobadorSensor comprobador = new();
         readonly GiroPorImagen giro = new();
+        readonly MovimientoImagen movimiento = new();
         float rumboSensor;
         bool seguirGiro;
         bool encendida;
@@ -37,6 +40,15 @@ namespace LightWars.AR
 
         /// <summary>True si el teléfono no tiene un sensor de giro que funcione y se usa la imagen.</summary>
         public bool GiraConImagen { get; private set; }
+
+        /// <summary>Pasa al siguiente nivel de brillo. Devuelve lo que debe decir el botón.</summary>
+        public string SubirBrillo()
+        {
+            trasera.Claridad.SubirNivel();
+            return NivelDeBrillo;
+        }
+
+        public string NivelDeBrillo => trasera.Claridad.NombreNivel;
 
         void Awake()
         {
@@ -60,6 +72,7 @@ namespace LightWars.AR
 
             fondo.texture = trasera.Textura;
             this.seguirGiro = seguirGiro;
+            movimiento.Reiniciar();
             if (seguirGiro)
                 EncenderSensores();
             else
@@ -102,6 +115,18 @@ namespace LightWars.AR
             Recorte.CuadrarCentro(pixeles, trasera.Ancho, trasera.Alto, trasera.Giro,
                 trasera.EspejoVertical, destino, DetectorPersonas.Lado, zoom, promediar: true);
             return true;
+        }
+
+        /// <summary>
+        /// Cuánto se movió la imagen desde la última llamada, en partes del cuadrado central: positivo a la derecha
+        /// o hacia arriba. Null si no se pudo saber.
+        /// </summary>
+        public Vector2? MedirMovimiento()
+        {
+            if (!encendida || !trasera.Confirmada || !trasera.Leer(out var pixeles))
+                return null;
+            return movimiento.Medir(pixeles, trasera.Ancho, trasera.Alto, trasera.Giro, trasera.EspejoVertical,
+                out var avance) ? avance : null;
         }
 
         void OnApplicationPause(bool enPausa)
@@ -197,6 +222,7 @@ namespace LightWars.AR
             AjustarCampo();
             fondo.texture = trasera.Textura;
             fondo.enabled = trasera.Ancho > 0;
+            aclarado.SetFloat(Ganancia, trasera.Claridad.Ganancia);
             if (!fondo.enabled)
                 return;
 
@@ -235,6 +261,7 @@ namespace LightWars.AR
             fondo = new GameObject("Video", typeof(RawImage)).GetComponent<RawImage>();
             fondo.transform.SetParent(lienzo.transform, false);
             fondo.raycastTarget = false;
+            fondo.material = aclarado = new Material(Resources.Load<Shader>("AclararCamara"));
             fondo.enabled = false;
         }
     }

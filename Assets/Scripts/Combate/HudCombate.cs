@@ -44,6 +44,19 @@ namespace LightWars.Combate
 
         public void MostrarArma(string nombre) => nombreArma.text = nombre;
 
+        /// <summary>Botón para ver la cámara más clara. Al pulsarlo se muestra lo que devuelva <paramref name="subir"/>.</summary>
+        public void PonerBrillo(string nivel, Func<string> subir)
+        {
+            var circulo = BotonRedondo.Crear(zona, "BRILLO", "brillo", 140f);
+            var rect = circulo.rectTransform;
+            // A la derecha del botón de salir.
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 1f);
+            rect.anchoredPosition = new Vector2(200f, -36f);
+            var etiqueta = circulo.GetComponentInChildren<Text>();
+            etiqueta.text = nivel;
+            circulo.gameObject.AddComponent<BotonMantener>().AlPulsar = () => etiqueta.text = subir();
+        }
+
         /// <summary>Consejo para el jugador en la parte alta. "" para quitarlo.</summary>
         public void MostrarAyuda(string texto) => ayuda.text = texto;
 

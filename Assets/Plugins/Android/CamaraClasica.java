@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Cámara trasera con la API antigua de Android, que admiten todos los teléfonos. La usa CamaraTrasera.cs
- * cuando la de Unity entrega la imagen en negro. Unity recoge las imágenes con tomar().
+ * cuando la de Unity entrega la imagen negra u oscura. Unity recoge las imágenes con tomar().
  */
 @SuppressWarnings("deprecation")
 public final class CamaraClasica implements Camera.PreviewCallback, Camera.ErrorCallback {
@@ -48,6 +48,7 @@ public final class CamaraClasica implements Camera.PreviewCallback, Camera.Error
     private volatile int alto;
     private volatile int orientacion;
     private volatile String error = "";
+    private boolean conPocaLuz;
 
     public CamaraClasica(Activity actividad, int ancho, int alto) {
         this.actividad = actividad;
@@ -75,6 +76,24 @@ public final class CamaraClasica implements Camera.PreviewCallback, Camera.Error
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    /** Deja entrar más luz, aunque la imagen vaya menos fluida, o vuelve a lo normal. */
+    public void pocaLuz(boolean si) {
+        cola.post(() -> {
+            conPocaLuz = si;
+            if (camara == null) {
+                return;
+            }
+            try {
+                Camera.Parameters ajustes = camara.getParameters();
+                elegirLuz(ajustes);
+                camara.setParameters(ajustes);
+            } catch (RuntimeException e) {
+                // Este teléfono no deja cambiarlo con la cámara en marcha: sigue como estaba.
+                error = String.valueOf(e.getMessage());
+            }
+        });
     }
 
     public void terminar() {
@@ -142,7 +161,7 @@ public final class CamaraClasica implements Camera.PreviewCallback, Camera.Error
         Camera.Size tamano = elegirTamano(ajustes.getSupportedPreviewSizes());
         ajustes.setPreviewSize(tamano.width, tamano.height);
         ajustes.setPreviewFormat(ImageFormat.NV21);
-        elegirVelocidad(ajustes);
+        elegirLuz(ajustes);
         elegirEnfoque(ajustes);
         camara.setParameters(ajustes);
 
@@ -189,16 +208,35 @@ public final class CamaraClasica implements Camera.PreviewCallback, Camera.Error
         return mejor;
     }
 
-    // Hasta 30 imágenes por segundo, y con poca luz las menos posibles: así la cámara tiene tiempo de ver.
-    private static void elegirVelocidad(Camera.Parameters ajustes) {
+    private void elegirLuz(Camera.Parameters ajustes) {
+        elegirVelocidad(ajustes, conPocaLuz);
+        // Un punto más de exposición, si el teléfono lo admite.
+        int maximo = ajustes.getMaxExposureCompensation();
+        if (maximo > 0) {
+            int pasos = conPocaLuz ? Math.round(1f / ajustes.getExposureCompensationStep()) : 0;
+            ajustes.setExposureCompensation(Math.min(pasos, maximo));
+        }
+    }
+
+    // Hasta 30 imágenes por segundo, y las menos posibles cuando falta luz: así la cámara tiene tiempo de recogerla.
+    // Con poca luz se prefieren las velocidades que bajan más, aunque nunca pasen de 15.
+    private static void elegirVelocidad(Camera.Parameters ajustes, boolean conPocaLuz) {
+        List<int[]> rangos = ajustes.getSupportedPreviewFpsRange();
+        if (rangos == null) {
+            return;
+        }
         int[] mejor = null;
-        for (int[] rango : ajustes.getSupportedPreviewFpsRange()) {
+        for (int[] rango : rangos) {
             int minimo = rango[Camera.Parameters.PREVIEW_FPS_MIN_INDEX];
             int maximo = rango[Camera.Parameters.PREVIEW_FPS_MAX_INDEX];
-            if (maximo > 30000) {
+            if (maximo > 30000 || (conPocaLuz && maximo < 14000)) {
                 continue;
             }
-            if (mejor == null || maximo > mejor[1] || (maximo == mejor[1] && minimo < mejor[0])) {
+            boolean gana = mejor == null
+                || (conPocaLuz
+                    ? minimo < mejor[0] || (minimo == mejor[0] && maximo > mejor[1])
+                    : maximo > mejor[1] || (maximo == mejor[1] && minimo < mejor[0]));
+            if (gana) {
                 mejor = new int[] {minimo, maximo};
             }
         }

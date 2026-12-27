@@ -7,7 +7,8 @@ escopeta  "Shotgun" (Remington 870):                 https://opengameart.org/con
 rifle     "Various Small Arms" (G3A3):               https://opengameart.org/content/various-small-arms-assault-rifles-sniper-pistol
 
 Cambios: la uzi, la escopeta y el rifle no traían pintura; se les hizo aquí, con sombras y desgaste.
-A la AK se le oscureció la madera. fogonazo.png se creó para el juego.
+Cada arma está pintada de un color para distinguirla de un vistazo: rifle verde militar, uzi plateada,
+escopeta de madera clara, ak47 negra con madera rojiza y m4 color arena. fogonazo.png se creó para el juego.
 
 *_color: color.  *_metal: metal en RGB y brillo en el canal alfa.  *_relieve: relieve.
 Los materiales (.mat) y los prefabs de Assets/Resources/Armas los crea el menú LightWars > Preparar armas.

@@ -22,6 +22,8 @@ namespace LightWars.Vision
 
         // Una pared lisa o la oscuridad no tienen detalles que seguir.
         const float DetalleMinimo = 2f;
+        const float BrilloNormal = 60f;
+        const float RefuerzoMaximo = 6f;
         const float ParecidoExigido = 0.65f;
         const float ParecidoParaSeguir = 0.45f;
 
@@ -208,11 +210,13 @@ namespace LightWars.Vision
             }
 
             // La cámara aclara y oscurece sola: se quita el brillo medio para no confundirlo con movimiento.
+            // Y con poca luz los detalles son los mismos, pero más débiles: se refuerzan.
+            var refuerzo = Mathf.Clamp(BrilloNormal / Mathf.Max(Media(actual[Niveles - 1]), 1f), 1f, RefuerzoMaximo);
             foreach (var nivel in actual)
             {
                 var media = Media(nivel);
                 for (var i = 0; i < nivel.Length; i++)
-                    nivel[i] -= media;
+                    nivel[i] = (nivel[i] - media) * refuerzo;
             }
         }
 

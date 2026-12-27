@@ -8,9 +8,12 @@ namespace LightWars.Vision
     /// <summary>Encuentra a la persona que está en el centro de una imagen cuadrada.</summary>
     public interface IDetectorPersonas : IDisposable
     {
-        /// <summary>Recuadro en píxeles, con el origen arriba a la izquierda, o null si no hay nadie en el centro.</summary>
+        /// <summary>
+        /// Recuadro en píxeles, con el origen arriba a la izquierda, y lo seguro que está el detector, de 0 a 1.
+        /// Null si no hay nadie en el centro.
+        /// </summary>
         /// <param name="margen">Píxeles que puede fallar la puntería a los lados del cuerpo.</param>
-        Task<Rect?> BuscarEnCentroAsync(Color32[] imagen, float margen);
+        Task<(Rect caja, float confianza)?> BuscarEnCentroAsync(Color32[] imagen, float margen);
     }
 
     /// <summary>Detector YOLOX-nano dentro del teléfono: las imágenes no salen de él.</summary>
@@ -29,7 +32,7 @@ namespace LightWars.Vision
             trabajador = new Worker(modelo, BackendType.CPU);
         }
 
-        public async Task<Rect?> BuscarEnCentroAsync(Color32[] imagen, float margen)
+        public async Task<(Rect caja, float confianza)?> BuscarEnCentroAsync(Color32[] imagen, float margen)
         {
             using var salida = await AnalizarAsync(imagen);
             return LectorYolox.PersonaEnCentro(salida.AsReadOnlySpan(), Lado, margen);
