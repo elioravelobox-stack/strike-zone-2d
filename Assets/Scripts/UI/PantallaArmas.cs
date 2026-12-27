@@ -1,4 +1,3 @@
-using System;
 using System.Threading.Tasks;
 using LightWars.Backend;
 using LightWars.Combate;
@@ -9,25 +8,21 @@ using static LightWars.UI.ConstructorUI;
 
 namespace LightWars.UI
 {
-    /// <summary>Lista de armas: qué falta para ganar cada una y cuál llevar. También avisa de las nuevas.</summary>
+    /// <summary>Lista de armas: qué falta para ganar cada una y cuál llevar.</summary>
     public sealed class PantallaArmas : MonoBehaviour
     {
-        const float SegundosDePremio = 5f;
         const float AnchoLista = 1000f;
 
-        ControlArmas armas;
+        ControlProgreso progreso;
         ConstructorUI ui;
         GameObject panel;
         Transform contenido;
         FiguraSoldado figura;
         Text aviso;
-        GameObject cartelPremio;
-        Text textoPremio;
-        float finPremio;
 
-        public void Construir(Transform lienzo, ControlArmas armas, ControlSala sala)
+        public void Construir(Transform lienzo, ControlProgreso progreso, ControlSala sala)
         {
-            this.armas = armas;
+            this.progreso = progreso;
 
             panel = new GameObject("Armas", typeof(Image), typeof(CanvasGroup));
             panel.GetComponent<Image>().color = Fondo;
@@ -45,7 +40,7 @@ namespace LightWars.UI
             FijarAncho(raiz, AnchoLista);
             raiz.GetComponent<LayoutElement>().flexibleHeight = 1;
             ui.Texto(raiz.transform, "Armas", 60, Color.white, 90, FontStyle.Bold);
-            ui.Texto(raiz.transform, "Cada arma trae su operador. Cumple logros para ganarlos.", 34, Color.white, 60);
+            ui.Texto(raiz.transform, "Cumple logros para ganarlas. Sirven con cualquier personaje.", 34, Color.white, 60);
             contenido = ListaDesplazable(raiz.transform);
             aviso = ui.Texto(raiz.transform, "", 34, new Color(1f, 0.8f, 0.4f), 90);
             ui.Boton(raiz.transform, "Listo", Acento, () =>
@@ -54,10 +49,8 @@ namespace LightWars.UI
                 return Task.CompletedTask;
             });
             panel.SetActive(false);
-            CrearPremio();
 
-            armas.AlCambiar += Pintar;
-            armas.AlGanar += Premiar;
+            progreso.AlCambiar += Pintar;
             sala.AlCambiar += () =>
             {
                 if (sala.Sala is { Jugando: true })
@@ -67,9 +60,9 @@ namespace LightWars.UI
 
         public async Task AbrirAsync()
         {
-            await armas.CargarAsync();
+            await progreso.CargarAsync();
             Pintar();
-            aviso.text = armas.Logros.Length == 0 ? "Falta ejecutar 03_armas_y_logros.sql en Supabase." : "";
+            aviso.text = progreso.Armas.Length == 0 ? "Falta ejecutar 03_armas_y_logros.sql en Supabase." : "";
             panel.SetActive(true);
         }
 
@@ -77,64 +70,21 @@ namespace LightWars.UI
         {
             foreach (Transform hijo in contenido)
                 Destroy(hijo.gameObject);
-            figura.Vestir(armas.Equipada.Clave, null);
-            foreach (var logro in armas.Logros)
+            figura.Vestir(progreso.Personaje, progreso.Arma, null);
+            foreach (var logro in progreso.Armas)
                 Fila(logro, CatalogoArmas.Buscar(logro.clave));
         }
 
-        void Fila(LogroArma logro, DatosArma arma)
+        void Fila(Logro logro, DatosArma arma)
         {
-            var nombre = $"{arma.Nombre} · {arma.Operador}";
             var datos = $"{arma.Cargador} balas · Daño {arma.Dano}";
             if (!logro.ganada)
-                ui.Fila(contenido, nombre, $"{logro.Descripcion}: {logro.llevas} de {logro.meta}", Apagado);
-            else if (arma == armas.Equipada)
-                ui.Fila(contenido, nombre, datos + " · Equipada", Conectado);
+                ui.Fila(contenido, arma.Nombre, $"{logro.Descripcion}: {logro.llevas} de {logro.meta}", Apagado);
+            else if (arma == progreso.Arma)
+                ui.Fila(contenido, arma.Nombre, datos + " · Equipada", Conectado);
             else
-                ui.Fila(contenido, nombre, datos, Apagado,
-                    ("Usar", Acento, () => armas.EquiparAsync(arma.Clave)));
-        }
-
-        // --- Aviso de arma nueva ------------------------------------------------
-
-        void Premiar(DatosArma arma)
-        {
-            // Si se ganan dos a la vez, caben en el mismo aviso.
-            var varias = cartelPremio.activeSelf ? textoPremio.text + "\n" : "";
-            textoPremio.text = varias + $"¡Nuevo operador: {arma.Operador} ({arma.Nombre})!";
-            cartelPremio.SetActive(true);
-            finPremio = Time.unscaledTime + SegundosDePremio;
-        }
-
-        void Update()
-        {
-            if (cartelPremio.activeSelf && Time.unscaledTime >= finPremio)
-                cartelPremio.SetActive(false);
-        }
-
-        // Va en su propio lienzo para verse también encima de la cámara.
-        void CrearPremio()
-        {
-            cartelPremio = new GameObject("Premio", typeof(Canvas), typeof(CanvasScaler));
-            cartelPremio.transform.SetParent(transform, false);
-            var lienzo = cartelPremio.GetComponent<Canvas>();
-            lienzo.renderMode = RenderMode.ScreenSpaceOverlay;
-            lienzo.sortingOrder = 100;
-            cartelPremio.AddComponent<EscalaLienzo>();
-
-            var fondo = new GameObject("Fondo", typeof(Image)).GetComponent<Image>();
-            fondo.transform.SetParent(cartelPremio.transform, false);
-            fondo.color = new Color(0.75f, 0.5f, 0.05f, 0.95f);
-            fondo.raycastTarget = false;
-            var rect = fondo.rectTransform;
-            // En la mitad de abajo, para no tapar el resultado ni la mira.
-            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.32f);
-            rect.sizeDelta = new Vector2(900f, 190f);
-
-            textoPremio = ui.Texto(fondo.transform, "", 48, Color.white, 190, FontStyle.Bold);
-            textoPremio.alignment = TextAnchor.MiddleCenter;
-            Estirar(textoPremio.gameObject, fondo.transform);
-            cartelPremio.SetActive(false);
+                ui.Fila(contenido, arma.Nombre, datos, Apagado,
+                    ("Usar", Acento, () => progreso.EquiparArmaAsync(arma.Clave)));
         }
     }
 }

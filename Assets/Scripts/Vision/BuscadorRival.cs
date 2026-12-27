@@ -21,6 +21,11 @@ namespace LightWars.Vision
         // Cuánto más debe parecerse a un eliminado que a cualquier vivo para no contar el disparo.
         const float VentajaDeEliminado = 2f;
 
+        // Si alguien insiste este tiempo en disparar a quien parece un eliminado, es que sigue vivo y su camiseta engaña:
+        // quizá no es del color que eligió. Sin esto nadie podría quitarle vida. La pausa deja recargar sin empezar de nuevo.
+        const float SegundosDeInsistencia = 1.5f;
+        const float PausaDeInsistencia = 4f;
+
         // Con menos, la ropa no tiene nada que ver con el color que eligió ese jugador. Y si hay que aclarar la imagen
         // más que esto, está tan oscura que el color no dice nada.
         const float ParecidoMinimo = 0.06f;
@@ -47,6 +52,10 @@ namespace LightWars.Vision
         string yoId;
         string rivalId;
         float proximoMovimiento;
+        float primerDisparo;
+        float ultimoDisparo = float.NegativeInfinity;
+        bool pareceEliminado;
+        bool gatilloNuevo = true;
         bool ocupado;
 
         /// <summary>Id del rival vivo que está en la mira, o null.</summary>
@@ -70,6 +79,31 @@ namespace LightWars.Vision
             this.leerSala = leerSala;
             this.yoId = yoId;
         }
+
+        /// <summary>True si en la mira hay alguien que parece un eliminado y por eso los disparos no cuentan aún.</summary>
+        public bool PareceEliminado => pareceEliminado && !Insiste;
+
+        /// <summary>Llamar mientras no se dispara.</summary>
+        public void SoltarGatillo() => gatilloNuevo = true;
+
+        /// <summary>Llamar en cada disparo, dé a alguien o no.</summary>
+        public void AnotarDisparo()
+        {
+            if (!pareceEliminado)
+            {
+                // Los tiros de más al eliminar a alguien no son insistir: irían a otro jugador que no está ahí.
+                gatilloNuevo &= RivalId == null;
+                return;
+            }
+            if (!gatilloNuevo)
+                return;
+            if (Time.unscaledTime - ultimoDisparo > PausaDeInsistencia)
+                primerDisparo = Time.unscaledTime;
+            ultimoDisparo = Time.unscaledTime;
+        }
+
+        bool Insiste => ultimoDisparo - primerDisparo >= SegundosDeInsistencia
+            && Time.unscaledTime - ultimoDisparo <= PausaDeInsistencia;
 
         void Update()
         {
@@ -108,12 +142,15 @@ namespace LightWars.Vision
 
                 if (persona == null)
                 {
+                    pareceEliminado = false;
                     parecidos.Clear();
                     mira.NoVer(Time.unscaledTime);
                     return;
                 }
                 var (caja, confianza) = persona.Value;
-                var rival = Reconocer(imagen, caja, leerSala(), yoId, parecidos);
+                var rival = Reconocer(imagen, caja, leerSala(), yoId, parecidos, out pareceEliminado);
+                if (pareceEliminado && !Insiste)
+                    rival = null;
                 if (rival == null)
                     mira.Olvidar();
                 else if (mira.Ver(caja, confianza, DetectorPersonas.Lado, ampliacion,
@@ -156,12 +193,14 @@ namespace LightWars.Vision
 
         /// <summary>
         /// Rival vivo al que más se parece esa persona. Siempre elige a uno, aunque la luz engañe con el color:
-        /// solo devuelve null si no queda nadie vivo o si está claro que es un jugador ya eliminado.
+        /// solo devuelve null si no queda nadie vivo.
         /// </summary>
         /// <param name="parecidos">Lo que se parecía a cada uno en los análisis anteriores. Se actualiza.</param>
+        /// <param name="pareceEliminado">True si se parece mucho más a un jugador ya eliminado.</param>
         public static JugadorSala Reconocer(Color32[] imagen, Rect persona, EstadoSala sala, string yoId,
-            Dictionary<string, float> parecidos)
+            Dictionary<string, float> parecidos, out bool pareceEliminado)
         {
+            pareceEliminado = false;
             if (sala == null)
                 return null;
 
@@ -191,7 +230,8 @@ namespace LightWars.Vision
                     vivo = rival;
                 }
             }
-            return deEliminado > deVivo * VentajaDeEliminado ? null : vivo;
+            pareceEliminado = vivo != null && deEliminado > deVivo * VentajaDeEliminado;
+            return vivo;
         }
 
         /// <summary>False si se ve bien el color y no es el suyo: quizá no es una persona, o es otra.</summary>

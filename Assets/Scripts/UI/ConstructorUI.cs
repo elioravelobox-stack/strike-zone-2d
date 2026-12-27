@@ -159,6 +159,21 @@ namespace LightWars.UI
             circulo.gameObject.AddComponent<Button>().onClick.AddListener(() => ejecutor.Ejecutar(accion));
         }
 
+        /// <summary>Marca verde en la esquina de arriba a la derecha.</summary>
+        /// <param name="bajar">Con 0 queda a caballo sobre el borde de arriba.</param>
+        public static void Marca(Transform tarjeta, float lado, float bajar = 0f)
+        {
+            var marca = new GameObject("Listo", typeof(Image), typeof(LayoutElement)).GetComponent<Image>();
+            marca.GetComponent<LayoutElement>().ignoreLayout = true;
+            marca.sprite = Imagenes.Buscar("Iconos/listo");
+            marca.color = Conectado;
+            marca.raycastTarget = false;
+            marca.rectTransform.SetParent(tarjeta, false);
+            marca.rectTransform.anchorMin = marca.rectTransform.anchorMax = new Vector2(1f, 1f);
+            marca.rectTransform.sizeDelta = Vector2.one * lado;
+            marca.rectTransform.anchoredPosition = new Vector2(-24f, 0f) - new Vector2(bajar * 0.3f, bajar);
+        }
+
         /// <summary>Tarjeta con un nombre, un detalle y botones a la derecha. Devuelve su fondo.</summary>
         public Image Fila(Transform padre, string nombre, string detalle, Color colorDetalle,
             params (string texto, Color color, Func<Task> accion)[] botones)

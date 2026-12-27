@@ -118,16 +118,24 @@ namespace LightWars.Partida
                 return;
 
             var rivalId = buscador.RivalId;
-            if (hudArma.Disparando && arma.IntentarDisparar() && rivalId != null)
+            if (!hudArma.Disparando)
+                buscador.SoltarGatillo();
+            if (hudArma.Disparando && arma.IntentarDisparar())
             {
-                impactosPorEnviar[rivalId] = impactosPorEnviar.GetValueOrDefault(rivalId) + 1;
-                hudArma.MarcarImpacto();
+                buscador.AnotarDisparo();
+                if (rivalId != null)
+                {
+                    impactosPorEnviar[rivalId] = impactosPorEnviar.GetValueOrDefault(rivalId) + 1;
+                    hudArma.MarcarImpacto();
+                }
             }
 
             // Con la vida al lado, el jugador ve que sus disparos cuentan.
             var rival = rivalId == null ? null : sala.Sala.Buscar(rivalId);
             hudArma.MostrarRival(rival == null ? null : $"{rival.gamertag} · {rival.vida} de vida");
-            hudArma.MostrarAyuda(vista.CamaraPartida.Aviso);
+            var aviso = vista.CamaraPartida.Aviso;
+            hudArma.MostrarAyuda(aviso == "" && buscador.PareceEliminado
+                ? "Parece eliminado. Si sigue vivo, insiste." : aviso);
             hudArma.MostrarDiagnostico($"Detector {buscador.Milisegundos} ms x{buscador.Ampliacion:0.#} · "
                 + $"Impactos {impactosAceptados}/{impactosEnviados} · {vista.CamaraPartida.Descripcion}");
             hudArma.Mostrar(arma.Balas, arma.Datos.Cargador, arma.Recargando, $"Bajas: {sala.Yo.bajas}");

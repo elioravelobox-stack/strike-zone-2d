@@ -9,11 +9,10 @@ namespace LightWars.EditorTools
     /// <summary>Uniforme y piezas de un personaje. Se piden con el cuerpo ya en su postura.</summary>
     public sealed class Operador
     {
-        public string arma;
+        /// <summary>La misma de CatalogoPersonajes.</summary>
+        public string clave;
         public Color tela, manchaClara, manchaOscura, chaleco, correaje, guantes;
         public Color borde;
-        /// <summary>A cuántos metros de la empuñadura sujeta el arma la otra mano.</summary>
-        public float manoDelantera;
         /// <summary>Hacia dónde mira la cabeza: grados a un lado y hacia abajo.</summary>
         public float giro, inclinacion;
         public Func<Cuerpo, IEnumerable<(Marco marco, Pieza[] piezas)>> vestir;
@@ -132,16 +131,20 @@ namespace LightWars.EditorTools
     }
 
     /// <summary>
-    /// Los cinco operadores del juego, uno por arma. Son criaturas de leyenda con equipo militar, diseñadas para el
-    /// juego y modeladas con las fórmulas de <see cref="Escultor"/>.
+    /// Los personajes del juego. Son criaturas de leyenda con equipo militar, diseñadas para el juego y modeladas con las
+    /// fórmulas de <see cref="Escultor"/>.
     /// </summary>
-    public static class Operadores
+    public static partial class Operadores
     {
         static readonly Color Oro = new(0.95f, 0.66f, 0.24f);
         static readonly Color Acero = new(0.56f, 0.58f, 0.61f);
         static readonly Color Negro = new(0.035f, 0.036f, 0.04f);
 
-        public static readonly Operador[] Todos = { Jaguar(), Kitsune(), Minotauro(), Anubis(), Valquiria() };
+        public static readonly Operador[] Todos = { Jaguar(), Kitsune(), Minotauro(), Anubis(), Valquiria(), Oni(), Kraken(), Parca() };
+
+        /// <summary>Solo las placas de los antebrazos: el bulto que comparten todos por delante del arma.</summary>
+        public static IEnumerable<(Marco, Pieza[])> Brazales(Cuerpo c) => new[] { c.brazoDerecho, c.brazoIzquierdo }
+            .Select(brazo => (brazo.marco, new[] { Coraza(brazo, false, Metal(Acero), Metal(Acero)) }));
 
         // --- Piezas que comparten varios ----------------------------------------
 
@@ -542,7 +545,7 @@ namespace LightWars.EditorTools
             }
             return new Operador
             {
-                arma = "rifle", manoDelantera = 0.3f,
+                clave = "jaguar",
                 tela = new Color(0.33f, 0.36f, 0.2f), manchaClara = new Color(0.62f, 0.55f, 0.33f), manchaOscura = new Color(0.12f, 0.15f, 0.09f),
                 chaleco = new Color(0.2f, 0.2f, 0.13f), correaje = new Color(0.17f, 0.12f, 0.08f), guantes = new Color(0.16f, 0.11f, 0.07f),
                 borde = new Color(0.35f, 0.75f, 0.35f), giro = -30f, inclinacion = 4f,
@@ -724,7 +727,7 @@ namespace LightWars.EditorTools
             }
             return new Operador
             {
-                arma = "uzi", manoDelantera = 0.13f,
+                clave = "kitsune",
                 tela = new Color(0.13f, 0.14f, 0.2f), manchaClara = new Color(0.24f, 0.25f, 0.34f), manchaOscura = new Color(0.05f, 0.05f, 0.08f),
                 chaleco = new Color(0.085f, 0.085f, 0.11f), correaje = new Color(0.06f, 0.06f, 0.075f), guantes = new Color(0.05f, 0.05f, 0.06f),
                 borde = new Color(0.15f, 0.75f, 1f), giro = 22f, inclinacion = 6f,
@@ -913,7 +916,7 @@ namespace LightWars.EditorTools
             }
             return new Operador
             {
-                arma = "escopeta", manoDelantera = 0.3f,
+                clave = "minotauro",
                 tela = new Color(0.3f, 0.21f, 0.15f), manchaClara = new Color(0.47f, 0.34f, 0.23f), manchaOscura = new Color(0.12f, 0.08f, 0.06f),
                 chaleco = new Color(0.16f, 0.12f, 0.1f), correaje = new Color(0.12f, 0.08f, 0.06f), guantes = new Color(0.12f, 0.075f, 0.05f),
                 borde = new Color(1f, 0.45f, 0.12f), giro = -14f, inclinacion = 7f,
@@ -1011,7 +1014,7 @@ namespace LightWars.EditorTools
             }
             return new Operador
             {
-                arma = "ak47", manoDelantera = 0.27f,
+                clave = "anubis",
                 tela = new Color(0.1f, 0.1f, 0.105f), manchaClara = new Color(0.2f, 0.18f, 0.145f), manchaOscura = new Color(0.035f, 0.035f, 0.04f),
                 chaleco = new Color(0.075f, 0.072f, 0.07f), correaje = new Color(0.055f, 0.05f, 0.045f), guantes = new Color(0.045f, 0.045f, 0.05f),
                 borde = new Color(1f, 0.68f, 0.22f), giro = 40f, inclinacion = 5f,
@@ -1164,7 +1167,7 @@ namespace LightWars.EditorTools
             }
             return new Operador
             {
-                arma = "m4", manoDelantera = 0.26f,
+                clave = "valquiria",
                 tela = new Color(0.6f, 0.64f, 0.69f), manchaClara = new Color(0.86f, 0.88f, 0.92f), manchaOscura = new Color(0.27f, 0.32f, 0.4f),
                 chaleco = new Color(0.27f, 0.31f, 0.37f), correaje = new Color(0.17f, 0.19f, 0.23f), guantes = new Color(0.12f, 0.14f, 0.18f),
                 borde = new Color(0.4f, 0.75f, 1f), giro = -18f, inclinacion = 2f,

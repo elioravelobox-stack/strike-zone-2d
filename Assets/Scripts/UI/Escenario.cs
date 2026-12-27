@@ -55,7 +55,7 @@ namespace LightWars.UI
             transform.localScale = Vector3.one * (1f + Zoom * (1f - Mathf.Cos(Time.unscaledTime * 0.12f)));
     }
 
-    /// <summary>Operador de pie con su arma y la camiseta del color que se pida. Las imágenes las crea PrepararSoldado.</summary>
+    /// <summary>Personaje de pie con su arma y la camiseta del color que se pida. Las imágenes las crea PrepararSoldado.</summary>
     public sealed class FiguraSoldado : MonoBehaviour
     {
         // Ancho entre alto de las fotos originales: al importarlas se estiran para poder comprimirlas.
@@ -67,6 +67,7 @@ namespace LightWars.UI
 
         RawImage cuerpo;
         RawImage camiseta;
+        RawImage arma;
         Text rotulo;
         float fase;
 
@@ -87,6 +88,7 @@ namespace LightWars.UI
             sombra.rectTransform.anchorMax = new Vector2(1f, 0.12f);
             figura.cuerpo = figura.Capa("Cuerpo");
             figura.camiseta = figura.Capa("Camiseta");
+            figura.arma = figura.Capa("Arma");
             figura.fase = posicion.x + padre.GetSiblingIndex() * 1.7f;
 
             rect.sizeDelta = new Vector2(alto * Proporcion, alto) * Margen;
@@ -124,27 +126,38 @@ namespace LightWars.UI
         }
 
         /// <summary>Sin color, lleva su uniforme.</summary>
-        public void Vestir(string arma, Color? color, bool vivo = true)
+        public void Vestir(DatosPersonaje personaje, DatosArma arma, Color? color, bool vivo = true)
         {
-            cuerpo.texture = Resources.Load<Texture2D>("Soldado/" + arma);
-            cuerpo.color = vivo ? Color.white : Caido;
+            var foto = $"Soldado/{personaje.Clave}_{arma.Postura}";
+            cuerpo.texture = Resources.Load<Texture2D>(foto);
+            this.arma.texture = Resources.Load<Texture2D>("Soldado/arma_" + arma.Clave);
+            this.arma.enabled = true;
+            cuerpo.color = this.arma.color = vivo ? Color.white : Caido;
             if (rotulo != null)
-            {
-                var datos = CatalogoArmas.Buscar(arma);
-                rotulo.text = $"<b><size=76>{datos.Operador.ToUpperInvariant()}</size></b>\n{datos.Nombre}";
-            }
+                rotulo.text = $"<b><size=76>{personaje.Nombre.ToUpperInvariant()}</size></b>\n{arma.Nombre}";
             camiseta.enabled = color != null;
             if (color == null)
                 return;
-            camiseta.texture = Resources.Load<Texture2D>($"Soldado/{arma}_camiseta");
+            camiseta.texture = Resources.Load<Texture2D>(foto + "_camiseta");
             camiseta.color = vivo ? color.Value : color.Value * Caido;
         }
 
         /// <summary>Silueta oscura para un sitio libre.</summary>
         public void HacerEstatua()
         {
-            Vestir("rifle", null);
+            Vestir(CatalogoPersonajes.Todos[0], CatalogoArmas.Todas[0], null);
             cuerpo.color = Estatua;
+            arma.enabled = false;
+        }
+
+        /// <summary>Encuadra solo la cabeza y los hombros.</summary>
+        /// <param name="proporcion">Ancho entre alto del hueco donde va.</param>
+        public static void Retratar(RawImage imagen, DatosPersonaje personaje, float proporcion)
+        {
+            const float alto = 0.31f;
+            var ancho = alto * proporcion / Proporcion;
+            imagen.texture = Resources.Load<Texture2D>($"Soldado/{personaje.Clave}_larga");
+            imagen.uvRect = new Rect(0.5f - ancho / 2f, 0.66f, ancho, alto);
         }
 
         RawImage Capa(string nombre)

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using LightWars.Combate;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -12,10 +13,11 @@ using Object = UnityEngine.Object;
 namespace LightWars.EditorTools
 {
     /// <summary>
-    /// Viste el soldado de Assets/Modelos/Soldado como cada uno de los <see cref="Operadores"/>, le da su arma, lo
+    /// Viste el soldado de Assets/Modelos/Soldado como cada uno de los <see cref="Operadores"/>, lo
     /// fotografía y guarda las imágenes que usan el lobby y la sala (Assets/Resources/Soldado); también ajusta los
-    /// fondos y los iconos. Son dos por arma: el operador entero y su camiseta en blanco, que el juego pinta encima del
-    /// color de cada jugador. Solo hay que repetirlo desde el menú si cambia algo de aquí. Tarda un par de minutos.
+    /// fondos y los iconos. Van por capas para que cada personaje pueda llevar cualquier arma: el personaje entero sin
+    /// ella, su camiseta en blanco, que el juego pinta encima del color de cada jugador, y el arma con el hueco de las
+    /// manos. Solo hay que repetirlo desde el menú si cambia algo de aquí. Tarda unos diez minutos.
     /// </summary>
     public static class PrepararSoldado
     {
@@ -38,6 +40,10 @@ namespace LightWars.EditorTools
         // Dónde y hacia dónde sujeta el arma, visto de frente.
         static readonly Vector3 Empunadura = new(-0.15f, 1.17f, -0.27f);
         static readonly Vector3 Canon = new(0.86f, -0.36f, -0.16f);
+        // El costado del arma mira a la cámara.
+        static readonly Quaternion GiroArma = Quaternion.LookRotation(Canon, new Vector3(0.36f, 0.86f, -0.25f));
+        // A cuántos metros de la empuñadura la sujeta la otra mano, en cada postura de CatalogoArmas.
+        static readonly Dictionary<string, float> ManoDelantera = new() { ["larga"] = 0.28f, ["corta"] = 0.13f };
 
         [MenuItem("LightWars/Preparar soldado")]
         public static void Preparar()
@@ -45,6 +51,8 @@ namespace LightWars.EditorTools
             Directory.CreateDirectory(Destino);
             foreach (var operador in Operadores.Todos)
                 Fotografiar(operador, Destino, 1f);
+            foreach (var arma in CatalogoArmas.Todas)
+                FotografiarArma(arma, Destino);
             AjustarImagenes();
         }
 
@@ -59,15 +67,78 @@ namespace LightWars.EditorTools
         /// <param name="grosor">Más de 1 modela las piezas con menos detalle, para probar más rápido.</param>
         public static void Fotografiar(Operador operador, string destino, float grosor)
         {
+            // Entre una postura y otra las piezas solo cambian de sitio: se modelan una vez.
+            var mallas = new Dictionary<string, Mesh>();
+            foreach (var postura in ManoDelantera.Keys)
+            {
+                var camara = MontarEstudio(operador.borde);
+                var soldado = Posar(postura, out var huesos);
+                var cuerpo = Medir(soldado.transform, huesos, operador);
+                Vestir(soldado, operador, out var camiseta, out var resto);
+                var otros = resto.Concat(Esculpir(soldado.transform, operador.vestir(cuerpo), mallas, grosor)).ToArray();
+
+                var entero = Disparar(camara);
+                var silueta = Silueta(camara, camiseta.Concat(otros).ToArray(), Array.Empty<Renderer>());
+                Guardar(destino + operador.clave + "_" + postura, entero, silueta, Resplandor(camara));
+
+                // La camiseta sola: lo demás la tapa donde corresponde, pero no se guarda.
+                var parte = Silueta(camara, camiseta, otros);
+                foreach (var pieza in camiseta)
+                    pieza.sharedMaterial = EnBlanco(pieza.sharedMaterial, pieza.name == "manga");
+                Guardar(destino + operador.clave + "_" + postura + "_camiseta", Disparar(camara), parte, null);
+            }
+            foreach (var malla in mallas.Values)
+                Object.DestroyImmediate(malla);
+        }
+
+        /// <summary>El arma sola, sin lo que tapan las manos y con la sombra que deja en el cuerpo.</summary>
+        public static void FotografiarArma(DatosArma datos, string destino)
+        {
+            var camara = MontarEstudio(Color.black);
+            var soldado = Posar(datos.Postura, out var huesos);
+            // Con el uniforme de cualquiera: solo se usan el bulto de los brazos y el tono de la sombra.
+            var operador = Operadores.Todos[0];
+            var cuerpo = Medir(soldado.transform, huesos, operador);
+            Vestir(soldado, operador, out var camiseta, out var resto);
+            var brazales = Esculpir(soldado.transform, Operadores.Brazales(cuerpo), new Dictionary<string, Mesh>(), 1f);
+            var todo = camiseta.Concat(resto).Concat(brazales).ToArray();
+            foreach (var pieza in todo)
+                pieza.sharedMaterial = EnBlanco(pieza.sharedMaterial, false);
+
+            var sinArma = Reducir(Disparar(camara));
+            var arma = Object.Instantiate(Resources.Load<GameObject>("Armas/" + datos.Clave));
+            arma.transform.SetPositionAndRotation(Empunadura, GiroArma);
+            var partes = arma.GetComponentsInChildren<Renderer>();
+            foreach (var parte in partes)
+                parte.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+            var conSombra = Reducir(Disparar(camara));
+            foreach (var parte in partes)
+                parte.shadowCastingMode = ShadowCastingMode.On;
+
+            var sombra = new Color[sinArma.Length];
+            var bulto = Reducir(Silueta(camara, todo, partes));
+            for (var n = 0; n < sombra.Length; n++)
+                sombra[n].a = Mathf.Clamp01(1f - conSombra[n].grayscale / Mathf.Max(sinArma[n].grayscale, 0.02f)) * bulto[n].r;
+            sombra = Difuminar(Difuminar(sombra, 2, 1, Ancho), 2, Ancho, Alto);
+            Guardar(destino + "arma_" + datos.Clave, Disparar(camara), Silueta(camara, partes, todo), null, sombra);
+        }
+
+        // Escena vacía con las luces y la cámara del estudio.
+        static Camera MontarEstudio(Color borde)
+        {
             // Sin esto las primeras fotos salen con un material provisional.
             ShaderUtil.allowAsyncCompilation = false;
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            Iluminar(operador.borde);
-            var camara = CrearCamara();
+            Iluminar(borde);
+            return CrearCamara();
+        }
 
+        // El soldado de pie, con las manos donde van a quedar en el arma.
+        static GameObject Posar(string postura, out Dictionary<string, Transform> huesos)
+        {
             var soldado = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Modelo));
             var clips = AssetDatabase.LoadAllAssetsAtPath(Modelo).OfType<AnimationClip>().ToArray();
-            var huesos = soldado.GetComponentsInChildren<Transform>().GroupBy(t => t.name).ToDictionary(g => g.Key, g => g.First());
+            huesos = soldado.GetComponentsInChildren<Transform>().GroupBy(t => t.name).ToDictionary(g => g.Key, g => g.First());
             clips.First(c => c.name == PoseDeAgarre).SampleAnimation(soldado, 0f);
             var dedos = huesos["Wrist.R"].GetComponentsInChildren<Transform>().Skip(1)
                 .Select(t => (t.name, t.localRotation)).ToArray();
@@ -80,27 +151,11 @@ namespace LightWars.EditorTools
             }
             soldado.transform.SetPositionAndRotation(Vector3.zero, Quaternion.Euler(0f, 180f, 0f));
 
-            var arma = Object.Instantiate(Resources.Load<GameObject>("Armas/" + operador.arma));
-            // El costado del arma mira a la cámara.
-            arma.transform.SetPositionAndRotation(Empunadura, Quaternion.LookRotation(Canon, new Vector3(0.36f, 0.86f, -0.25f)));
-            Agarrar(huesos, "R", Empunadura - arma.transform.up * 0.05f, new Vector3(-0.7f, -0.5f, 0.25f), Canon);
-            Agarrar(huesos, "L", Empunadura + Canon.normalized * operador.manoDelantera - arma.transform.up * 0.02f,
+            var arriba = GiroArma * Vector3.up;
+            Agarrar(huesos, "R", Empunadura - arriba * 0.05f, new Vector3(-0.7f, -0.5f, 0.25f), Canon);
+            Agarrar(huesos, "L", Empunadura + Canon.normalized * ManoDelantera[postura] - arriba * 0.02f,
                 new Vector3(0.8f, -0.5f, 0.2f), new Vector3(-0.5f, 0.35f, -0.6f));
-
-            var cuerpo = Medir(soldado.transform, huesos, operador);
-            Vestir(soldado, operador, out var camiseta, out var resto);
-            var piezas = Esculpir(soldado.transform, operador, cuerpo, grosor);
-            var otros = resto.Concat(piezas).Concat(arma.GetComponentsInChildren<Renderer>()).ToArray();
-
-            var entero = Disparar(camara);
-            var silueta = Silueta(camara, camiseta.Concat(otros).ToArray(), Array.Empty<Renderer>());
-            Guardar(destino + operador.arma, entero, silueta, Resplandor(camara, arma));
-
-            // La camiseta sola: lo demás la tapa donde corresponde, pero no se guarda.
-            var parte = Silueta(camara, camiseta, otros);
-            foreach (var pieza in camiseta)
-                pieza.sharedMaterial = EnBlanco(pieza.sharedMaterial, pieza.name == "manga");
-            Guardar(destino + operador.arma + "_camiseta", Disparar(camara), parte, null);
+            return soldado;
         }
 
         static Cuerpo Medir(Transform soldado, Dictionary<string, Transform> huesos, Operador operador)
@@ -170,16 +225,23 @@ namespace LightWars.EditorTools
             };
         }
 
-        static Renderer[] Esculpir(Transform soldado, Operador operador, Cuerpo cuerpo, float grosor)
+        static Renderer[] Esculpir(Transform soldado, IEnumerable<(Marco marco, Pieza[] piezas)> grupos, Dictionary<string, Mesh> mallas,
+            float grosor)
         {
             var material = new Material(Shader.Find("Hidden/LightWars/Operador"));
-            return operador.vestir(cuerpo).SelectMany(grupo => grupo.piezas.Select(pieza =>
+            return grupos.SelectMany((grupo, g) => grupo.piezas.Select((pieza, n) =>
             {
                 pieza.paso *= grosor;
+                if (!mallas.TryGetValue($"{g}.{n}", out var malla))
+                {
+                    mallas[$"{g}.{n}"] = malla = Escultor.Esculpir(pieza, grupo.piezas);
+                    // Para que no desaparezca al vaciar la escena entre una postura y otra.
+                    malla.hideFlags = HideFlags.HideAndDontSave;
+                }
                 var objeto = new GameObject(pieza.nombre, typeof(MeshFilter), typeof(MeshRenderer));
                 objeto.transform.SetParent(soldado, false);
                 objeto.transform.SetLocalPositionAndRotation(grupo.marco.lugar, grupo.marco.giro);
-                objeto.GetComponent<MeshFilter>().sharedMesh = Escultor.Esculpir(pieza, grupo.piezas);
+                objeto.GetComponent<MeshFilter>().sharedMesh = malla;
                 var dibujo = objeto.GetComponent<MeshRenderer>();
                 dibujo.sharedMaterial = material;
                 return (Renderer)dibujo;
@@ -450,17 +512,13 @@ namespace LightWars.EditorTools
         }
 
         // Halo alrededor de los ojos y de todo lo que brilla.
-        static Color[] Resplandor(Camera camara, GameObject arma)
+        static Color[] Resplandor(Camera camara)
         {
-            arma.SetActive(false);
             Shader.SetGlobalFloat("_FotoSoloLuz", 1f);
             var foto = Disparar(camara);
             Shader.SetGlobalFloat("_FotoSoloLuz", 0f);
-            arma.SetActive(true);
 
-            var luz = new Color[Ancho * Alto];
-            for (var n = 0; n < foto.Length; n++)
-                luz[n / (Ancho * Muestras) / Muestras * Ancho + n % (Ancho * Muestras) / Muestras] += foto[n] / (Muestras * Muestras);
+            var luz = Reducir(foto);
             var halo = new Color[luz.Length];
             foreach (var (radio, fuerza) in new[] { (5, 0.75f), (18, 0.95f), (46, 0.8f) })
             {
@@ -471,6 +529,14 @@ namespace LightWars.EditorTools
                     halo[n] += capa[n] * fuerza;
             }
             return halo;
+        }
+
+        static Color[] Reducir(Color[] foto)
+        {
+            var salida = new Color[Ancho * Alto];
+            for (var n = 0; n < foto.Length; n++)
+                salida[n / (Ancho * Muestras) / Muestras * Ancho + n % (Ancho * Muestras) / Muestras] += foto[n] / (Muestras * Muestras);
+            return salida;
         }
 
         static Color[] Difuminar(Color[] foto, int radio, int salto, int largo)
@@ -494,7 +560,7 @@ namespace LightWars.EditorTools
             return salida;
         }
 
-        static void Guardar(string ruta, Color[] foto, Color[] silueta, Color[] halo)
+        static void Guardar(string ruta, Color[] foto, Color[] silueta, Color[] halo, Color[] sombra = null)
         {
             var imagen = new Texture2D(Ancho, Alto, TextureFormat.RGBA32, false);
             var salida = new Color[Ancho * Alto];
@@ -528,6 +594,14 @@ namespace LightWars.EditorTools
                         suma.a = alfa;
                     }
                 }
+                if (sombra != null)
+                {
+                    // Negro transparente alrededor de lo fotografiado.
+                    var alfa = suma.a + sombra[y * Ancho + x].a * (1f - suma.a);
+                    if (alfa > 0f)
+                        suma *= suma.a / alfa;
+                    suma.a = alfa;
+                }
                 salida[y * Ancho + x] = suma;
             }
             imagen.SetPixels(salida);
@@ -541,6 +615,8 @@ namespace LightWars.EditorTools
         static void AjustarImagen(string ruta)
         {
             var esFondo = ruta.Contains("/Fondos/");
+            // La camiseta es una tela lisa que va pintada: no pierde nada con la mitad de datos.
+            var esCamiseta = ruta.EndsWith("_camiseta.png");
             var importador = (TextureImporter)AssetImporter.GetAtPath(ruta);
             importador.textureType = TextureImporterType.Default;
             importador.alphaIsTransparency = true;
@@ -553,7 +629,7 @@ namespace LightWars.EditorTools
                 name = "Android",
                 overridden = true,
                 maxTextureSize = 2048,
-                format = TextureImporterFormat.ASTC_6x6
+                format = esCamiseta ? TextureImporterFormat.ASTC_8x8 : TextureImporterFormat.ASTC_6x6
             });
             importador.SaveAndReimport();
         }

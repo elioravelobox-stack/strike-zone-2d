@@ -6,12 +6,11 @@ Resources/Fondos/*.jpg      "Misty Pines", de Greg Zaal:       https://polyhaven
 Cambios: a los fondos, que son dos vistas de la misma foto, se les puso luz de atardecer, rayos y brasas.
 Del soldado solo se usan el cuerpo y la postura.
 
-Los cinco operadores son diseños propios del juego, uno por arma:
-Jaguar (Rifle), Kitsune (Mini Uzi), Minotauro (Escopeta), Anubis (AK-47) y Valquiria (M4).
+Los ocho personajes son diseños propios del juego: Jaguar, Kitsune, Minotauro, Anubis, Valquiria, Oni, Kraken y Parca.
 Sus máscaras, armaduras, capas y camuflajes no son modelos descargados: están escritos con fórmulas
-en Editor/Operadores.cs, y Editor/Escultor.cs las convierte en piezas.
+en Editor/Operadores*.cs, y Editor/Escultor.cs las convierte en piezas.
 
 El juego no lleva los modelos en 3D: usa fotos suyas (Assets/Resources/Soldado), que cualquier teléfono mueve bien.
-Las crea el menú LightWars > Preparar soldado, una por operador y otra solo con la camiseta en blanco,
-que el juego tiñe del color de cada jugador.
+Las crea el menú LightWars > Preparar soldado: cada personaje sin arma en dos posturas (para armas largas y para la Uzi),
+otra solo con la camiseta en blanco, que el juego tiñe del color de cada jugador, y una de cada arma para poner encima.
 Los iconos de Resources/Iconos se dibujaron para el juego.

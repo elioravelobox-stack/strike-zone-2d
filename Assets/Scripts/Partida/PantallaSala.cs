@@ -31,19 +31,21 @@ namespace LightWars.Partida
         Text aviso;
         string tituloColor;
         Func<string, Task> alElegirColor;
+        Func<Task> abrirPersonajes;
         Func<Task> abrirArmas;
-        Func<string> armaMia;
+        ControlProgreso progreso;
         string salaElegida;
         string[] coloresOcupados;
         float proximaConsulta;
         bool consultando;
 
-        public void Construir(Transform lienzo, ControlSala sala, VistaAR vista, MusicaLobby musica, Func<Task> abrirArmas,
-            Func<string> armaMia)
+        public void Construir(Transform lienzo, ControlSala sala, VistaAR vista, MusicaLobby musica, ControlProgreso progreso,
+            Func<Task> abrirPersonajes, Func<Task> abrirArmas)
         {
             this.sala = sala;
+            this.progreso = progreso;
+            this.abrirPersonajes = abrirPersonajes;
             this.abrirArmas = abrirArmas;
-            this.armaMia = armaMia;
 
             panel = new GameObject("Sala", typeof(Image), typeof(CanvasGroup));
             panel.GetComponent<Image>().color = Fondo;
@@ -94,7 +96,7 @@ namespace LightWars.Partida
             ElegirColor("Crear una sala", sala.CrearAsync);
         }
 
-        /// <summary>Pregunta el color para entrar en la sala de un amigo, sin mostrar los que ya tienen otros.</summary>
+        /// <summary>Pregunta el color para entrar en la sala de un amigo, sin ofrecer los que ya tienen otros.</summary>
         public void ElegirColorParaUnirse(string amigo, SalaAmigo destino)
         {
             salaElegida = destino.sala_id;
@@ -171,15 +173,20 @@ namespace LightWars.Partida
         void PintarColores()
         {
             titulo.text = tituloColor;
-            Decir(coloresOcupados.Length >= ColorRopa.Todos.Length
-                ? "La sala está llena."
-                : "¿De qué color es tu camiseta? Así te reconocerán.", Color.white);
+            // Quien elige un color que no lleva puesto se confunde con el dueño de ese color, y los disparos le llegan al otro.
+            Decir(coloresOcupados.Length >= ColorRopa.Todos.Length ? "La sala está llena."
+                : coloresOcupados.Length > 0 ? "Elige el color que llevas puesto. Si está ocupado, cámbiate de camiseta o no podrán darte."
+                : "Elige el color de la camiseta que llevas puesta: así te reconocen al apuntarte.", Color.white);
             foreach (var color in ColorRopa.Todos)
             {
-                if (Array.IndexOf(coloresOcupados, color.Clave) >= 0)
-                    continue;
                 var placa = Puesto(false, out var figura);
-                figura.Vestir(armaMia(), color.Muestra);
+                if (Array.IndexOf(coloresOcupados, color.Clave) >= 0)
+                {
+                    figura.HacerEstatua();
+                    Rotulo(placa, color.Nombre, color, "Ocupado", Apagado);
+                    continue;
+                }
+                figura.Vestir(progreso.Personaje, progreso.Arma, color.Muestra);
                 Rotulo(placa, color.Nombre, color, "", Apagado);
                 ui.Boton(placa, "Elegir", Acento, () => alElegirColor(color.Clave), alto: 80);
             }
@@ -241,8 +248,9 @@ namespace LightWars.Partida
 
         void OtrosBotones()
         {
-            ui.Boton(pie, "Cambiar de arma", Secundario, abrirArmas, ancho: 380, alto: 116);
-            ui.Boton(pie, "Salir de la sala", Secundario, sala.SalirAsync, ancho: 380, alto: 116);
+            ui.Boton(pie, "Personajes", Secundario, abrirPersonajes, ancho: 270, alto: 116);
+            ui.Boton(pie, "Armas", Secundario, abrirArmas, ancho: 200, alto: 116);
+            ui.Boton(pie, "Salir de la sala", Secundario, sala.SalirAsync, ancho: 350, alto: 116);
         }
 
         void Nota(string texto)
@@ -281,10 +289,11 @@ namespace LightWars.Partida
             var soyYo = jugador.id == sala.YoId;
             var placa = Puesto(soyYo, out var figura);
             var color = ColorRopa.Buscar(jugador.color);
-            figura.Vestir(CatalogoArmas.Buscar(jugador.arma).Clave, color.Muestra, sala.Sala.Terminada ? jugador.Vivo : true);
+            figura.Vestir(CatalogoPersonajes.Buscar(jugador.personaje), CatalogoArmas.Buscar(jugador.arma), color.Muestra,
+                !sala.Sala.Terminada || jugador.Vivo);
             Rotulo(placa, jugador.gamertag + (soyYo ? " (tú)" : ""), color, detalle, colorDetalle);
             if (listo)
-                Marca(placa);
+                Marca(placa, 64f);
         }
 
         void SitioLibre()
@@ -326,18 +335,6 @@ namespace LightWars.Partida
             Centrado(ui.Texto(placa, nombre, 32, Color.white, 44, FontStyle.Bold));
             if (detalle != "")
                 Centrado(ui.Texto(placa, detalle, 26, colorDetalle, 34));
-        }
-
-        static void Marca(Transform placa)
-        {
-            var marca = new GameObject("Listo", typeof(Image), typeof(LayoutElement)).GetComponent<Image>();
-            marca.GetComponent<LayoutElement>().ignoreLayout = true;
-            marca.sprite = Imagenes.Buscar("Iconos/listo");
-            marca.color = Conectado;
-            marca.rectTransform.SetParent(placa, false);
-            marca.rectTransform.anchorMin = marca.rectTransform.anchorMax = new Vector2(1f, 1f);
-            marca.rectTransform.sizeDelta = new Vector2(64f, 64f);
-            marca.rectTransform.anchoredPosition = new Vector2(-24f, 0f);
         }
 
         static void Centrado(Text texto)

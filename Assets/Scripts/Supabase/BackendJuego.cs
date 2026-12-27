@@ -18,7 +18,7 @@ namespace LightWars.Backend
         public ServicioCuenta Cuenta { get; private set; }
         public ServicioAmigos Amigos { get; private set; }
         public ServicioSala Salas { get; private set; }
-        public ServicioArmas Armas { get; private set; }
+        public ServicioProgreso Progreso { get; private set; }
         public string UsuarioId => cliente.UsuarioId;
         public bool HaySesion => cliente.HaySesion;
 
@@ -29,7 +29,7 @@ namespace LightWars.Backend
             Cuenta = new ServicioCuenta(cliente);
             Amigos = new ServicioAmigos(cliente);
             Salas = new ServicioSala(cliente);
-            Armas = new ServicioArmas(cliente);
+            Progreso = new ServicioProgreso(cliente);
         }
 
         void Update()

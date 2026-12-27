@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace LightWars.Backend
 {
-    /// <summary>Estado completo de una sala. Los nombres coinciden con el JSON de 03_armas_y_logros.sql.</summary>
+    /// <summary>Estado completo de una sala. Los nombres coinciden con el JSON de 04_personajes.sql.</summary>
     [Serializable]
     public sealed class EstadoSala
     {
@@ -34,6 +34,7 @@ namespace LightWars.Backend
         public string gamertag;
         public string color;
         public string arma;
+        public string personaje;
         public int vida;
         public int bajas;
         public bool revancha;
