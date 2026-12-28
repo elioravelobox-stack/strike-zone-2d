@@ -41,8 +41,8 @@ namespace LightWars.Partida
         float proximaConsulta;
         bool consultando;
 
-        public void Construir(Transform lienzo, ControlSala sala, VistaAR vista, MusicaLobby musica, ControlProgreso progreso,
-            Func<Task> abrirPersonajes, Func<Task> abrirArmas, Func<Task> invitar)
+        public void Construir(Transform lienzo, ControlSala sala, VistaAR vista, ControlProgreso progreso,
+            Func<Task> abrirPersonajes, Func<Task> abrirArmas, Func<Task> invitar, Func<Task> abrirAjustes)
         {
             this.invitar = invitar;
             this.sala = sala;
@@ -66,7 +66,7 @@ namespace LightWars.Partida
             titulo = ui.Texto(barra.transform, "", 60, Color.white, 90, FontStyle.Bold);
             titulo.GetComponent<LayoutElement>().flexibleWidth = 1;
             Encoger(titulo, 34);
-            musica.CrearBoton(ui, barra.transform);
+            ui.Boton(barra.transform, "Ajustes", Secundario, abrirAjustes, ancho: 250, alto: 90);
             aviso = ui.Texto(raiz.transform, "", 38, Color.white, 50, FontStyle.Bold);
 
             var fila = Contenedor(raiz.transform, "Jugadores", vertical: false);

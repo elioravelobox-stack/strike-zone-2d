@@ -7,18 +7,18 @@ using UnityEngine.UI;
 namespace LightWars.Mapas
 {
     /// <summary>
-    /// Plano pequeño del mapa entero: una flecha para quien juega y un punto del color de la camiseta para cada rival.
+    /// Plano pequeño del mapa entero: una flecha para quien juega y un punto del color de la camiseta para cada rival. Se ve a través
+    /// de él, para que no tape la partida.
     /// </summary>
     public sealed class MiniMapa : MonoBehaviour
     {
-        public const float Lado = 290f;
         // Metros del centro al borde. Los mapas miden 46 de lado.
         const float Medio = 23.5f;
         const int Cuadros = 94;
         const int PuntosDeMarca = 64;
 
-        static readonly Color32 Libre = new(8, 10, 13, 242);
-        static readonly Color32 Pared = new(150, 163, 174, 248);
+        public static readonly Color32 Libre = new(20, 26, 32, 84);
+        public static readonly Color32 Pared = new(236, 241, 245, 128);
         static Sprite[] punto;
         static Sprite[] flecha;
 
@@ -27,14 +27,12 @@ namespace LightWars.Mapas
         RectTransform yo;
         Texture2D plano;
 
-        public static MiniMapa Crear(Transform padre, Vector2 esquina, JugadorMapa jugador, Color color)
+        public static MiniMapa Crear(Transform padre, PiezaMando sitio, JugadorMapa jugador, Color color)
         {
             var mini = new GameObject("MiniMapa", typeof(RawImage)).AddComponent<MiniMapa>();
             var rect = (RectTransform)mini.transform;
             rect.SetParent(padre, false);
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 1f);
-            rect.anchoredPosition = esquina;
-            rect.sizeDelta = Vector2.one * Lado;
+            sitio.Colocar(rect);
             mini.jugador = jugador;
             mini.plano = Dibujar();
             var fondo = mini.GetComponent<RawImage>();

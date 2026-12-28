@@ -95,7 +95,7 @@ namespace LightWars.Mapas
             var yo = sala.Yo;
             puesto = yo.puesto;
             caidas = VidasAlEmpezar - yo.vidas;
-            var listo = await JugadorMapa.EntrarAsync(datos, puesto, CatalogoPersonajes.Buscar(yo.personaje).Clave, CatalogoArmas.Buscar(yo.arma),
+            var listo = await JugadorMapa.EntrarAsync(datos, puesto, CatalogoPersonajes.Buscar(yo.personaje), CatalogoArmas.Buscar(yo.arma),
                 ColorRopa.Buscar(yo.color).Muestra);
             // Mientras cargaba, la partida pudo terminar.
             if (this == null || rondaAbierta != ronda || sala.Yo == null)
@@ -111,7 +111,8 @@ namespace LightWars.Mapas
             {
                 var rival = rivales[otro.puesto] = Rival.Crear(otro.id, CatalogoPersonajes.Buscar(otro.personaje).Clave, CatalogoArmas.Buscar(otro.arma),
                     ColorRopa.Buscar(otro.color).Muestra, jugador.Mapa.Inicio(otro.puesto), VidasAlEmpezar - otro.vidas, jugador.Balas);
-                plano.Anadir(rival);
+                if (plano != null)
+                    plano.Anadir(rival);
             }
             canal = new CanalMovimiento(ServidorMovimiento.Direccion, sala.Sala.id, sala.YoId);
             ultimaConexion = Time.unscaledTime;

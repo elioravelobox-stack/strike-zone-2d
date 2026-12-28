@@ -39,7 +39,7 @@ namespace LightWars.Mapas
 
         public async Task AbrirAsync(DatosMapa mapa, DatosPersonaje personaje, DatosArma arma, Color color, System.Func<Task> salir)
         {
-            jugador = await JugadorMapa.EntrarAsync(mapa, 0, personaje.Clave, arma, color);
+            jugador = await JugadorMapa.EntrarAsync(mapa, 0, personaje, arma, color);
             hud = HudPartida.Crear(salir, enMapa: true);
             hud.MostrarPractica();
             var plano = hud.PonerPlano(jugador, color);
@@ -53,7 +53,8 @@ namespace LightWars.Mapas
                 var paseante = new Paseante { personaje = otro, lugar = inicio.position, giro = inicio.eulerAngles.y };
                 paseante.rival = Rival.Crear("practica" + i, otro.Clave, CatalogoArmas.Todas[Random.Range(0, CatalogoArmas.Todas.Length)],
                     colores[(i + 1) % colores.Length].Muestra, inicio, 0, jugador.Balas);
-                plano.Anadir(paseante.rival);
+                if (plano != null)
+                    plano.Anadir(paseante.rival);
                 paseantes.Add(paseante);
             }
         }

@@ -98,6 +98,14 @@ namespace LightWars.Mapas
             (this.piel, this.torso, this.cabeza, brazoDerecho, brazoIzquierdo, this.derechaLarga, this.izquierdaLarga, this.derechaCorta, this.izquierdaCorta) =
             (piel, torso, cabeza, derecho, izquierdo, derechaLarga, izquierdaLarga, derechaCorta, izquierdaCorta);
 
+        /// <summary>Lo que hace falta para enseñar solo sus brazos.</summary>
+        public void Partes(string postura, out SkinnedMeshRenderer piel, out Transform[] derecho, out Transform[] izquierdo, out Pose manoDerecha, out Pose manoIzquierda)
+        {
+            var larga = postura == "larga";
+            (piel, derecho, izquierdo) = (this.piel, brazoDerecho, brazoIzquierdo);
+            (manoDerecha, manoIzquierda) = larga ? (derechaLarga, izquierdaLarga) : (derechaCorta, izquierdaCorta);
+        }
+
         /// <param name="propio">El de quien juega suena por el arma en primera persona, no por el muñeco.</param>
         public static Muneco Crear(string personaje, DatosArma arma, Color color, bool propio)
         {
@@ -124,6 +132,9 @@ namespace LightWars.Mapas
                 soporte.gameObject.SetActive(value);
             }
         }
+
+        /// <summary>De 0, al sol, a 1.</summary>
+        public float EnSombra => sombraVista;
 
         /// <summary>Punta del cañón, de donde sale el trazo de cada bala.</summary>
         public Vector3 Boca => arma.Boca;
@@ -152,7 +163,7 @@ namespace LightWars.Mapas
             altavoz = gameObject.AddComponent<AudioSource>();
             altavoz.spatialBlend = 1f;
             altavoz.rolloffMode = AudioRolloffMode.Linear;
-            (altavoz.minDistance, altavoz.maxDistance, altavoz.volume) = (4f, 55f, 0.8f);
+            (altavoz.minDistance, altavoz.maxDistance, altavoz.volume) = (4f, 55f, 0.8f * UI.Preferencias.Efectos);
             sonidoDisparo = Resources.Load<AudioClip>("Sonidos/disparo_" + datos.Clave);
             sonidoRecarga = Resources.Load<AudioClip>("Sonidos/recarga_" + datos.Clave);
         }
@@ -255,10 +266,8 @@ namespace LightWars.Mapas
                 mira * Quaternion.Euler(0f, 0f, -22f * ladeo));
 
             var larga = datos.Postura == "larga";
-            Agarrar(brazoDerecho, larga ? derechaLarga : derechaCorta, Vector3.zero, new Vector3(0.75f, -0.7f, -0.2f));
-            // Al recargar, la mano izquierda baja con el cargador y vuelve.
-            var baja = recarga == null ? 0f : ModeloArma.Tramo(recarga.Value, 0.12f, 0.34f) - ModeloArma.Tramo(recarga.Value, 0.46f, 0.66f);
-            Agarrar(brazoIzquierdo, larga ? izquierdaLarga : izquierdaCorta, new Vector3(0f, -0.3f, -0.14f) * baja, new Vector3(-0.6f, -0.8f, 0.1f));
+            Agarrar(brazoDerecho, larga ? derechaLarga : derechaCorta, new Vector3(0.75f, -0.7f, -0.2f));
+            Agarrar(brazoIzquierdo, arma.ManoIzquierda(larga ? izquierdaLarga : izquierdaCorta, disparo, recarga), new Vector3(-0.6f, -0.8f, 0.1f));
         }
 
         static float Suave(float x) => x * x * (3f - 2f * x);
@@ -282,16 +291,16 @@ namespace LightWars.Mapas
 
         public void Reposo(Quaternion cabeza, Vector3 torso) => (reposoCabeza, reposoTorso) = (cabeza, torso);
 
-        void Agarrar(Transform[] brazo, Pose mano, Vector3 corrida, Vector3 codo)
+        void Agarrar(Transform[] brazo, Pose mano, Vector3 codo)
         {
             var (hombro, antebrazo, muneca) = (brazo[0], brazo[1], brazo[2]);
-            Doblar(hombro, antebrazo, muneca, soporte.TransformPoint(mano.position + corrida), transform.TransformDirection(codo));
+            Doblar(hombro, antebrazo, muneca, soporte.TransformPoint(mano.position), transform.TransformDirection(codo));
             muneca.rotation = soporte.rotation * mano.rotation;
         }
 
         /// <summary>Dobla un brazo o una pierna para que su punta llegue a un sitio.</summary>
         /// <param name="articulacion">Hacia dónde sale el codo o la rodilla, en el mundo.</param>
-        static void Doblar(Transform arriba, Transform abajo, Transform punta, Vector3 destino, Vector3 articulacion)
+        public static void Doblar(Transform arriba, Transform abajo, Transform punta, Vector3 destino, Vector3 articulacion)
         {
             var (primero, segundo) = (Vector3.Distance(arriba.position, abajo.position), Vector3.Distance(abajo.position, punta.position));
             var hacia = destino - arriba.position;

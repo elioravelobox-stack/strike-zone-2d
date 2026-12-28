@@ -14,6 +14,7 @@ namespace LightWars.Partida
         const float SegundosDeAviso = 4f;
         const float SegundosDeGolpe = 0.4f;
         const float AltoDeAviso = 66f;
+        const float AnchoDeAviso = 620f;
         const float SegundosDeCaida = 2.5f;
 
         static readonly Color Oscuro = new(0.03f, 0.04f, 0.05f, 0.38f);
@@ -37,6 +38,8 @@ namespace LightWars.Partida
         int vidasAnteriores;
         float finCartel;
         float finGolpe;
+        // Por debajo del botón de salir.
+        float altoDeAvisos = 190f;
 
         /// <param name="enMapa">Con tres vidas y la palanca ocupando la esquina de la izquierda.</param>
         public static HudPartida Crear(Func<Task> salir, bool enMapa = false)
@@ -48,9 +51,17 @@ namespace LightWars.Partida
             return hud;
         }
 
-        /// <summary>Plano pequeño con dónde está cada uno, a la derecha del botón de salir.</summary>
-        public Mapas.MiniMapa PonerPlano(Mapas.JugadorMapa jugador, Color color) =>
-            Mapas.MiniMapa.Crear(zona, new Vector2(200f, -30f), jugador, color);
+        /// <summary>Plano pequeño con dónde está cada uno. Null si el jugador lo quitó en Ajustes.</summary>
+        public Mapas.MiniMapa PonerPlano(Mapas.JugadorMapa jugador, Color color)
+        {
+            var sitio = Mandos.Uno("mapa");
+            if (sitio == null)
+                return null;
+            // Los avisos salen arriba a la izquierda: si el plano está ahí, por debajo de él.
+            if (sitio is { derecha: false, arriba: true } && sitio.x - sitio.tamano / 2f < AnchoDeAviso)
+                altoDeAvisos = Mathf.Max(altoDeAvisos, sitio.y + sitio.tamano / 2f + 15f);
+            return Mapas.MiniMapa.Crear(zona, sitio, jugador, color);
+        }
 
         /// <summary>Quien practica solo no pierde vida ni tiene contra quién contarse.</summary>
         public void MostrarPractica()
@@ -118,7 +129,7 @@ namespace LightWars.Partida
         /// <summary>Renglón en la lista de arriba a la izquierda, que se borra solo.</summary>
         public void Avisar(string mensaje)
         {
-            var fondo = Rectangulo("Aviso", new Vector2(0, 1), Vector2.zero, new Vector2(620, AltoDeAviso - 8), Oscuro);
+            var fondo = Rectangulo("Aviso", new Vector2(0, 1), Vector2.zero, new Vector2(AnchoDeAviso, AltoDeAviso - 8), Oscuro);
             fondo.rectTransform.pivot = new Vector2(0, 1);
             Rellenar(fondo.transform, mensaje, 32, TextAnchor.MiddleLeft);
             avisos.Add((fondo.rectTransform, Time.time + SegundosDeAviso));
@@ -152,7 +163,7 @@ namespace LightWars.Partida
                 avisos.RemoveAt(i);
             }
             for (var i = 0; i < avisos.Count; i++)
-                avisos[i].rect.anchoredPosition = new Vector2(40, (enMapa ? -345 : -190) - i * AltoDeAviso);
+                avisos[i].rect.anchoredPosition = new Vector2(40, -altoDeAvisos - i * AltoDeAviso);
         }
 
         void Construir(Func<Task> salir)

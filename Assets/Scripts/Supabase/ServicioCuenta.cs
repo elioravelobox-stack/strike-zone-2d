@@ -20,6 +20,7 @@ namespace LightWars.Backend
         readonly SupabaseCliente cliente;
 
         public string Gamertag { get; private set; }
+        public string Correo => cliente.Correo;
 
         public ServicioCuenta(SupabaseCliente cliente) => this.cliente = cliente;
 

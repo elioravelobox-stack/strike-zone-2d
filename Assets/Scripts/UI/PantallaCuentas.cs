@@ -32,9 +32,9 @@ namespace LightWars.UI
         PantallaPersonajes pantallaPersonajes;
         PantallaModo pantallaModo;
         PantallaInvitar pantallaInvitar;
+        PantallaAjustes pantallaAjustes;
         AvisoInvitacion invitacion;
         PracticaMapa practica;
-        MusicaLobby musica;
         EjecutorUI ejecutor;
         ConstructorUI ui;
         GameObject menu;
@@ -42,7 +42,6 @@ namespace LightWars.UI
         GameObject panelAcceso;
         GameObject panelSocial;
         GameObject panelJugar;
-        GameObject cerrarSesion;
         FiguraSoldado figura;
         InputField correo;
         InputField contrasena;
@@ -68,8 +67,7 @@ namespace LightWars.UI
             sala.Iniciar(backend);
             progreso = gameObject.AddComponent<ControlProgreso>();
             progreso.Iniciar(backend);
-            musica = gameObject.AddComponent<MusicaLobby>();
-            musica.Iniciar(EnLobby);
+            gameObject.AddComponent<MusicaLobby>().Iniciar(EnLobby);
             ConstruirInterfaz();
             gameObject.AddComponent<BotonActualizar>().Iniciar(ui, EnLobby);
             MostrarPanel(false);
@@ -226,7 +224,7 @@ namespace LightWars.UI
         {
             var problema = camaraAR == null
                 ? "Falta usar el menú LightWars > Preparar escena."
-                : await camaraAR.AbrirAsync(progreso.Arma, progreso.SumarDron);
+                : await camaraAR.AbrirAsync(progreso.Arma, progreso.Personaje, progreso.SumarDron);
             if (problema == null)
                 MostrarAR(true);
             else
@@ -416,9 +414,7 @@ namespace LightWars.UI
             var cabecera = Contenedor(raiz.transform, "Cabecera", vertical: false, alto: 90);
             titulo = ui.Texto(cabecera.transform, "", 60, Color.white, 90, FontStyle.Bold);
             titulo.GetComponent<LayoutElement>().flexibleWidth = 1;
-            cerrarSesion = ui.Boton(cabecera.transform, "Cerrar sesión", Secundario, SalirAsync, ancho: 290, alto: 90)
-                .transform.parent.gameObject;
-            musica.CrearBoton(ui, cabecera.transform);
+            ui.Boton(cabecera.transform, "Ajustes", Secundario, () => pantallaAjustes.AbrirAsync(), ancho: 290, alto: 90);
 
             // A la izquierda, la cuenta y los amigos; a la derecha, a qué jugar; en medio se ve el soldado.
             var cuerpo = Contenedor(raiz.transform, "Cuerpo", vertical: false);
@@ -464,8 +460,8 @@ namespace LightWars.UI
             vistaAR.SetActive(false);
 
             pantallaSala = gameObject.AddComponent<PantallaSala>();
-            pantallaSala.Construir(lienzo.transform, sala, camaraAR, musica, progreso, () => pantallaPersonajes.AbrirAsync(), () => pantallaArmas.AbrirAsync(),
-                () => pantallaInvitar.AbrirAsync());
+            pantallaSala.Construir(lienzo.transform, sala, camaraAR, progreso, () => pantallaPersonajes.AbrirAsync(), () => pantallaArmas.AbrirAsync(),
+                () => pantallaInvitar.AbrirAsync(), () => pantallaAjustes.AbrirAsync());
             pantallaModo = gameObject.AddComponent<PantallaModo>();
             pantallaModo.Construir(lienzo.transform);
             pantallaInvitar = gameObject.AddComponent<PantallaInvitar>();
@@ -477,6 +473,8 @@ namespace LightWars.UI
             pantallaArmas.Construir(lienzo.transform, progreso, sala);
             pantallaPersonajes = gameObject.AddComponent<PantallaPersonajes>();
             pantallaPersonajes.Construir(lienzo.transform, progreso, sala);
+            pantallaAjustes = gameObject.AddComponent<PantallaAjustes>();
+            pantallaAjustes.Construir(lienzo.transform, backend, progreso, sala, SalirAsync);
             gameObject.AddComponent<AvisoPremio>().Construir(ui, progreso);
         }
 
@@ -485,7 +483,6 @@ namespace LightWars.UI
             panelAcceso.SetActive(!social);
             panelSocial.SetActive(social);
             panelJugar.SetActive(social);
-            cerrarSesion.SetActive(social);
             if (!social)
                 titulo.text = "LightWars AR";
         }

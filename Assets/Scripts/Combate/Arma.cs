@@ -1,8 +1,9 @@
+using LightWars.Mapas;
 using UnityEngine;
 
 namespace LightWars.Combate
 {
-    /// <summary>Arma en primera persona: munición, cadencia, recarga, retroceso, fogonazo y sonido.</summary>
+    /// <summary>Arma en primera persona, en las manos de su personaje: munición, cadencia, recarga, retroceso, fogonazo y sonido.</summary>
     public sealed class Arma : MonoBehaviour
     {
         // Suficientes para que un disparo no corte el eco del anterior.
@@ -14,6 +15,7 @@ namespace LightWars.Combate
 
         readonly AudioSource[] altavoces = new AudioSource[Altavoces];
         ModeloArma modelo;
+        Brazos brazos;
         AudioClip sonidoDisparo;
         AudioClip sonidoRecarga;
         int siguienteAltavoz;
@@ -35,14 +37,17 @@ namespace LightWars.Combate
             {
                 foreach (Transform pieza in transform)
                     pieza.gameObject.SetActive(value);
+                brazos.Visible = value;
             }
         }
 
-        public static Arma Crear(Transform camara, DatosArma datos)
+        /// <param name="color">El de las mangas. Null para llevar el uniforme del personaje.</param>
+        public static Arma Crear(Transform camara, DatosArma datos, DatosPersonaje personaje, Color? color)
         {
             var arma = new GameObject("Arma").AddComponent<Arma>();
             arma.transform.SetParent(camara, false);
             arma.Construir(datos);
+            arma.brazos = new Brazos(camara, personaje.Clave, datos, color);
             arma.Colocar();
             return arma;
         }
@@ -96,7 +101,8 @@ namespace LightWars.Combate
         void Colocar()
         {
             float? recarga = Recargando ? 1f - (finRecarga - Time.time) / Datos.SegundosDeRecarga : null;
-            modelo.Mover(Time.time - ultimoDisparo, recarga);
+            var disparo = Time.time - ultimoDisparo;
+            modelo.Mover(disparo, recarga);
 
             // Al recargar, el arma se ladea para enseñar el cargador y da un tirón al montarla.
             var ladeo = recarga == null ? 0f
@@ -107,7 +113,13 @@ namespace LightWars.Combate
                 + new Vector3(-0.02f, 0.03f, -0.02f) * ladeo + Vector3.back * (0.03f * retroceso + 0.02f * tiron);
             transform.localRotation = Quaternion.Euler(
                 -4f * retroceso - 14f * ladeo + 4f * tiron, GiroDeReposo - 8f * ladeo, 24f * ladeo);
+            brazos.Agarrar(transform, modelo, disparo, recarga);
         }
+
+        /// <summary>Para que las mangas se oscurezcan al pasar bajo un techo. De 0 a 1.</summary>
+        public void PonerSombra(float sombra) => brazos.PonerSombra(sombra);
+
+        void OnDestroy() => brazos?.Quitar();
 
         void Construir(DatosArma datos)
         {
@@ -120,6 +132,7 @@ namespace LightWars.Combate
                 altavoces[i] = gameObject.AddComponent<AudioSource>();
                 altavoces[i].spatialBlend = 0f;
                 altavoces[i].playOnAwake = false;
+                altavoces[i].volume = UI.Preferencias.Efectos;
             }
             sonidoDisparo = Resources.Load<AudioClip>("Sonidos/disparo_" + datos.Clave);
             sonidoRecarga = Resources.Load<AudioClip>("Sonidos/recarga_" + datos.Clave);

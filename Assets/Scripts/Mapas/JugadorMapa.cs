@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using LightWars.Combate;
+using LightWars.UI;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 
@@ -43,7 +44,7 @@ namespace LightWars.Mapas
         public event Action<Rival> AlImpactar;
 
         /// <summary>Carga el mapa sin congelar la pantalla y deja al jugador en su sitio.</summary>
-        public static async Task<JugadorMapa> EntrarAsync(DatosMapa datos, int puesto, string personaje, DatosArma arma, Color color)
+        public static async Task<JugadorMapa> EntrarAsync(DatosMapa datos, int puesto, DatosPersonaje personaje, DatosArma arma, Color color)
         {
             var telon = TelonMapa.Bajar(datos);
             JugadorMapa jugador = null;
@@ -67,7 +68,7 @@ namespace LightWars.Mapas
             }
         }
 
-        void Entrar(Mapa mapa, int puesto, string personaje, DatosArma datos, Color color)
+        void Entrar(Mapa mapa, int puesto, DatosPersonaje personaje, DatosArma datos, Color color)
         {
             this.mapa = mapa;
             // Las demás cámaras, luces y oídos vuelven al salir.
@@ -82,7 +83,7 @@ namespace LightWars.Mapas
             }
             Physics.SyncTransforms();
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
-            Application.targetFrameRate = 60;
+            Application.targetFrameRate = Preferencias.Cuadros;
 
             camara = new GameObject("CamaraMapa", typeof(AudioListener)).AddComponent<Camera>();
             camara.transform.SetParent(transform, false);
@@ -103,8 +104,8 @@ namespace LightWars.Mapas
             var mano = new GameObject("Mano").transform;
             mano.SetParent(camara.transform, false);
             mano.localScale = Vector3.one * EscalaDeArma;
-            arma = Arma.Crear(mano, datos);
-            muneco = Muneco.Crear(personaje, datos, color, true);
+            arma = Arma.Crear(mano, datos, personaje, color);
+            muneco = Muneco.Crear(personaje.Clave, datos, color, true);
 
             Hud = new GameObject("HudCombate").AddComponent<HudCombate>();
             Hud.MostrarArma(datos.Nombre);
@@ -177,6 +178,7 @@ namespace LightWars.Mapas
             muneco.Mover(caminante.Marcha, caminante.Altura);
             muneco.Postura(caminante.Agachado, caminante.EnElAire);
             Hud.MostrarAgachado(caminante.Agachado);
+            arma.PonerSombra(muneco.EnSombra);
             if (arma.Recargando)
                 muneco.Recargar();
             if (Hud.Disparando && Time.time >= finEspera && arma.IntentarDisparar())

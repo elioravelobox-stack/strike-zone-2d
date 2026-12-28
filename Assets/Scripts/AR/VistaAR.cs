@@ -31,7 +31,7 @@ namespace LightWars.AR
         }
 
         /// <summary>Práctica con drones. Devuelve null si se abrió, o el mensaje para el jugador si no se pudo.</summary>
-        public async Task<string> AbrirAsync(DatosArma arma, Action alDerribar)
+        public async Task<string> AbrirAsync(DatosArma arma, DatosPersonaje personaje, Action alDerribar)
         {
             if (!await PermisoCamara.PedirAsync())
                 return PermisoCamara.Aviso;
@@ -53,7 +53,7 @@ namespace LightWars.AR
             var camara = usaARCore.Value
                 ? origenAR.GetComponentInChildren<Camera>()
                 : camaraSimple.GetComponent<Camera>();
-            combate.Iniciar(camara, MaterialBase, arma, alDerribar);
+            combate.Iniciar(camara, MaterialBase, arma, personaje, alDerribar);
             // ARCore ya ajusta la luz por su cuenta.
             if (!usaARCore.Value)
                 combate.PonerBrillo(camaraSimple.NivelDeBrillo, camaraSimple.SubirBrillo);

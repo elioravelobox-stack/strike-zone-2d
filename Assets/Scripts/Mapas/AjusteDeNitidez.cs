@@ -1,3 +1,4 @@
+using LightWars.UI;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -5,7 +6,8 @@ using UnityEngine.Rendering.Universal;
 namespace LightWars.Mapas
 {
     /// <summary>
-    /// Si el teléfono no llega a moverse fluido, dibuja el mapa con menos puntos. Los botones y los textos no pierden nitidez.
+    /// Dibuja el mapa con los puntos que se eligieron en Ajustes o, si se dejó en automático, con menos cuando el teléfono no llega a
+    /// moverse fluido. Los botones y los textos no pierden nitidez.
     /// </summary>
     public sealed class AjusteDeNitidez : MonoBehaviour
     {
@@ -28,6 +30,13 @@ namespace LightWars.Mapas
         {
             dibujo = (UniversalRenderPipelineAsset)GraphicsSettings.currentRenderPipeline;
             normal = dibujo.renderScale;
+            terminado = Preferencias.Graficos != Graficos.Automaticos;
+            dibujo.renderScale = normal * Preferencias.Graficos switch
+            {
+                Graficos.Medios => 0.75f,
+                Graficos.Bajos => 0.55f,
+                _ => 1f
+            };
             Medir();
         }
 
@@ -55,7 +64,7 @@ namespace LightWars.Mapas
             }
             cuadrosAntes = 0f;
             // Un tirón suelto, como el de abrir el mapa, no cuenta: hacen falta dos medidas lentas seguidas.
-            var lenta = porSegundo < CuadrosMinimos;
+            var lenta = porSegundo < Mathf.Min(CuadrosMinimos, Preferencias.Cuadros * 0.8f);
             var seguidas = lenta && anteriorLenta;
             anteriorLenta = lenta;
             if (!seguidas || dibujo.renderScale < Minima + Paso * 0.5f)

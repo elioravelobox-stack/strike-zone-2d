@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using LightWars.UI;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -6,7 +7,7 @@ using UnityEngine.UI;
 
 namespace LightWars.Combate
 {
-    /// <summary>Mira, munición, marcador y botones de disparo y recarga.</summary>
+    /// <summary>Mira, munición, marcador y botones de disparo y recarga, donde los haya puesto cada uno (<see cref="Mandos"/>).</summary>
     public sealed class HudCombate : MonoBehaviour
     {
         const float SegundosDeMarca = 0.12f;
@@ -22,15 +23,16 @@ namespace LightWars.Combate
         Text ayuda;
         Text marcador;
         Image[] mira;
-        BotonMantener gatillo;
-        Image agacharse;
+        // Se puede tener más de uno de cada.
+        readonly List<BotonMantener> gatillos = new();
+        readonly List<Image> agacharse = new();
         Text rival;
         Text diagnostico;
         float finMarca;
         bool hayRival;
 
         public Action AlRecargar { get; set; }
-        public bool Disparando => gatillo.Pulsado;
+        public bool Disparando => gatillos.Exists(g => g.Pulsado);
 
         public void MarcarImpacto() => finMarca = Time.time + SegundosDeMarca;
 
@@ -60,29 +62,40 @@ namespace LightWars.Combate
         }
 
         /// <summary>Arrastrar el pulgar sin soltar el gatillo. Recibe píxeles.</summary>
-        public void AlArrastrarGatillo(Action<Vector2> accion) =>
-            gatillo.gameObject.AddComponent<Mapas.ZonaTactil>().AlArrastrar = (_, movido) => accion(movido);
+        public void AlArrastrarGatillo(Action<Vector2> accion)
+        {
+            foreach (var gatillo in gatillos)
+                gatillo.gameObject.AddComponent<Mapas.ZonaTactil>().AlArrastrar = (_, movido) => accion(movido);
+        }
 
-        /// <summary>Los botones que solo hacen falta en los mapas, alrededor del de recargar.</summary>
+        /// <summary>Los botones que solo hacen falta en los mapas.</summary>
         /// <param name="vista">Pasar de primera a tercera persona.</param>
         public void PonerBotonesDeCuerpo(Action saltar, Action agachar, Action vista)
         {
-            Boton("SALTAR", "saltar", new Vector2(-455, 325), 175f).AlPulsar = saltar;
-            var boton = Boton("AGACHAR", "agacharse", new Vector2(-655, 130), 175f);
-            boton.AlPulsar = agachar;
-            agacharse = boton.GetComponent<Image>();
-            Boton("VISTA", "vista", new Vector2(-645, 315), 130f).AlPulsar = vista;
+            foreach (var boton in Botones("saltar"))
+                boton.AlPulsar = saltar;
+            foreach (var boton in Botones("agachar"))
+            {
+                boton.AlPulsar = agachar;
+                agacharse.Add(boton.GetComponent<Image>());
+            }
+            foreach (var boton in Botones("vista"))
+                boton.AlPulsar = vista;
         }
 
         /// <summary>El botón se queda encendido mientras se está agachado.</summary>
-        public void MostrarAgachado(bool agachado) => agacharse.color = agachado ? Encendido : BotonRedondo.Relleno;
+        public void MostrarAgachado(bool agachado)
+        {
+            foreach (var boton in agacharse)
+                boton.color = agachado ? Encendido : BotonRedondo.Relleno;
+        }
 
         /// <summary>Consejo para el jugador en la parte alta. "" para quitarlo.</summary>
         public void MostrarAyuda(string texto) => ayuda.text = texto;
 
         public void Mostrar(int balas, int cargador, bool recargando, string puntos)
         {
-            municion.text = recargando ? "Recargando..." : $"{balas} / {cargador}";
+            municion.text = recargando ? "Recargando" : $"{balas} / {cargador}";
             marcador.text = puntos;
             var color = Time.time < finMarca ? Color.red : hayRival ? EnLaMira : Color.white;
             foreach (var trazo in mira)
@@ -110,13 +123,18 @@ namespace LightWars.Combate
                 Rectangulo("MiraPunto", centro, Vector2.zero, new Vector2(6, 6), Color.white)
             };
 
-            var abajoDerecha = new Vector2(1, 0);
-            gatillo = Boton("DISPARAR", "bala", new Vector2(-210, 220), 280f);
-            var recarga = Boton("RECARGAR", "recarga", new Vector2(-450, 130), 170f);
-            recarga.AlPulsar = () => AlRecargar?.Invoke();
+            gatillos.AddRange(Botones("disparar"));
+            foreach (var boton in Botones("recargar"))
+                boton.AlPulsar = () => AlRecargar?.Invoke();
 
-            municion = Texto(Rectangulo("Municion", abajoDerecha, new Vector2(-210, 410), new Vector2(260, 64), Oscuro), "", 42);
-            nombreArma = Texto(Rectangulo("NombreArma", abajoDerecha, new Vector2(-210, 466), new Vector2(260, 44), Oscuro), "", 32);
+            // Encima del gatillo, o debajo si se puso arriba del todo.
+            var principal = Mandos.Uno("disparar");
+            var esquina = new Vector2(principal.derecha ? 1f : 0f, principal.arriba ? 1f : 0f);
+            Vector2 Sobre(float alto) => new(principal.derecha ? -principal.x : principal.x, principal.arriba ? -principal.y - alto : principal.y + alto);
+            var borde0 = principal.tamano / 2f;
+            var (alNumero, alNombre) = principal.arriba ? (borde0 + 94f, borde0 + 38f) : (borde0 + 50f, borde0 + 106f);
+            municion = Texto(Rectangulo("Municion", esquina, Sobre(alNumero), new Vector2(260, 64), Oscuro), "", 42);
+            nombreArma = Texto(Rectangulo("NombreArma", esquina, Sobre(alNombre), new Vector2(260, 44), Oscuro), "", 32);
             ayuda = Texto(Rectangulo("Ayuda", centro, new Vector2(0, 420), new Vector2(980, 160), Color.clear), "", 38);
             rival = Texto(Rectangulo("Rival", centro, new Vector2(0, -90), new Vector2(500, 50), Color.clear), "", 34);
             rival.color = EnLaMira;
@@ -142,14 +160,14 @@ namespace LightWars.Combate
             return imagen;
         }
 
-        // En la esquina de abajo a la derecha, al alcance del pulgar.
-        BotonMantener Boton(string texto, string icono, Vector2 posicion, float diametro)
+        // Todas las copias de un botón, cada una en su sitio.
+        BotonMantener[] Botones(string clave) => Array.ConvertAll(Mandos.De(clave), pieza =>
         {
-            var circulo = BotonRedondo.Crear(zona, texto, icono, diametro);
-            circulo.rectTransform.anchorMin = circulo.rectTransform.anchorMax = new Vector2(1f, 0f);
-            circulo.rectTransform.anchoredPosition = posicion;
+            var tipo = Mandos.Tipo(clave);
+            var circulo = BotonRedondo.Crear(zona, tipo.Rotulo, tipo.Icono, pieza.tamano);
+            pieza.Colocar(circulo.rectTransform);
             return circulo.gameObject.AddComponent<BotonMantener>();
-        }
+        });
 
         Text Texto(Image fondo, string contenido, int tamano)
         {

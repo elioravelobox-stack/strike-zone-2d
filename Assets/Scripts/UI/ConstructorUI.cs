@@ -14,6 +14,8 @@ namespace LightWars.UI
         public static readonly Color Secundario = new(0.2f, 0.22f, 0.23f, 0.88f);
         public static readonly Color Apagado = new(0.76f, 0.77f, 0.74f);
         public static readonly Color Conectado = new(0.35f, 0.85f, 0.5f);
+        /// <summary>La opción que está puesta, entre varias.</summary>
+        public static readonly Color Elegida = new(0.62f, 0.45f, 0.08f, 0.95f);
 
         readonly Font fuente = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         readonly EjecutorUI ejecutor;
@@ -147,6 +149,38 @@ namespace LightWars.UI
 
             objeto.GetComponent<Button>().onClick.AddListener(() => ejecutor.Ejecutar(accion));
             return texto;
+        }
+
+        /// <summary>Barra de 0 a 1 que se arrastra con el dedo.</summary>
+        public Slider Deslizador(Transform padre, float valor, Action<float> alCambiar)
+        {
+            var barra = new GameObject("Barra", typeof(RectTransform), typeof(LayoutElement), typeof(Slider)).GetComponent<Slider>();
+            barra.transform.SetParent(padre, false);
+            var medidas = barra.GetComponent<LayoutElement>();
+            (medidas.flexibleWidth, medidas.preferredHeight) = (1, 100);
+            const float Bola = 62f;
+            RectTransform Raya(string nombre, Transform dentro, Color color)
+            {
+                var raya = new GameObject(nombre, typeof(Image)).GetComponent<Image>();
+                (raya.color, raya.raycastTarget) = (color, false);
+                return Estirar(raya.gameObject, dentro);
+            }
+            // La bola no se sale por los extremos.
+            var recorrido = Estirar(new GameObject("Recorrido", typeof(RectTransform)), barra.transform);
+            (recorrido.offsetMin, recorrido.offsetMax) = (new Vector2(Bola / 2f, 0f), new Vector2(-Bola / 2f, 0f));
+            // Transparente, para poder tocar en cualquier parte y no solo en la bola.
+            Raya("Toque", barra.transform, Color.clear).GetComponent<Image>().raycastTarget = true;
+            var fondo = Raya("Fondo", recorrido, new Color(1f, 1f, 1f, 0.22f));
+            (fondo.anchorMin, fondo.anchorMax, fondo.sizeDelta) = (new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, 14f));
+            var lleno = Raya("Lleno", fondo, Acento);
+            var bola = Raya("Bola", recorrido, Color.white);
+            bola.GetComponent<Image>().sprite = Imagenes.Buscar("Iconos/circulo");
+            bola.sizeDelta = new Vector2(Bola, Bola - 100f);
+            (barra.fillRect, barra.handleRect) = (lleno, bola);
+            barra.targetGraphic = bola.GetComponent<Image>();
+            barra.value = valor;
+            barra.onValueChanged.AddListener(nuevo => alCambiar(nuevo));
+            return barra;
         }
 
         /// <summary>Botón circular de "salir" en la esquina de arriba a la izquierda, sobre la cámara.</summary>

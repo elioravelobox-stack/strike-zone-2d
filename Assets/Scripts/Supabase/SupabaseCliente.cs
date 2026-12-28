@@ -24,6 +24,7 @@ namespace LightWars.Backend
         Task refrescoEnCurso;
 
         public string UsuarioId { get; private set; }
+        public string Correo { get; private set; }
         public bool HaySesion => accessToken != null;
 
         public SupabaseCliente(string url, string clavePublicable)
@@ -63,6 +64,7 @@ namespace LightWars.Backend
             accessToken = s.access_token;
             refreshToken = s.refresh_token;
             UsuarioId = s.user.id;
+            Correo = s.user.email;
             venceUtc = DateTime.UtcNow.AddSeconds(s.expires_in - 60);
 
             PlayerPrefs.SetString(PrefRefresh, refreshToken);
@@ -74,6 +76,7 @@ namespace LightWars.Backend
             accessToken = null;
             refreshToken = null;
             UsuarioId = null;
+            Correo = null;
             PlayerPrefs.DeleteKey(PrefRefresh);
             PlayerPrefs.Save();
         }
@@ -184,6 +187,7 @@ namespace LightWars.Backend
         class UsuarioJson
         {
             public string id;
+            public string email;
         }
 
         [Serializable]

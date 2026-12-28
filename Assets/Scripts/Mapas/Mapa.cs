@@ -15,6 +15,8 @@ namespace LightWars.Mapas
         static readonly int Cielo = Shader.PropertyToID("_MapaCielo");
         static readonly int Suelo = Shader.PropertyToID("_MapaSuelo");
 
+        static Mapa abierto;
+
         [SerializeField] Transform[] inicios;
         [SerializeField] Vector3 sol = Vector3.up;
         [SerializeField] Color colorSol = Color.white;
@@ -38,8 +40,22 @@ namespace LightWars.Mapas
             (this.inicios, this.sol, this.colorSol, this.cielo, this.suelo, this.niebla, this.nieblaSol, this.espesor) =
             (inicios, sol, colorSol, cielo, suelo, niebla, nieblaSol, espesor);
 
+        /// <summary>Luz para los brazos en el modo real, donde no hay ningún mapa abierto.</summary>
+        public static void AlumbrarSinMapa()
+        {
+            if (abierto != null)
+                return;
+            Shader.SetGlobalVector(Niebla, Vector4.zero);
+            Shader.SetGlobalVector(NieblaSol, Vector4.zero);
+            Shader.SetGlobalVector(Sol, new Vector3(0.35f, 0.8f, -0.5f).normalized);
+            Shader.SetGlobalVector(ColorSol, new Color(0.9f, 0.86f, 0.8f));
+            Shader.SetGlobalVector(Cielo, new Color(0.5f, 0.54f, 0.6f));
+            Shader.SetGlobalVector(Suelo, new Color(0.22f, 0.2f, 0.18f));
+        }
+
         void OnEnable()
         {
+            abierto = this;
             Shader.SetGlobalVector(Niebla, new Vector4(niebla.linear.r, niebla.linear.g, niebla.linear.b, espesor));
             Shader.SetGlobalVector(NieblaSol, nieblaSol.linear);
             Shader.SetGlobalVector(Sol, sol);
