@@ -35,6 +35,7 @@ namespace LightWars.Partida
         Func<Task> abrirPersonajes;
         Func<Task> abrirArmas;
         Func<Task> invitar;
+        Func<Task> cambiarMapa;
         ControlProgreso progreso;
         string salaElegida;
         string[] coloresOcupados;
@@ -42,9 +43,10 @@ namespace LightWars.Partida
         bool consultando;
 
         public void Construir(Transform lienzo, ControlSala sala, VistaAR vista, ControlProgreso progreso,
-            Func<Task> abrirPersonajes, Func<Task> abrirArmas, Func<Task> invitar, Func<Task> abrirAjustes)
+            Func<Task> abrirPersonajes, Func<Task> abrirArmas, Func<Task> invitar, Func<Task> cambiarMapa, Func<Task> abrirAjustes)
         {
             this.invitar = invitar;
+            this.cambiarMapa = cambiarMapa;
             this.sala = sala;
             this.progreso = progreso;
             this.abrirPersonajes = abrirPersonajes;
@@ -190,7 +192,7 @@ namespace LightWars.Partida
                     Rotulo(placa, color.Nombre, color, "Ocupado", Apagado);
                     continue;
                 }
-                figura.Vestir(progreso.Personaje, progreso.Arma, color.Muestra);
+                figura.Vestir(progreso.Personaje, progreso.Arma, progreso.Camuflaje, color.Muestra);
                 Rotulo(placa, color.Nombre, color, "", Apagado);
                 ui.Boton(placa, "Elegir", Acento, () => alElegirColor(color.Clave), alto: 80);
             }
@@ -266,6 +268,8 @@ namespace LightWars.Partida
         {
             ui.Boton(pie, "Personajes", Secundario, abrirPersonajes, ancho: 270, alto: 116);
             ui.Boton(pie, "Armas", Secundario, abrirArmas, ancho: 200, alto: 116);
+            if (sala.Sala.EnMapa && sala.Sala.anfitrion_id == sala.YoId)
+                ui.Boton(pie, "Cambiar mapa", Secundario, cambiarMapa, ancho: 300, alto: 116);
             ui.Boton(pie, "Salir de la sala", Secundario, sala.SalirAsync, ancho: 350, alto: 116);
         }
 
@@ -305,8 +309,8 @@ namespace LightWars.Partida
             var soyYo = jugador.id == sala.YoId;
             var placa = Puesto(soyYo, out var figura);
             var color = ColorRopa.Buscar(jugador.color);
-            figura.Vestir(CatalogoPersonajes.Buscar(jugador.personaje), CatalogoArmas.Buscar(jugador.arma), color.Muestra,
-                !sala.Sala.Terminada || jugador.Vivo);
+            figura.Vestir(CatalogoPersonajes.Buscar(jugador.personaje), CatalogoArmas.Buscar(jugador.arma), CatalogoCamuflajes.Buscar(jugador.camuflaje),
+                color.Muestra, !sala.Sala.Terminada || jugador.Vivo);
             Rotulo(placa, jugador.gamertag + (soyYo ? " (tú)" : ""), color, detalle, colorDetalle);
             if (listo)
                 Marca(placa, 64f);

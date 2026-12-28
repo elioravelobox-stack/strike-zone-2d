@@ -60,6 +60,7 @@ namespace LightWars.Partida
             return buscada == null ? null : buscada.colores ?? Array.Empty<string>();
         }
 
+        public Task ElegirMapaAsync(string mapa) => AplicarAsync(() => backend.Salas.ElegirMapaAsync(mapa));
         public Task EmpezarAsync() => AplicarAsync(backend.Salas.EmpezarAsync);
         public Task RevanchaAsync() => AplicarAsync(backend.Salas.RevanchaAsync);
         public Task ImpactarAsync(string victimaId, int impactos) =>

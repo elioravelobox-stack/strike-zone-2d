@@ -140,7 +140,7 @@ namespace LightWars.EditorTools
         static readonly Color Acero = new(0.56f, 0.58f, 0.61f);
         static readonly Color Negro = new(0.035f, 0.036f, 0.04f);
 
-        public static readonly Operador[] Todos = { Jaguar(), Kitsune(), Minotauro(), Anubis(), Valquiria(), Oni(), Kraken(), Parca() };
+        public static readonly Operador[] Todos = { Jaguar(), Kitsune(), Minotauro(), Anubis(), Valquiria(), Oni(), Kraken(), Parca(), Gorgona(), Golem(), Fenix() };
 
         /// <summary>Solo las placas de los antebrazos: el bulto que comparten todos por delante del arma.</summary>
         public static IEnumerable<(Marco, Pieza[])> Brazales(Cuerpo c) => new[] { c.brazoDerecho, c.brazoIzquierdo }

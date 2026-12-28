@@ -633,8 +633,8 @@ namespace LightWars.EditorTools
         static void AjustarImagen(string ruta)
         {
             var esFondo = ruta.Contains("/Fondos/");
-            // La camiseta es una tela lisa que va pintada: no pierde nada con la mitad de datos.
-            var esCamiseta = ruta.EndsWith("_camiseta.png");
+            // Los personajes se ven en pantalla mucho más pequeños que su foto: no pierden nada con la mitad de datos.
+            var esPersonaje = ruta.Contains("/Soldado/");
             var importador = (TextureImporter)AssetImporter.GetAtPath(ruta);
             importador.textureType = TextureImporterType.Default;
             importador.alphaIsTransparency = true;
@@ -647,7 +647,7 @@ namespace LightWars.EditorTools
                 name = "Android",
                 overridden = true,
                 maxTextureSize = 2048,
-                format = esCamiseta ? TextureImporterFormat.ASTC_8x8 : TextureImporterFormat.ASTC_6x6
+                format = esPersonaje ? TextureImporterFormat.ASTC_8x8 : TextureImporterFormat.ASTC_6x6
             });
             importador.SaveAndReimport();
         }

@@ -41,12 +41,13 @@ namespace LightWars.Combate
             }
         }
 
+        /// <param name="camuflaje">Null para llevar el arma con su aspecto original.</param>
         /// <param name="color">El de las mangas. Null para llevar el uniforme del personaje.</param>
-        public static Arma Crear(Transform camara, DatosArma datos, DatosPersonaje personaje, Color? color)
+        public static Arma Crear(Transform camara, DatosArma datos, DatosCamuflaje camuflaje, DatosPersonaje personaje, Color? color)
         {
             var arma = new GameObject("Arma").AddComponent<Arma>();
             arma.transform.SetParent(camara, false);
-            arma.Construir(datos);
+            arma.Construir(datos, camuflaje);
             arma.brazos = new Brazos(camara, personaje.Clave, datos, color);
             arma.Colocar();
             return arma;
@@ -121,11 +122,11 @@ namespace LightWars.Combate
 
         void OnDestroy() => brazos?.Quitar();
 
-        void Construir(DatosArma datos)
+        void Construir(DatosArma datos, DatosCamuflaje camuflaje)
         {
             Datos = datos;
             Balas = datos.Cargador;
-            modelo = new ModeloArma(transform, datos.Clave);
+            modelo = new ModeloArma(transform, datos.Clave, camuflaje);
 
             for (var i = 0; i < Altavoces; i++)
             {

@@ -132,12 +132,14 @@ namespace LightWars.UI
                 panel.SetActive(false);
             }));
 
-            var todos = progreso.Armas.Concat(progreso.Personajes).ToArray();
+            var todos = progreso.Armas.Concat(progreso.Personajes).Concat(progreso.Camuflajes).ToArray();
             Titulo($"Logros: {todos.Count(l => l.ganada)} de {todos.Length}");
             foreach (var logro in progreso.Personajes)
                 Logro(logro, "Personaje " + CatalogoPersonajes.Buscar(logro.clave).Nombre);
             foreach (var logro in progreso.Armas)
                 Logro(logro, "Arma " + CatalogoArmas.Buscar(logro.clave).Nombre);
+            foreach (var logro in progreso.Camuflajes)
+                Logro(logro, "Camuflaje " + CatalogoCamuflajes.Buscar(logro.clave).Nombre);
         }
 
         void Logro(Logro logro, string premio)

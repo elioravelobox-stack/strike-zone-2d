@@ -44,7 +44,8 @@ namespace LightWars.Mapas
         public event Action<Rival> AlImpactar;
 
         /// <summary>Carga el mapa sin congelar la pantalla y deja al jugador en su sitio.</summary>
-        public static async Task<JugadorMapa> EntrarAsync(DatosMapa datos, int puesto, DatosPersonaje personaje, DatosArma arma, Color color)
+        public static async Task<JugadorMapa> EntrarAsync(DatosMapa datos, int puesto, DatosPersonaje personaje, DatosArma arma, DatosCamuflaje camuflaje,
+            Color color)
         {
             var telon = TelonMapa.Bajar(datos);
             JugadorMapa jugador = null;
@@ -53,7 +54,7 @@ namespace LightWars.Mapas
                 var carga = Resources.LoadAsync<GameObject>("Mapas/" + datos.Clave);
                 await carga;
                 jugador = new GameObject("JugadorMapa").AddComponent<JugadorMapa>();
-                jugador.Entrar(Instantiate((GameObject)carga.asset).GetComponent<Mapa>(), puesto, personaje, arma, color);
+                jugador.Entrar(Instantiate((GameObject)carga.asset).GetComponent<Mapa>(), puesto, personaje, arma, camuflaje, color);
                 return jugador;
             }
             catch
@@ -68,7 +69,7 @@ namespace LightWars.Mapas
             }
         }
 
-        void Entrar(Mapa mapa, int puesto, DatosPersonaje personaje, DatosArma datos, Color color)
+        void Entrar(Mapa mapa, int puesto, DatosPersonaje personaje, DatosArma datos, DatosCamuflaje camuflaje, Color color)
         {
             this.mapa = mapa;
             // Las demás cámaras, luces y oídos vuelven al salir.
@@ -104,8 +105,8 @@ namespace LightWars.Mapas
             var mano = new GameObject("Mano").transform;
             mano.SetParent(camara.transform, false);
             mano.localScale = Vector3.one * EscalaDeArma;
-            arma = Arma.Crear(mano, datos, personaje, color);
-            muneco = Muneco.Crear(personaje.Clave, datos, color, true);
+            arma = Arma.Crear(mano, datos, camuflaje, personaje, color);
+            muneco = Muneco.Crear(personaje.Clave, datos, camuflaje, color, true);
 
             Hud = new GameObject("HudCombate").AddComponent<HudCombate>();
             Hud.MostrarArma(datos.Nombre);

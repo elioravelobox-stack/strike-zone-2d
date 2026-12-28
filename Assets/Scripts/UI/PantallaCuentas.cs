@@ -30,6 +30,7 @@ namespace LightWars.UI
         ControlProgreso progreso;
         PantallaArmas pantallaArmas;
         PantallaPersonajes pantallaPersonajes;
+        PantallaCamuflajes pantallaCamuflajes;
         PantallaModo pantallaModo;
         PantallaInvitar pantallaInvitar;
         PantallaAjustes pantallaAjustes;
@@ -76,7 +77,7 @@ namespace LightWars.UI
             VestirSoldado();
         }
 
-        void VestirSoldado() => figura.Vestir(progreso.Personaje, progreso.Arma, null);
+        void VestirSoldado() => figura.Vestir(progreso.Personaje, progreso.Arma, progreso.Camuflaje, null);
 
         // Si se ven los menús, y no la cámara.
         bool EnLobby() => !vistaAR.activeSelf && practica == null && sala.Sala is not { Jugando: true };
@@ -224,7 +225,7 @@ namespace LightWars.UI
         {
             var problema = camaraAR == null
                 ? "Falta usar el menú LightWars > Preparar escena."
-                : await camaraAR.AbrirAsync(progreso.Arma, progreso.Personaje, progreso.SumarDron);
+                : await camaraAR.AbrirAsync(progreso.Arma, progreso.Camuflaje, progreso.Personaje, progreso.SumarDron);
             if (problema == null)
                 MostrarAR(true);
             else
@@ -276,6 +277,8 @@ namespace LightWars.UI
 
         Task CrearSalaEnMapaAsync() => pantallaModo.AbrirAsync("¿En qué mapa van a jugar?", mapa => sala.CrearEnMapaAsync(mapa.Clave));
 
+        Task CambiarMapaAsync() => pantallaModo.AbrirAsync("¿A qué mapa cambian?", mapa => sala.ElegirMapaAsync(mapa.Clave));
+
         async Task UnirseAsync(string amigo, SalaAmigo destino)
         {
             if (!destino.EnMapa)
@@ -298,7 +301,7 @@ namespace LightWars.UI
             menu.SetActive(false);
             try
             {
-                await practica.AbrirAsync(mapa, progreso.Personaje, progreso.Arma, new Color(0.85f, 0.15f, 0.15f), () =>
+                await practica.AbrirAsync(mapa, progreso.Personaje, progreso.Arma, progreso.Camuflaje, new Color(0.85f, 0.15f, 0.15f), () =>
                 {
                     CerrarPractica();
                     return Task.CompletedTask;
@@ -461,7 +464,7 @@ namespace LightWars.UI
 
             pantallaSala = gameObject.AddComponent<PantallaSala>();
             pantallaSala.Construir(lienzo.transform, sala, camaraAR, progreso, () => pantallaPersonajes.AbrirAsync(), () => pantallaArmas.AbrirAsync(),
-                () => pantallaInvitar.AbrirAsync(), () => pantallaAjustes.AbrirAsync());
+                () => pantallaInvitar.AbrirAsync(), CambiarMapaAsync, () => pantallaAjustes.AbrirAsync());
             pantallaModo = gameObject.AddComponent<PantallaModo>();
             pantallaModo.Construir(lienzo.transform);
             pantallaInvitar = gameObject.AddComponent<PantallaInvitar>();
@@ -470,7 +473,9 @@ namespace LightWars.UI
             invitacion.Construir(menu.transform, ui, UnirseAsync);
             // Las últimas, para que queden por encima de las demás.
             pantallaArmas = gameObject.AddComponent<PantallaArmas>();
-            pantallaArmas.Construir(lienzo.transform, progreso, sala);
+            pantallaArmas.Construir(lienzo.transform, progreso, sala, () => pantallaCamuflajes.AbrirAsync());
+            pantallaCamuflajes = gameObject.AddComponent<PantallaCamuflajes>();
+            pantallaCamuflajes.Construir(lienzo.transform, progreso, sala);
             pantallaPersonajes = gameObject.AddComponent<PantallaPersonajes>();
             pantallaPersonajes.Construir(lienzo.transform, progreso, sala);
             pantallaAjustes = gameObject.AddComponent<PantallaAjustes>();

@@ -142,6 +142,7 @@ namespace LightWars.EditorTools
             final.bindposes = usados.Select(h => h.worldToLocalMatrix * soldado.transform.localToWorldMatrix).ToArray();
             final.RecalculateBounds();
             MeshUtility.Optimize(final);
+            MeshUtility.SetMeshCompression(final, ModelImporterMeshCompression.Low);
             var rutaMalla = $"{Taller}{operador.clave}.asset";
             AssetDatabase.DeleteAsset(rutaMalla);
             AssetDatabase.CreateAsset(final, rutaMalla);
@@ -398,7 +399,7 @@ namespace LightWars.EditorTools
             importador.alphaIsTransparency = false;
             importador.wrapMode = TextureWrapMode.Clamp;
             importador.maxTextureSize = lado;
-            importador.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = lado, format = TextureImporterFormat.ASTC_6x6 });
+            importador.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = lado, format = TextureImporterFormat.ASTC_8x8 });
             importador.SaveAndReimport();
             Debug.Log($"MAPA colores {clave}: ocupan el {lleno.Count(p => p) * 100f / lleno.Length:0} %");
             return AssetDatabase.LoadAssetAtPath<Texture2D>(ruta);
@@ -476,7 +477,7 @@ namespace LightWars.EditorTools
             {
                 var puestos = claves.Select((clave, i) =>
                 {
-                    var muneco = Muneco.Crear(clave, CatalogoArmas.Todas[i % CatalogoArmas.Todas.Length], colores[i % colores.Length], true);
+                    var muneco = Muneco.Crear(clave, CatalogoArmas.Todas[i % CatalogoArmas.Todas.Length], null, colores[i % colores.Length], true);
                     muneco.transform.SetPositionAndRotation(new Vector3((i - (claves.Length - 1) / 2f) * 1.25f, 0f, 14.2f), Quaternion.Euler(0f, deEspaldas ? 160f : -20f, 0f));
                     var animador = muneco.GetComponent<Animator>();
                     animador.Rebind();

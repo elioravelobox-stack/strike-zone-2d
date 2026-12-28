@@ -17,6 +17,7 @@ namespace LightWars.EditorTools
         /// <summary>Las fotos originales. Solo hacen falta para volver a prepararlas; no van en el juego.</summary>
         const string Originales = "PruebasPC/";
         public const string CieloDelPuerto = "cielo_puerto.jpg";
+        public const string CieloDelDesierto = "cielo_desierto.jpg";
 
         // --- Hojas: dónde está cada dibujo dentro de la imagen, de 0 a 1 ---------
         public static readonly Rect Copa = new(0f, 0.5f, 0.25f, 0.5f);
@@ -62,6 +63,19 @@ namespace LightWars.EditorTools
             Ajustar(CieloDelPuerto, 4096, true, false);
         }
 
+        [MenuItem("LightWars/Mapas/Texturas del desierto")]
+        public static void Desierto()
+        {
+            Foto("texturas-desierto/sand_01", "arena", 1.2f, new Vector3(0.35f, 0.3f, 0.88f), new Color(1.16f, 0.91f, 0.74f), 0.55f);
+            Foto("texturas-desierto/rough_plasterbrick_05", "adobe", 1.45f, new Vector3(0.25f, 0.62f, 0.74f), new Color(1.16f, 0.95f, 0.7f));
+            Foto("texturas-desierto/white_rough_plaster", "cal", 1.1f, new Vector3(0.25f, 0.62f, 0.74f), new Color(1.04f, 0.99f, 0.9f));
+            CieloDeArena();
+            AssetDatabase.Refresh();
+            foreach (var nombre in new[] { "arena", "adobe", "cal" })
+                Ajustar(nombre + ".jpg", 1024, true, false);
+            Ajustar(CieloDelDesierto, 4096, true, false);
+        }
+
         /// <summary>Las que se pintan aquí, sin partir de ninguna foto.</summary>
         public static void Dibujos()
         {
@@ -92,14 +106,16 @@ namespace LightWars.EditorTools
             importador.SetPlatformTextureSettings(new TextureImporterPlatformSettings
             {
                 name = "Android", overridden = true, maxTextureSize = maximo,
-                format = transparente ? TextureImporterFormat.ASTC_5x5 : TextureImporterFormat.ASTC_6x6
+                // Con más calidad no se nota la diferencia, y la app deja de caber en GitHub.
+                format = transparente ? TextureImporterFormat.ASTC_6x6 : TextureImporterFormat.ASTC_8x8
             });
             importador.SaveAndReimport();
         }
 
         // --- Fotos ----------------------------------------------------------------
 
-        static void Foto(string origen, string destino, float brillo, Vector3 luz, Color tinte)
+        /// <param name="hondo">Cuánto se marcan los relieves, de 0 a 1.</param>
+        static void Foto(string origen, string destino, float brillo, Vector3 luz, Color tinte, float hondo = 1f)
         {
             var (color, ancho, alto) = Leer(origen + "_diff_1k.jpg");
             var (hueco, _, _) = Leer(origen + "_ao_1k.jpg");
@@ -111,7 +127,7 @@ namespace LightWars.EditorTools
                 var n = new Vector3(relieve[i].r * 2f - 1f, relieve[i].g * 2f - 1f, relieve[i].b * 2f - 1f).normalized;
                 // La luz que cae de lado marca cada grieta; de frente queda igual que en la foto.
                 var claro = Mathf.Max(0f, Vector3.Dot(n, luz)) / luz.z;
-                var tono = Mathf.Lerp(1f, claro, 0.75f) * Mathf.Lerp(1f, hueco[i].r, 0.9f) * brillo;
+                var tono = Mathf.Lerp(1f, claro, 0.75f * hondo) * Mathf.Lerp(1f, hueco[i].r, 0.9f * hondo) * brillo;
                 var c = color[i].linear * tono;
                 salida[i] = new Color(c.r * tinte.r, c.g * tinte.g, c.b * tinte.b).gamma;
             });
@@ -474,6 +490,55 @@ namespace LightWars.EditorTools
                 }
             });
             Guardar("cielo.jpg", pixeles, ancho, alto);
+        }
+
+        // Tarde despejada, con nubes largas y muy finas y tres filas de dunas en el horizonte.
+        static void CieloDeArena()
+        {
+            const int ancho = 4096;
+            const int alto = 1024;
+            var pixeles = new Color[ancho * alto];
+            var alSol = new Vector3(0f, 0.62f, 0.785f);
+            var bruma = new Color(0.97f, 0.83f, 0.62f);
+            Parallel.For(0, alto, y =>
+            {
+                for (var x = 0; x < ancho; x++)
+                {
+                    var (u, v) = (x / (float)ancho, y / (float)alto);
+                    var (g, h) = ((u - 0.5f) * Mathf.PI * 2f, v * Mathf.PI / 2f);
+                    var d = new Vector3(Mathf.Sin(g) * Mathf.Cos(h), Mathf.Sin(h), Mathf.Cos(g) * Mathf.Cos(h));
+                    var cerca = Vector3.Dot(d, alSol);
+                    var haciaSol = Mathf.Pow(Mathf.Clamp01(cerca * 0.5f + 0.5f), 3f);
+                    var c = Color.Lerp(Color.Lerp(new Color(0.93f, 0.84f, 0.7f), new Color(1f, 0.85f, 0.58f), haciaSol), new Color(0.5f, 0.74f, 0.86f), Mathf.SmoothStep(0f, 1f, d.y * 2.1f));
+                    c = Color.Lerp(c, new Color(0.14f, 0.42f, 0.72f), Mathf.SmoothStep(0f, 1f, d.y * 1.25f - 0.22f));
+
+                    // Las nubes se estiran con el viento.
+                    var p = new Vector2(d.x * 0.55f + d.z * 0.2f, d.z * 2.1f - d.x * 0.5f) / (d.y + 0.14f);
+                    var nube = Escultor.Ruido(new Vector3(p.x * 1.1f, p.y * 1.3f, 3f)) * 0.55f + Escultor.Ruido(new Vector3(p.x * 2.6f, p.y * 4.2f, 9f)) * 0.3f + Escultor.Ruido(new Vector3(p.x * 6f, p.y * 11f, 15f)) * 0.15f;
+                    var hay = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.52f, 0.8f, nube)) * Mathf.InverseLerp(0.05f, 0.3f, d.y) * 0.62f;
+                    c = Color.Lerp(c, Color.Lerp(new Color(1f, 0.97f, 0.92f), new Color(1.1f, 0.96f, 0.78f), haciaSol), hay);
+                    var angulo = Mathf.Acos(Mathf.Clamp(cerca, -1f, 1f));
+                    c += new Color(1f, 0.8f, 0.5f) * (Mathf.Exp(-angulo * 3.2f) * 0.42f + Mathf.Exp(-angulo * 26f) * 1.2f);
+
+                    for (var capa = 0; capa < 3; capa++)
+                    {
+                        // Lomos anchos con la cresta afilada.
+                        var lomo = Nubes(u, 0.31f + capa * 0.17f, 5 + capa * 4, 210 + capa * 7, 3);
+                        var cresta = 1f - Mathf.Abs(Nubes(u, 0.72f + capa * 0.09f, 7 + capa * 5, 240 + capa * 5, 2) * 2f - 1f);
+                        var cima = 0.155f - capa * 0.036f + (lomo - 0.5f) * 0.12f + (cresta - 0.6f) * 0.06f;
+                        if (v > cima)
+                            continue;
+                        var lejos = 1f - capa / 3f;
+                        var lado = Mathf.Clamp01(0.5f + (Nubes(u + 0.004f, 0.31f + capa * 0.17f, 5 + capa * 4, 210 + capa * 7, 3) - lomo) * 26f);
+                        var arena = Color.Lerp(new Color(0.62f, 0.4f, 0.26f), new Color(0.98f, 0.74f, 0.45f), lado);
+                        arena = Color.Lerp(arena, Color.Lerp(new Color(0.86f, 0.78f, 0.72f), bruma, haciaSol), 0.22f + lejos * 0.42f);
+                        arena = Color.Lerp(arena, bruma, Mathf.Clamp01((cima - v) * 5f));
+                        c = Color.Lerp(arena, c, Mathf.Clamp01(1f - (cima - v) * alto));
+                    }
+                    pixeles[y * ancho + x] = new Color(Mathf.Clamp01(c.r), Mathf.Clamp01(c.g), Mathf.Clamp01(c.b), 1f);
+                }
+            });
+            Guardar(CieloDelDesierto, pixeles, ancho, alto);
         }
 
         // Metal pintado: casi liso, con chorretones suaves y algún roce.

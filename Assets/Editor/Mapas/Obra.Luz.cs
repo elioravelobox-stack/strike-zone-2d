@@ -355,7 +355,7 @@ namespace LightWars.EditorTools
             importador.maxTextureSize = LadoDeLuz;
             importador.textureCompression = TextureImporterCompression.CompressedHQ;
             importador.SetPlatformTextureSettings(new TextureImporterPlatformSettings
-                { name = "Android", overridden = true, maxTextureSize = LadoDeLuz, format = TextureImporterFormat.ASTC_5x5 });
+                { name = "Android", overridden = true, maxTextureSize = LadoDeLuz, format = TextureImporterFormat.ASTC_6x6 });
             importador.SaveAndReimport();
             return AssetDatabase.LoadAssetAtPath<Texture2D>(ruta);
         }
@@ -456,6 +456,8 @@ namespace LightWars.EditorTools
             var primera = true;
             void Archivar(Mesh malla)
             {
+                // En la app ocupa la mitad y no se nota: quedan pasos de un milímetro.
+                MeshUtility.SetMeshCompression(malla, ModelImporterMeshCompression.Low);
                 if (primera)
                     AssetDatabase.CreateAsset(malla, ruta);
                 else

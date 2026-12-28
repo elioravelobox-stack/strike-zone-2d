@@ -1,13 +1,18 @@
+using System.Collections.Generic;
+using System.Linq;
 using LightWars.Combate;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace LightWars.UI
 {
-    /// <summary>Cartel que sale unos segundos al ganar un arma o un personaje, también encima de la cámara.</summary>
+    /// <summary>Cartel que sale unos segundos al ganar un arma, un personaje o un camuflaje, también encima de la cámara.</summary>
     public sealed class AvisoPremio : MonoBehaviour
     {
         const float Segundos = 5f;
+        const int Caben = 4;
+
+        readonly List<string> premios = new();
 
         GameObject cartel;
         Text texto;
@@ -41,12 +46,16 @@ namespace LightWars.UI
 
             progreso.AlGanarArma += arma => Anunciar($"¡Arma nueva: {arma.Nombre}!");
             progreso.AlGanarPersonaje += personaje => Anunciar($"¡Personaje nuevo: {personaje.Nombre}!");
+            progreso.AlGanarCamuflaje += camuflaje => Anunciar($"¡Camuflaje nuevo: {camuflaje.Nombre}!");
         }
 
         void Anunciar(string premio)
         {
             // Lo que se gana a la vez cabe en el mismo aviso.
-            texto.text = cartel.activeSelf ? texto.text + "\n" + premio : premio;
+            if (!cartel.activeSelf)
+                premios.Clear();
+            premios.Add(premio);
+            texto.text = string.Join("\n", premios.Count <= Caben ? premios : premios.Take(Caben - 1).Append($"y {premios.Count - Caben + 1} premios más"));
             cartel.SetActive(true);
             fin = Time.unscaledTime + Segundos;
         }

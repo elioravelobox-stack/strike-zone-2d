@@ -49,6 +49,7 @@ namespace LightWars.Mapas
         Transform soporte;
         ModeloArma arma;
         DatosArma datos;
+        DatosCamuflaje camuflaje;
         AudioSource altavoz;
         AudioClip sonidoDisparo;
         AudioClip sonidoRecarga;
@@ -107,18 +108,18 @@ namespace LightWars.Mapas
         }
 
         /// <param name="propio">El de quien juega suena por el arma en primera persona, no por el muñeco.</param>
-        public static Muneco Crear(string personaje, DatosArma arma, Color color, bool propio)
+        public static Muneco Crear(string personaje, DatosArma arma, DatosCamuflaje camuflaje, Color color, bool propio)
         {
             var muneco = Instantiate(Resources.Load<GameObject>("Munecos/" + personaje)).GetComponent<Muneco>();
             muneco.personaje = personaje;
-            muneco.Preparar(arma, color, propio);
+            muneco.Preparar(arma, camuflaje, color, propio);
             return muneco;
         }
 
         /// <summary>Otro igual, en el mismo sitio.</summary>
         public static Muneco Crear(Muneco otro)
         {
-            var copia = Crear(otro.personaje, otro.datos, otro.color, otro.propio);
+            var copia = Crear(otro.personaje, otro.datos, otro.camuflaje, otro.color, otro.propio);
             copia.transform.SetPositionAndRotation(otro.transform.position, otro.transform.rotation);
             return copia;
         }
@@ -139,9 +140,9 @@ namespace LightWars.Mapas
         /// <summary>Punta del cañón, de donde sale el trazo de cada bala.</summary>
         public Vector3 Boca => arma.Boca;
 
-        void Preparar(DatosArma datos, Color color, bool propio)
+        void Preparar(DatosArma datos, DatosCamuflaje camuflaje, Color color, bool propio)
         {
-            (this.datos, this.color, this.propio) = (datos, color, propio);
+            (this.datos, this.camuflaje, this.color, this.propio) = (datos, camuflaje, color, propio);
             animador = GetComponent<Animator>();
             material = piel.material;
             material.SetColor(Jugador, color);
@@ -151,7 +152,7 @@ namespace LightWars.Mapas
             (izquierda, derecha) = (new Pierna(huesos, "L"), new Pierna(huesos, "R"));
             soporte = new GameObject("Arma").transform;
             soporte.SetParent(transform, false);
-            arma = new ModeloArma(soporte, datos.Clave);
+            arma = new ModeloArma(soporte, datos.Clave, camuflaje);
             mancha = new GameObject("Sombra", typeof(MeshFilter), typeof(MeshRenderer)).transform;
             mancha.GetComponent<MeshFilter>().sharedMesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
             mancha.GetComponent<Renderer>().sharedMaterial = sombraRedonda != null ? sombraRedonda

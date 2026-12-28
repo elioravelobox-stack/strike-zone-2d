@@ -96,7 +96,7 @@ namespace LightWars.Mapas
             puesto = yo.puesto;
             caidas = VidasAlEmpezar - yo.vidas;
             var listo = await JugadorMapa.EntrarAsync(datos, puesto, CatalogoPersonajes.Buscar(yo.personaje), CatalogoArmas.Buscar(yo.arma),
-                ColorRopa.Buscar(yo.color).Muestra);
+                CatalogoCamuflajes.Buscar(yo.camuflaje), ColorRopa.Buscar(yo.color).Muestra);
             // Mientras cargaba, la partida pudo terminar.
             if (this == null || rondaAbierta != ronda || sala.Yo == null)
             {
@@ -110,7 +110,7 @@ namespace LightWars.Mapas
             foreach (var otro in sala.Sala.jugadores.Where(j => j.id != sala.YoId && j.Vivo))
             {
                 var rival = rivales[otro.puesto] = Rival.Crear(otro.id, CatalogoPersonajes.Buscar(otro.personaje).Clave, CatalogoArmas.Buscar(otro.arma),
-                    ColorRopa.Buscar(otro.color).Muestra, jugador.Mapa.Inicio(otro.puesto), VidasAlEmpezar - otro.vidas, jugador.Balas);
+                    CatalogoCamuflajes.Buscar(otro.camuflaje), ColorRopa.Buscar(otro.color).Muestra, jugador.Mapa.Inicio(otro.puesto), VidasAlEmpezar - otro.vidas, jugador.Balas);
                 if (plano != null)
                     plano.Anadir(rival);
             }

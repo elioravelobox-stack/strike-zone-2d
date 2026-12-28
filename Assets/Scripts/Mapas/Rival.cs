@@ -14,6 +14,7 @@ namespace LightWars.Mapas
         readonly RastroRival rastro = new();
         string personaje;
         DatosArma arma;
+        DatosCamuflaje camuflaje;
         Color color;
         Transform inicio;
         Muneco muneco;
@@ -31,10 +32,12 @@ namespace LightWars.Mapas
         public bool Protegido => Time.time < finProteccion;
 
         /// <param name="caidas">Vidas que ya perdió, si se entra con la partida empezada.</param>
-        public static Rival Crear(string id, string personaje, DatosArma arma, Color color, Transform inicio, int caidas, BalasMapa balas)
+        public static Rival Crear(string id, string personaje, DatosArma arma, DatosCamuflaje camuflaje, Color color, Transform inicio, int caidas,
+            BalasMapa balas)
         {
             var rival = new GameObject("Rival " + id) { layer = Capas.NumeroJugadores }.AddComponent<Rival>();
-            (rival.Id, rival.personaje, rival.arma, rival.color, rival.inicio, rival.caidas, rival.balas) = (id, personaje, arma, color, inicio, caidas, balas);
+            (rival.Id, rival.personaje, rival.arma, rival.camuflaje, rival.color) = (id, personaje, arma, camuflaje, color);
+            (rival.inicio, rival.caidas, rival.balas) = (inicio, caidas, balas);
             rival.cuerpo = rival.gameObject.AddComponent<CapsuleCollider>();
             rival.cuerpo.radius = 0.42f;
             rival.Agacharse(false);
@@ -87,7 +90,7 @@ namespace LightWars.Mapas
         void Aparecer()
         {
             Agacharse(false);
-            muneco = Muneco.Crear(personaje, arma, color, false);
+            muneco = Muneco.Crear(personaje, arma, camuflaje, color, false);
             muneco.transform.SetParent(transform, false);
         }
 

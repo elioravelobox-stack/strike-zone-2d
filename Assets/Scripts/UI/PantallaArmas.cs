@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using LightWars.Backend;
 using LightWars.Combate;
@@ -20,7 +21,7 @@ namespace LightWars.UI
         FiguraSoldado figura;
         Text aviso;
 
-        public void Construir(Transform lienzo, ControlProgreso progreso, ControlSala sala)
+        public void Construir(Transform lienzo, ControlProgreso progreso, ControlSala sala, Func<Task> abrirCamuflajes)
         {
             this.progreso = progreso;
 
@@ -43,7 +44,10 @@ namespace LightWars.UI
             ui.Texto(raiz.transform, "Cumple logros para ganarlas. Sirven con cualquier personaje.", 34, Color.white, 60);
             contenido = ListaDesplazable(raiz.transform);
             aviso = ui.Texto(raiz.transform, "", 34, new Color(1f, 0.8f, 0.4f), 90);
-            ui.Boton(raiz.transform, "Listo", Acento, () =>
+            var pie = Contenedor(raiz.transform, "Pie", vertical: false, alto: 110);
+            pie.GetComponent<HorizontalLayoutGroup>().spacing = 16;
+            ui.Boton(pie.transform, "Camuflajes", Secundario, abrirCamuflajes, ancho: 420);
+            ui.Boton(pie.transform, "Listo", Acento, () =>
             {
                 panel.SetActive(false);
                 return Task.CompletedTask;
@@ -70,7 +74,7 @@ namespace LightWars.UI
         {
             foreach (Transform hijo in contenido)
                 Destroy(hijo.gameObject);
-            figura.Vestir(progreso.Personaje, progreso.Arma, null);
+            figura.Vestir(progreso.Personaje, progreso.Arma, progreso.Camuflaje, null);
             foreach (var logro in progreso.Armas)
                 Fila(logro, CatalogoArmas.Buscar(logro.clave));
         }
@@ -78,6 +82,8 @@ namespace LightWars.UI
         void Fila(Logro logro, DatosArma arma)
         {
             var datos = $"{arma.Cargador} balas · Daño {arma.Dano}";
+            if (CatalogoCamuflajes.Buscar(logro.camuflaje) is { } camuflaje)
+                datos += " · " + camuflaje.Nombre;
             if (!logro.ganada)
                 ui.Fila(contenido, arma.Nombre, $"{logro.Descripcion}: {logro.llevas} de {logro.meta}", Apagado);
             else if (arma == progreso.Arma)

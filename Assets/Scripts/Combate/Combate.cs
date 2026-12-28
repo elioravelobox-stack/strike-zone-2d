@@ -37,7 +37,7 @@ namespace LightWars.Combate
         public System.Func<bool> SinSensorDeGiro { get; set; }
 
         /// <param name="materialBase">Material de la escena que se copia para el arma y los drones.</param>
-        public void Iniciar(Camera camara, Material materialBase, DatosArma datosArma, DatosPersonaje personaje, System.Action alDerribar)
+        public void Iniciar(Camera camara, Material materialBase, DatosArma datosArma, DatosCamuflaje camuflaje, DatosPersonaje personaje, System.Action alDerribar)
         {
             this.camara = camara;
             this.materialBase = materialBase;
@@ -45,7 +45,7 @@ namespace LightWars.Combate
             derribados = 0;
             finAyuda = 0f;
 
-            arma = Arma.Crear(camara.transform, datosArma, personaje, null);
+            arma = Arma.Crear(camara.transform, datosArma, camuflaje, personaje, null);
             hud = new GameObject("HudCombate").AddComponent<HudCombate>();
             hud.MostrarArma(datosArma.Nombre);
             hud.AlRecargar = arma.Recargar;

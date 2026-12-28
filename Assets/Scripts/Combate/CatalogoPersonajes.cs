@@ -30,7 +30,10 @@ namespace LightWars.Combate
             new("valquiria", "Valquiria", "Alas de hielo. Elige quién sale vivo."),
             new("oni", "Oni", "Demonio samurái. Su furia arde despacio."),
             new("kraken", "Kraken", "Buzo de las profundidades. Algo lo acompaña."),
-            new("parca", "Parca", "Llega al final de todas las partidas.")
+            new("parca", "Parca", "Llega al final de todas las partidas."),
+            new("gorgona", "Gorgona", "Reina de las serpientes. No la mires a los ojos."),
+            new("golem", "Gólem", "Montaña despierta. Las balas le hacen cosquillas."),
+            new("fenix", "Fénix", "Cae, arde y vuelve a levantarse.")
         };
 
         /// <summary>Si la clave no existe, devuelve el personaje inicial.</summary>

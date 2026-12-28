@@ -45,6 +45,39 @@ namespace LightWars.EditorTools
             Extra(cupula, "LightWars/MapaCielo", m => m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(TexturasMapa.Destino + imagen)));
         }
 
+        /// <summary>Destellos de las lámparas, que miran siempre a la cámara, y láminas encendidas como las ventanas.</summary>
+        public void Luces(IEnumerable<(Vector3 lugar, Color color, float radio)> brillos, IEnumerable<(Vector3 centro, Vector3 ancho, Vector3 alto, Color color)> encendidas)
+        {
+            var (puntos, colores, uv, tamanos, triangulos) = (new List<Vector3>(), new List<Color32>(), new List<Vector2>(), new List<Vector2>(), new List<int>());
+            void Cuadro(Func<Vector2, Vector3> lugar, Color color, float radio)
+            {
+                var n = puntos.Count;
+                foreach (var e in new[] { new Vector2(-1f, -1f), new Vector2(-1f, 1f), new Vector2(1f, 1f), new Vector2(1f, -1f) })
+                {
+                    puntos.Add(lugar(e));
+                    colores.Add(new Color(color.r, color.g, color.b, 0.5f));
+                    uv.Add(radio > 0f ? e : Vector2.zero);
+                    tamanos.Add(new Vector2(radio, 0f));
+                }
+                triangulos.AddRange(new[] { n, n + 1, n + 2, n, n + 2, n + 3 });
+            }
+            foreach (var (lugar, color, radio) in brillos)
+                Cuadro(_ => lugar, color, radio);
+            foreach (var (centro, ancho, alto, color) in encendidas)
+                Cuadro(e => centro + ancho * (e.x / 2f) + alto * (e.y / 2f), color, 0f);
+            var malla = new Mesh { name = "luces" };
+            malla.SetVertices(puntos);
+            malla.SetColors(colores);
+            malla.SetUVs(0, uv);
+            malla.SetUVs(1, tamanos);
+            malla.SetTriangles(triangulos, 0);
+            malla.RecalculateBounds();
+            var caja = malla.bounds;
+            caja.Expand(4f);
+            malla.bounds = caja;
+            Extra(malla, "LightWars/MapaLuz");
+        }
+
         /// <summary>Vistas de un mapa ya hecho, en la carpeta de la variable SS, y la foto de su tarjeta y su pantalla de carga.</summary>
         public static void Fotos(string clave, (string nombre, Vector3 desde, Vector3 hacia)[] vistas, Vector3 mirador, Vector3 mira, float campo)
         {

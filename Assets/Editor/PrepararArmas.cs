@@ -45,6 +45,9 @@ namespace LightWars.EditorTools
             importador.textureType = esRelieve ? TextureImporterType.NormalMap : TextureImporterType.Default;
             importador.sRGBTexture = !esRelieve && !ruta.EndsWith("_metal.png");
             importador.maxTextureSize = 1024;
+            // El color es lo que más se mira; el brillo y el relieve aguantan la mitad de datos.
+            var formato = ruta.EndsWith("_color.png") ? TextureImporterFormat.ASTC_6x6 : TextureImporterFormat.ASTC_8x8;
+            importador.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = 1024, format = formato });
             importador.SaveAndReimport();
         }
 

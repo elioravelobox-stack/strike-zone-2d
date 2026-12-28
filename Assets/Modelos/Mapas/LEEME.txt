@@ -13,9 +13,13 @@ De Poly Haven (https://polyhaven.com), con licencia CC0: se pueden usar y cambia
   oxido.jpg      rust_coarse_01
   ladrillo.jpg   factory_brick
   tablas.jpg     weathered_planks
+  arena.jpg      sand_01
+  adobe.jpg      rough_plasterbrick_05
+  cal.jpg        white_rough_plaster
 
 Dibujadas por el propio proyecto (Assets/Editor/Mapas/TexturasMapa.cs):
-  musgo.jpg, hojas.png, cielo.jpg, fuego.png, cielo_puerto.jpg, pintura.jpg
+  musgo.jpg, hojas.png, cielo.jpg, fuego.png, cielo_puerto.jpg, cielo_desierto.jpg, pintura.jpg
 
 Los archivos que empiezan por "templo" los crea el menú LightWars > Mapas > Construir el templo.
 Los que empiezan por "puerto", LightWars > Mapas > Construir el puerto.
+Los que empiezan por "desierto", LightWars > Mapas > Construir el desierto.

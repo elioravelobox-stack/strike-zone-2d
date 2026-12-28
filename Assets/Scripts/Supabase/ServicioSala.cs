@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace LightWars.Backend
 {
-    /// <summary>Estado completo de una sala. Los nombres coinciden con el JSON de 05_mapas.sql.</summary>
+    /// <summary>Estado completo de una sala. Los nombres coinciden con el JSON de 06_camuflajes.sql.</summary>
     [Serializable]
     public sealed class EstadoSala
     {
@@ -37,6 +37,8 @@ namespace LightWars.Backend
         public string gamertag;
         public string color;
         public string arma;
+        /// <summary>El de esa arma, o vacío si va con su aspecto original.</summary>
+        public string camuflaje;
         public string personaje;
         public int vida;
         /// <summary>En los mapas empieza con 3; con cámara, con 1.</summary>
@@ -92,6 +94,10 @@ namespace LightWars.Backend
 
         public Task InvitarAsync(string amigoId) =>
             cliente.EnviarConSesionAsync("POST", "/rest/v1/rpc/invitar_a_sala", JsonUtility.ToJson(new AmigoJson { amigo = amigoId }));
+
+        /// <summary>Solo puede quien creó la sala, y mientras no se esté jugando.</summary>
+        public Task<EstadoSala> ElegirMapaAsync(string mapa) =>
+            PedirAsync("elegir_mapa", JsonUtility.ToJson(new MapaJson { mapa_elegido = mapa }));
 
         public Task<EstadoSala> EmpezarAsync() => PedirAsync("empezar_partida");
 

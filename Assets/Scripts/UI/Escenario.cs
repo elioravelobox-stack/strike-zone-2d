@@ -65,6 +65,8 @@ namespace LightWars.UI
         static readonly Color Estatua = new(0.05f, 0.06f, 0.06f, 0.42f);
         static readonly Color Caido = new(0.36f, 0.34f, 0.34f);
 
+        static readonly Dictionary<DatosCamuflaje, Material> camuflados = new();
+
         RawImage cuerpo;
         RawImage camiseta;
         RawImage arma;
@@ -125,12 +127,13 @@ namespace LightWars.UI
             rect.sizeDelta = tamano;
         }
 
-        /// <summary>Sin color, lleva su uniforme.</summary>
-        public void Vestir(DatosPersonaje personaje, DatosArma arma, Color? color, bool vivo = true)
+        /// <summary>Sin camuflaje, el arma va con su aspecto original; sin color, el personaje lleva su uniforme.</summary>
+        public void Vestir(DatosPersonaje personaje, DatosArma arma, DatosCamuflaje camuflaje, Color? color, bool vivo = true)
         {
             var foto = $"Soldado/{personaje.Clave}_{arma.Postura}";
             cuerpo.texture = Resources.Load<Texture2D>(foto);
             this.arma.texture = Resources.Load<Texture2D>("Soldado/arma_" + arma.Clave);
+            this.arma.material = Camuflado(camuflaje);
             this.arma.enabled = true;
             cuerpo.color = this.arma.color = vivo ? Color.white : Caido;
             if (rotulo != null)
@@ -145,7 +148,7 @@ namespace LightWars.UI
         /// <summary>Silueta oscura para un sitio libre.</summary>
         public void HacerEstatua()
         {
-            Vestir(CatalogoPersonajes.Todos[0], CatalogoArmas.Todas[0], null);
+            Vestir(CatalogoPersonajes.Todos[0], CatalogoArmas.Todas[0], null, null);
             cuerpo.color = Estatua;
             arma.enabled = false;
         }
@@ -158,6 +161,33 @@ namespace LightWars.UI
             var ancho = alto * proporcion / Proporcion;
             imagen.texture = Resources.Load<Texture2D>($"Soldado/{personaje.Clave}_larga");
             imagen.uvRect = new Rect(0.5f - ancho / 2f, 0.66f, ancho, alto);
+        }
+
+        /// <summary>Un trozo del dibujo de un camuflaje.</summary>
+        /// <param name="proporcion">Ancho entre alto del hueco donde va.</param>
+        public static void Muestra(RawImage imagen, DatosCamuflaje camuflaje, float proporcion)
+        {
+            const float alto = 0.105f;
+            var ancho = alto * proporcion / Proporcion;
+            imagen.material = Camuflado(camuflaje);
+            imagen.uvRect = new Rect(0.5f - ancho / 2f, 0.5f - alto / 2f, ancho, alto);
+            // El material aclara el dibujo según lo claro que sea lo que hay debajo.
+            imagen.color = new Color(0.42f, 0.42f, 0.42f);
+        }
+
+        static Material Camuflado(DatosCamuflaje camuflaje)
+        {
+            if (camuflaje == null)
+                return null;
+            if (camuflados.TryGetValue(camuflaje, out var hecho))
+                return hecho;
+            hecho = new Material(Resources.Load<Material>("Camuflajes/foto"));
+            var delArma = camuflaje.Material;
+            hecho.SetTexture("_Patron", delArma.GetTexture("_Patron"));
+            foreach (var medida in new[] { "_Metros", "_Fuerza", "_Late" })
+                hecho.SetFloat(medida, delArma.GetFloat(medida));
+            hecho.SetVector("_Luz", delArma.GetVector("_Luz"));
+            return camuflados[camuflaje] = hecho;
         }
 
         RawImage Capa(string nombre)

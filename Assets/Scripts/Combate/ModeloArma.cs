@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace LightWars.Combate
@@ -23,13 +25,18 @@ namespace LightWars.Combate
         // De donde salen los cargadores y los cartuchos nuevos: por debajo de la pantalla.
         static readonly Vector3 Bolsillo = new(-0.12f, -0.36f, -0.06f);
 
+        static readonly string[] Texturas = { "_BaseMap", "_MetallicGlossMap", "_BumpMap" };
+        static readonly int AlArma = Shader.PropertyToID("_AlArma");
+        static readonly Dictionary<(Material, DatosCamuflaje), Material> camuflados = new();
+
         readonly Transform cargador;
         readonly Transform corredera;
         readonly Transform fogonazo;
         // Por dónde se agarra el cargador.
         readonly Vector3 asa;
 
-        public ModeloArma(Transform padre, string clave)
+        /// <param name="camuflaje">Null para dejarla con su aspecto original.</param>
+        public ModeloArma(Transform padre, string clave, DatosCamuflaje camuflaje)
         {
             var modelo = Object.Instantiate(Resources.Load<GameObject>("Armas/" + clave), padre, false).transform;
             cargador = modelo.Find("Cargador");
@@ -37,6 +44,34 @@ namespace LightWars.Combate
             fogonazo = modelo.Find("Fogonazo");
             if (cargador != null)
                 asa = Asa(modelo);
+            if (camuflaje != null)
+                Camuflar(modelo, camuflaje);
+        }
+
+        // El fogonazo se libra por estar apagado.
+        static void Camuflar(Transform modelo, DatosCamuflaje camuflaje)
+        {
+            var bloque = new MaterialPropertyBlock();
+            foreach (var pieza in modelo.GetComponentsInChildren<MeshRenderer>())
+            {
+                pieza.sharedMaterials = pieza.sharedMaterials.Select(m => Camuflado(m, camuflaje)).ToArray();
+                // Con las piezas en su sitio, para que el dibujo siga de una a otra y se mueva con ellas.
+                bloque.SetMatrix(AlArma, modelo.worldToLocalMatrix * pieza.transform.localToWorldMatrix);
+                pieza.SetPropertyBlock(bloque);
+            }
+        }
+
+        static Material Camuflado(Material original, DatosCamuflaje camuflaje)
+        {
+            if (camuflados.TryGetValue((original, camuflaje), out var hecho))
+                return hecho;
+            hecho = new Material(camuflaje.Material);
+            foreach (var textura in Texturas)
+            {
+                if (original.GetTexture(textura) is { } propia)
+                    hecho.SetTexture(textura, propia);
+            }
+            return camuflados[(original, camuflaje)] = hecho;
         }
 
         Vector3 Asa(Transform modelo)

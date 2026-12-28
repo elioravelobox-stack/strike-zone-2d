@@ -104,7 +104,8 @@ namespace LightWars.EditorTools
         static readonly Dictionary<string, float> MetrosPorTextura = new()
         {
             ["muro"] = 2.6f, ["arenisca"] = 2.2f, ["losa"] = 3.2f, ["roca"] = 2.2f, ["suelo"] = 3f, ["corteza"] = 1.6f,
-            ["asfalto"] = 4f, ["hormigon"] = 3f, ["chapa"] = 3f, ["ladrillo"] = 1.8f, ["pintura"] = 2.5f, ["tablas"] = 1.3f
+            ["asfalto"] = 4f, ["hormigon"] = 3f, ["chapa"] = 3f, ["ladrillo"] = 1.8f, ["pintura"] = 2.5f, ["tablas"] = 1.3f,
+            ["arena"] = 3.4f, ["adobe"] = 2.6f, ["cal"] = 2.6f
         };
 
         /// <summary>Superficie plana. Se da lo que mide a lo ancho y a lo alto vista de frente.</summary>

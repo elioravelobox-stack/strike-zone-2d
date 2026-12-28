@@ -193,7 +193,7 @@ namespace LightWars.EditorTools
             }
         }
 
-        static void Caja(Obra obra, Vector3 pie, float lado, Quaternion g, Color? tono = null)
+        internal static void Caja(Obra obra, Vector3 pie, float lado, Quaternion g, Color? tono = null)
         {
             var color = tono ?? new Color(1.1f, 1f, 0.85f);
             obra.Bloque("tablas", pie + Vector3.up * (lado / 2f), Vector3.one * (lado - 0.07f), g, 0f, -0.6f, color, choca: false, conBase: true);
@@ -210,7 +210,7 @@ namespace LightWars.EditorTools
             obra.Choque(pie + Vector3.up * (lado / 2f), Vector3.one * lado, g);
         }
 
-        static void Barril(Obra obra, Vector3 pie, Color color)
+        internal static void Barril(Obra obra, Vector3 pie, Color color)
         {
             for (var k = 0; k < 3; k++)
                 obra.Tambor(pie + Vector3.up * (k * 0.29f), Quaternion.Euler(0f, obra.Azar(0f, 360f), 0f), 0.29f, 0.29f, -0.12f, k == 2, "pintura", "pintura", color);
@@ -627,34 +627,7 @@ namespace LightWars.EditorTools
                 m.SetColor("_Brillo", new Color(0.8f, 0.92f, 1f));
             });
 
-            var (puntos, colores, uv, tamanos, triangulos) = (new List<Vector3>(), new List<Color32>(), new List<Vector2>(), new List<Vector2>(), new List<int>());
-            void Cuadro(Func<Vector2, Vector3> lugar, Color color, float radio)
-            {
-                var n = puntos.Count;
-                foreach (var e in new[] { new Vector2(-1f, -1f), new Vector2(-1f, 1f), new Vector2(1f, 1f), new Vector2(1f, -1f) })
-                {
-                    puntos.Add(lugar(e));
-                    colores.Add(new Color(color.r, color.g, color.b, 0.5f));
-                    uv.Add(radio > 0f ? e : Vector2.zero);
-                    tamanos.Add(new Vector2(radio, 0f));
-                }
-                triangulos.AddRange(new[] { n, n + 1, n + 2, n, n + 2, n + 3 });
-            }
-            foreach (var (lugar, color, radio) in brillos)
-                Cuadro(_ => lugar, color, radio);
-            foreach (var (centro, ancho, alto, color) in encendidas)
-                Cuadro(e => centro + ancho * (e.x / 2f) + alto * (e.y / 2f), color, 0f);
-            var malla = new Mesh { name = "luces" };
-            malla.SetVertices(puntos);
-            malla.SetColors(colores);
-            malla.SetUVs(0, uv);
-            malla.SetUVs(1, tamanos);
-            malla.SetTriangles(triangulos, 0);
-            malla.RecalculateBounds();
-            var caja = malla.bounds;
-            caja.Expand(4f);
-            malla.bounds = caja;
-            obra.Extra(malla, "LightWars/MapaLuz");
+            obra.Luces(brillos, encendidas);
         }
 
         // El mar, a los dos lados del muelle.
