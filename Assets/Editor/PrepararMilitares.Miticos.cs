@@ -19,19 +19,11 @@ namespace LightWars.EditorTools
 
         static readonly Militar[] Cuerpos =
         {
-            new() { clave = "cuerpo_el", modelo = "Military_Male_01", prefijo = "sm002" },
-            new() { clave = "cuerpo_ella", modelo = "Military_Female_01", prefijo = "sf003" }
+            new() { clave = "cuerpo_el", modelo = "Military_Male_01", prefijo = "sm002" }
         };
-
-        static readonly string[] Ellas = { "kitsune", "valquiria", "gorgona" };
 
         // Lo que se enciende en el dibujo de la ropa de cada uno.
-        static readonly Dictionary<string, Color> Venas = new()
-        {
-            ["jaguar"] = new(0.55f, 0.9f, 0.1f), ["kitsune"] = new(0.35f, 0.4f, 1f), ["minotauro"] = new(1f, 0.32f, 0.05f), ["anubis"] = new(1f, 0.68f, 0.18f),
-            ["valquiria"] = new(0.35f, 0.8f, 1f), ["oni"] = new(1f, 0.08f, 0.05f), ["kraken"] = new(0.05f, 0.85f, 0.8f), ["parca"] = new(0.15f, 0.9f, 0.5f),
-            ["gorgona"] = new(0.4f, 1f, 0.12f), ["golem"] = new(1f, 0.42f, 0.06f), ["fenix"] = new(1f, 0.45f, 0.05f)
-        };
+        static readonly Dictionary<string, Color> Venas = new() { ["parca"] = new(0.15f, 0.9f, 0.5f) };
 
         [MenuItem("LightWars/Preparar míticos")]
         public static void PrepararMiticos()
@@ -160,7 +152,7 @@ namespace LightWars.EditorTools
         {
             var reloj = System.Diagnostics.Stopwatch.StartNew();
             (operador.giro, operador.inclinacion) = (0f, 0f);
-            var molde = Cuerpos[Ellas.Contains(operador.clave) ? 1 : 0];
+            var molde = Cuerpos[0];
             var cuerpo = CuerpoSinCabeza(molde, out var triangulos, out var craneo, out _);
             cuerpo.raiz.name = operador.clave;
             var h = cuerpo.porNombre;

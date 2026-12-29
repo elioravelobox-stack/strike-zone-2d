@@ -1,0 +1,69 @@
+Legendarios
+
+Los diseños (nombre, colores, capa, corona, estelas y todo lo que flota) son de este proyecto. Los cuerpos de partida son de artistas
+que permiten usarlos si se les nombra. Los originales no van con el proyecto: se bajan a PruebasPC/descargas.
+
+eclipse
+  This work is based on "Knight (Final)" (https://sketchfab.com/3d-models/knight-final-6234171380f14c77b3d89efe973e9fab) by Daniel
+  Gryningstjerna (https://sketchfab.com/dangry) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Cambios: se le pusieron huesos, se aligeró, se unieron sus texturas en una y se repintó entero; se añadieron la capa y los adornos.
+
+geoda
+  This work is based on "Ancient Brass Golem" (https://sketchfab.com/3d-models/ancient-brass-golem-905d71a47f75481b9a265ac1122b322e)
+  by Lazanja (https://sketchfab.com/Lazanja) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Cambios: se le pusieron huesos, se aligeró, se unieron sus texturas en una y se rehízo la cabeza, se le añadieron los pedruscos y
+  los cristales y se repintó entero.
+
+tormenta
+  This work is based on "Sci-Fi Soldier / Futuristic Combat Trooper"
+  (https://sketchfab.com/3d-models/sci-fi-soldier-futuristic-combat-trooper-de876bfdce1c47a4aa67670faee7208e) by ART_LOLL
+  (https://sketchfab.com/evgenytvidov) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Cambios: se le pusieron huesos, se aligeró, se unieron sus texturas en una y se repintó entero y se añadieron las bobinas, los
+  cables y los arcos.
+
+micelio
+  This work is based on "Cursed Undead Soldier Rig"
+  (https://sketchfab.com/3d-models/cursed-undead-soldier-rig-b2e39de76b834d978adee5716aec814d) by DM-913
+  (https://sketchfab.com/SuperKapoo913) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Cambios: se le pusieron huesos, se aligeró, se unieron sus texturas en una y se le quitaron el colgante y la hebilla, se repintó
+  entero y se añadieron el sombrero, las setas y las raíces.
+
+polilla
+  This work is based on "Female Knight Model" (https://sketchfab.com/3d-models/female-knight-model-28f5b2cf36ef4d42a582bb8847b69642)
+  by Desmond.Ballantyne (https://sketchfab.com/Desmond.Ballantyne) licensed under CC-BY-4.0
+  (http://creativecommons.org/licenses/by/4.0/)
+  Cambios: se le pusieron huesos, se aligeró, se unieron sus texturas en una y se le quitaron los cuernos, se repintó entero y se
+  añadieron las alas, las antenas y la calavera.
+
+ambar
+  This work is based on "Warrior of the Sewer Lands"
+  (https://sketchfab.com/3d-models/warrior-of-the-sewer-lands-c80b1c9af3a1418984daacfb9bb22095) by Spinnee
+  (https://sketchfab.com/Spinnee) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Cambios: se le pusieron huesos, se aligeró, se unieron sus texturas en una y se repintó entero y se añadió todo lo que crece y
+  flota.
+
+engranaje
+  This work is based on "Armored Guard Knight Rig"
+  (https://sketchfab.com/3d-models/armored-guard-knight-rig-b7bba7eddb13470b88eb8b24531cb6b3) by DM-913
+  (https://sketchfab.com/SuperKapoo913) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Cambios: se le pusieron huesos, se aligeró, se unieron sus texturas en una y se le quitó la daga, se repintó entero y se añadieron
+  el reloj, la maquinaria y las chimeneas.
+
+marea
+  This work is based on "Strong Knight" (https://sketchfab.com/3d-models/strong-knight-9d912e0fedb44b619fbd2a083bbf174f) by DJMaesen
+  (https://sketchfab.com/bumstrum) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Cambios: se le pusieron huesos, se aligeró, se unieron sus texturas en una y se repintó entero y se añadieron el ancla, la cadena,
+  el coral y el señuelo.
+
+panal
+  This work is based on "Sci-Fi Soldier" (https://sketchfab.com/3d-models/sci-fi-soldier-ffdbdf227ae344afa6bcf2788e3a0e13) by
+  Lazanja (https://sketchfab.com/Lazanja) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Cambios: se le pusieron huesos, se aligeró, se unieron sus texturas en una y se le quitaron los emblemas, se repintó entero y se
+  añadieron las celdas, la colmena, las antenas y el enjambre.
+
+vitral
+  This work is based on "Female Noble Knight Armor"
+  (https://sketchfab.com/3d-models/female-noble-knight-armor-5b40c2e4b40d48378d595268d2db69bb) by Meast
+  (https://sketchfab.com/mert16art) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Cambios: se le pusieron huesos, se aligeró, se unieron sus texturas en una y se le puso yelmo, piernas y rosetón, y se repintó
+  entero.

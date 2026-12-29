@@ -31,12 +31,14 @@ namespace LightWars.EditorTools
             {
                 case "jade":
                     Poner(0.17f, 1.05f, new(0f, 1f), new(0.85f, 0.85f), new(0.05f, 0.1f), 0f, 0f, new Color(0.15f, 0.5f, 0.35f));
+                    m.SetFloat("_Hondo", 1.5f);
                     break;
                 case "obsidiana":
                     Poner(0.26f, 1.15f, new(0.15f, 1f), new(0.95f, 0.85f), new(0.08f, 0.15f), 0f, 0f, new Color(0.35f, 0.2f, 0.65f));
                     break;
                 case "hielo":
                     Poner(0.24f, 1f, new(0f, 0f), new(0.95f, 0.9f), new(0.06f, 0.75f), 0.35f, 0f, new Color(0.35f, 0.75f, 1f));
+                    m.SetFloat("_Hondo", 2.1f);
                     break;
                 case "magma":
                     Poner(0.24f, 1.1f, new(0f, 0f), new(0.35f, 0.3f), new(0f, 1.25f), 0.7f, 0f, new Color(0.45f, 0.1f, 0.02f));
@@ -45,7 +47,8 @@ namespace LightWars.EditorTools
                     Poner(0.2f, 1.1f, new(0.35f, 1f), new(0.8f, 0.85f), new(0.04f, 0.1f), 0f, 0f, new Color(0.6f, 0.15f, 0.05f));
                     break;
                 case "galaxia":
-                    Poner(0.42f, 0.7f, new(0f, 0f), new(0.95f, 0.95f), new(0.45f, 1.1f), 0.3f, 0.05f, new Color(0.45f, 0.3f, 1f));
+                    Poner(0.42f, 0.7f, new(0.2f, 0f), new(0.92f, 0.95f), new(0.3f, 1.3f), 0.3f, 0.05f, new Color(0.3f, 0.22f, 0.75f));
+                    m.SetFloat("_Hondo", 3.1f);
                     break;
             }
         }

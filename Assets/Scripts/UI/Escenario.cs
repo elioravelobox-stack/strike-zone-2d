@@ -215,7 +215,7 @@ namespace LightWars.UI
         public static void Retratar(RawImage imagen, DatosPersonaje personaje, float proporcion)
         {
             var (ancho, alto) = (Mathf.Min(1f, proporcion / ProporcionDeCara), Mathf.Min(1f, ProporcionDeCara / proporcion));
-            imagen.texture = Resources.Load<Texture2D>("Caras/" + personaje.Clave);
+            imagen.texture = Resources.Load<Texture2D>("Caras/" + personaje.Modelo);
             imagen.uvRect = new Rect(0.5f - ancho / 2f, 0.5f - alto / 2f, ancho, alto);
         }
 

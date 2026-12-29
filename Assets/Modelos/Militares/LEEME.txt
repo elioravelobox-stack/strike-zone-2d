@@ -1,11 +1,12 @@
-Soldados
+Manos y esqueleto
 
-Los seis .fbx y sus texturas son de "Microsoft Rocketbox Avatar Library": Military_Male_01 a 04 y Military_Female_01 y 02.
+Los dos .fbx y sus texturas son de "Microsoft Rocketbox Avatar Library": Military_Male_01 y Military_Male_03.
   https://github.com/microsoft/Microsoft-Rocketbox
 
-Cambios: se les pusieron los huesos y las animaciones del juego, se unieron sus piezas en una sola malla con una sola
-textura, se les hizo una versión ligera para cuando están lejos y se pintaron camuflajes nuevos. Con los mismos cuerpos, sin
-la cabeza, están hechos los personajes míticos. Todo lo crea el menú LightWars > Preparar militares.
+Cambios: se les pusieron los huesos y las animaciones del juego y se les hizo una versión ligera para cuando están lejos. Del
+primero, sin la cabeza, son el cuerpo de la Parca, los guantes de los legendarios y sus piernas cuando el original no las trae. Del
+segundo solo quedan las manos que se ven en primera persona con la Parca. Los crean los menús LightWars > Preparar míticos y
+LightWars > Preparar manos.
 
 Licencia de los originales:
 

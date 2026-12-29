@@ -70,7 +70,7 @@ namespace LightWars.Mapas
                 var inicio = jugador.Mapa.Inicio(i % (inicios.Count - 1) + 1);
                 var bot = new Bot(apodos[i], suya, rejilla, Mathf.Clamp(habilidad + Random.Range(-0.15f, 0.25f), 0.15f, 0.95f));
                 bot.Aparecer(inicio.position, inicio.eulerAngles.y);
-                var rival = Rival.Crear("practica" + i, CatalogoPersonajes.Todos[Random.Range(0, CatalogoPersonajes.Todos.Length)].Clave, suya,
+                var rival = Rival.Crear("practica" + i, CatalogoPersonajes.Todos[Random.Range(0, CatalogoPersonajes.Todos.Length)].Modelo, suya,
                     CatalogoCamuflajes.Todos[Random.Range(0, CatalogoCamuflajes.Todos.Length)], colores[(i + 1) % colores.Length].Muestra, inicio, 0, jugador.Balas);
                 if (plano != null)
                     plano.Anadir(rival);

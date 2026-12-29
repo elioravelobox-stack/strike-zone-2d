@@ -17,7 +17,8 @@ namespace LightWars.EditorTools
     {
         const string Escena = "Assets/Scenes/SampleScene.unity";
         const string Salida = "Builds/JuegoAR.apk";
-        // GitHub rechaza archivos más grandes, y desde allí se descarga la app.
+        // GitHub no guarda archivos más grandes dentro de git. Si se pasa, Herramientas/publicar.sh usa su almacén de archivos grandes,
+        // que tiene un cupo de descargas al mes: conviene no llegar.
         const long BytesComoMucho = 100L * 1024 * 1024;
         const string IdPlantilla = "com.UnityTechnologies.URPBlank";
         const string IdJuego = "com.elioravelobox.juegoar";
@@ -71,8 +72,8 @@ namespace LightWars.EditorTools
                 return false;
             var sobra = new FileInfo(Salida).Length - BytesComoMucho;
             if (sobra > 0)
-                Debug.LogError($"RESULTADO_APK no cabe en GitHub: sobran {sobra} bytes");
-            return sobra <= 0;
+                Debug.LogWarning($"RESULTADO_APK pasa en {sobra} bytes de lo que cabe en git: irá al almacén de archivos grandes de GitHub");
+            return true;
         }
 
         static void Configurar()

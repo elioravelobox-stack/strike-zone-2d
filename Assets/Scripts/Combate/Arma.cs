@@ -61,7 +61,7 @@ namespace LightWars.Combate
             var arma = new GameObject("Arma").AddComponent<Arma>();
             arma.transform.SetParent(camara, false);
             arma.Construir(datos, camuflaje);
-            arma.brazos = new Brazos(camara, personaje.Clave);
+            arma.brazos = new Brazos(camara, personaje.Modelo);
             arma.Colocar();
             return arma;
         }

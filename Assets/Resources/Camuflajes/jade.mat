@@ -43,6 +43,7 @@ Material:
     m_Floats:
     - _Fondo: 0
     - _Fuerza: 1.05
+    - _Hondo: 1.5
     - _Late: 0
     - _Metros: 0.17
     m_Colors:

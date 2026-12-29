@@ -12,8 +12,10 @@ namespace LightWars.EditorTools
     public static class Aligerador
     {
         /// <param name="puntos">Los de una costura se repiten, uno por cada lado.</param>
+        /// <param name="mudan">Si se da, los puntos de una costura también pueden irse con el vecino y aquí queda dónde acaba cada uno. Aligera
+        /// mucho más, a cambio de que el dibujo se corra un poco en las costuras.</param>
         /// <returns>Los triángulos que quedan, con los mismos puntos de antes.</returns>
-        public static List<int> Reducir(Vector3[] puntos, int[] triangulos, int caras)
+        public static List<int> Reducir(Vector3[] puntos, int[] triangulos, int caras, Vector3[] mudan = null)
         {
             // Cada sitio, con todos los puntos que caen en él.
             var numero = new Dictionary<Vector3Int, int>();
@@ -103,6 +105,9 @@ namespace LightWars.EditorTools
                 }
                 if (pasa.Count == 0 || !Vale(de, a, pasa))
                     continue;
+                var sueltos = mudan == null ? null : vecinas[de].SelectMany(c => new[] { t[c * 3], t[c * 3 + 1], t[c * 3 + 2] }).Where(i => sitio[i] == de && !pasa.ContainsKey(i)).Distinct().ToArray();
+                foreach (var i in sueltos ?? Array.Empty<int>())
+                    pasa[i] = i;
 
                 suma[a] = Mas(suma[a], suma[de]);
                 foreach (var c in vecinas[de])
@@ -121,6 +126,8 @@ namespace LightWars.EditorTools
                             t[c * 3 + k] = pasa[t[c * 3 + k]];
                     vecinas[a].Add(c);
                 }
+                foreach (var i in sueltos ?? Array.Empty<int>())
+                    sitio[i] = a;
                 vecinas[de] = null;
                 version[a]++;
                 foreach (var otro in vecinas[a].SelectMany(c => new[] { sitio[t[c * 3]], sitio[t[c * 3 + 1]], sitio[t[c * 3 + 2]] }).Distinct().Where(v => v != a).ToArray())
@@ -129,6 +136,8 @@ namespace LightWars.EditorTools
                     Meter(otro, a);
                 }
             }
+            for (var i = 0; mudan != null && i < puntos.Length; i++)
+                mudan[i] = p[sitio[i]];
             return Enumerable.Range(0, total).Where(c => viva[c]).SelectMany(c => new[] { t[c * 3], t[c * 3 + 1], t[c * 3 + 2] }).ToList();
 
             bool Vale(int de, int a, Dictionary<int, int> pasa)
@@ -139,12 +148,12 @@ namespace LightWars.EditorTools
                     if (i == a || j == a || k == a)
                         continue;
                     for (var n = 0; n < 3; n++)
-                        if (sitio[t[c * 3 + n]] == de && !pasa.ContainsKey(t[c * 3 + n]))
+                        if (mudan == null && sitio[t[c * 3 + n]] == de && !pasa.ContainsKey(t[c * 3 + n]))
                             return false;
                     var antes = Vector3.Cross(p[j] - p[i], p[k] - p[i]);
                     var (pi, pj, pk) = (p[i == de ? a : i], p[j == de ? a : j], p[k == de ? a : k]);
                     var luego = Vector3.Cross(pj - pi, pk - pi);
-                    if (Vector3.Dot(antes.normalized, luego.normalized) < 0.35f)
+                    if (Vector3.Dot(antes.normalized, luego.normalized) < (mudan == null ? 0.35f : 0.2f))
                         return false;
                 }
                 return true;

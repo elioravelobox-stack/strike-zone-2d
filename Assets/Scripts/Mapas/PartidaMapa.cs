@@ -116,7 +116,7 @@ namespace LightWars.Mapas
             }
             foreach (var otro in sala.Sala.jugadores.Where(j => j.id != sala.YoId && j.Vivo))
             {
-                var rival = rivales[otro.puesto] = Rival.Crear(otro.id, CatalogoPersonajes.Buscar(otro.personaje).Clave, CatalogoArmas.Buscar(otro.arma),
+                var rival = rivales[otro.puesto] = Rival.Crear(otro.id, CatalogoPersonajes.Buscar(otro.personaje).Modelo, CatalogoArmas.Buscar(otro.arma),
                     CatalogoCamuflajes.Buscar(otro.camuflaje), ColorRopa.Buscar(otro.color).Muestra, jugador.Mapa.Inicio(otro.puesto, porEscuadras), VidasAlEmpezar - otro.vidas, jugador.Balas);
                 if (porEscuadras)
                     rival.DeEscuadra(Escuadra.Buscar(otro.equipo).Color, otro.EsCompanero(yo));

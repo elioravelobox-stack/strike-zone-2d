@@ -164,12 +164,25 @@ namespace LightWars.UI
         // --- Créditos -------------------------------------------------------------
 
         // Quienes dejaron sus modelos, fotos y grabaciones para que cualquiera los use. Con más detalle, en los LEEME.txt de cada carpeta.
+        const string EnSketchfab = ", en Sketchfab. CC BY 4.0, con cambios";
+
         void Creditos()
         {
             Titulo("Hecho con el trabajo de");
             foreach (var (que, quien) in new[]
             {
-                ("Soldados", "Microsoft Rocketbox, © 2020 Microsoft. Licencia MIT"),
+                ("Cuerpo de Eclipse", "«Knight (Final)», de Daniel Gryningstjerna" + EnSketchfab),
+                ("Cuerpo de Geoda", "«Ancient Brass Golem», de Lazanja" + EnSketchfab),
+                ("Cuerpo de Tormenta", "«Sci-Fi Soldier / Futuristic Combat Trooper», de ART_LOLL" + EnSketchfab),
+                ("Cuerpo de Micelio", "«Cursed Undead Soldier Rig», de DM-913" + EnSketchfab),
+                ("Cuerpo de Polilla", "«Female Knight Model», de Desmond.Ballantyne" + EnSketchfab),
+                ("Cuerpo de Ámbar", "«Warrior of the Sewer Lands», de Spinnee" + EnSketchfab),
+                ("Cuerpo de Engranaje", "«Armored Guard Knight Rig», de DM-913" + EnSketchfab),
+                ("Cuerpo de Marea", "«Strong Knight», de DJMaesen" + EnSketchfab),
+                ("Cuerpo de Panal", "«Sci-Fi Soldier», de Lazanja" + EnSketchfab),
+                ("Cuerpo de Vitral", "«Female Noble Knight Armor», de Meast" + EnSketchfab),
+                ("Licencia CC BY 4.0", "creativecommons.org/licenses/by/4.0"),
+                ("Manos y esqueleto", "Microsoft Rocketbox, © 2020 Microsoft. Licencia MIT"),
                 ("Escorpión", "Kutejnikov, en OpenGameArt. Licencia CC BY 4.0, con cambios"),
                 ("AK-47", "loafbrr, en OpenGameArt"),
                 ("M4", "3dmodelscc0.com, en OpenGameArt"),

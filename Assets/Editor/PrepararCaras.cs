@@ -27,9 +27,9 @@ namespace LightWars.EditorTools
             (camara.fieldOfView, camara.nearClipPlane, camara.farClipPlane, camara.allowHDR) = (20f, 0.05f, 20f, false);
             (camara.clearFlags, camara.backgroundColor, camara.aspect) = (CameraClearFlags.SolidColor, Color.clear, Ancho / (float)Alto);
             var elegidos = Environment.GetEnvironmentVariable("OPS")?.Split(',');
-            foreach (var personaje in CatalogoPersonajes.Todos.Where(p => elegidos == null || elegidos.Contains(p.Clave)))
+            foreach (var personaje in CatalogoPersonajes.Todos.Where(p => elegidos == null || elegidos.Contains(p.Modelo)))
             {
-                var muneco = Muneco.Crear(personaje.Clave, CatalogoArmas.Buscar("uzi"), null, null, true);
+                var muneco = Muneco.Crear(personaje.Modelo, CatalogoArmas.Buscar("uzi"), null, null, true);
                 muneco.transform.rotation = Quaternion.Euler(0f, -24f, 0f);
                 muneco.Posar();
                 foreach (var aura in muneco.GetComponentsInChildren<Aura>())
@@ -39,7 +39,7 @@ namespace LightWars.EditorTools
                 // Un poco desde abajo, que impone más.
                 camara.transform.position = cabeza + new Vector3(0f, -0.06f, 2.05f);
                 camara.transform.rotation = Quaternion.LookRotation(cabeza + new Vector3(0f, 0.02f, 0f) - camara.transform.position);
-                Guardar(camara, Destino + personaje.Clave + ".png");
+                Guardar(camara, Destino + personaje.Modelo + ".png");
                 Object.DestroyImmediate(muneco.gameObject);
             }
             Debug.Log("MIL caras listas");
@@ -89,18 +89,11 @@ namespace LightWars.EditorTools
             i2.SaveAndReimport();
         }
 
-        /// <summary>Solo los míticos, con sus fotos.</summary>
-        public static void Miticos()
-        {
-            PrepararMilitares.MiticosYRetratos();
-            Preparar();
-        }
-
-        /// <summary>Todos los personajes desde cero, con sus fotos para revisarlos.</summary>
+        /// <summary>Lo que va después de los personajes: las manos, las armas con sus relieves y los retratos.</summary>
         public static void Todo()
         {
-            PrepararMunecos.Preparar();
-            PrepararMilitares.Retratos();
+            PrepararMilitares.Preparar();
+            PrepararRelieves.PrepararYFotos();
             Preparar();
         }
     }

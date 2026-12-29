@@ -121,7 +121,7 @@ namespace LightWars.Mapas
             mano.SetParent(camara.transform, false);
             mano.localScale = Vector3.one * EscalaDeArma;
             arma = Arma.Crear(mano, datos, camuflaje, personaje);
-            muneco = Muneco.Crear(personaje.Clave, datos, camuflaje, color, true);
+            muneco = Muneco.Crear(personaje.Modelo, datos, camuflaje, color, true);
             caminante.AnguloDeMira = datos.AnguloDeMira;
 
             Hud = new GameObject("HudCombate").AddComponent<HudCombate>();

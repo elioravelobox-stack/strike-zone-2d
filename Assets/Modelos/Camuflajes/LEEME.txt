@@ -2,3 +2,5 @@ Camuflajes de las armas
 
 Dibujados por el propio proyecto (Assets/Editor/DibujosCamuflaje.cs): no usan ninguna imagen de otros.
 Los dibujos y los materiales de Assets/Resources/Camuflajes los crea el menú LightWars > Preparar camuflajes.
+Las piezas en relieve de Assets/Resources/Camuflajes/Relieve están escritas con fórmulas en Editor/PrepararRelieves*.cs y las crea el
+menú LightWars > Preparar relieves.

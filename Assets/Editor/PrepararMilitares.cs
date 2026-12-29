@@ -12,9 +12,9 @@ using Object = UnityEngine.Object;
 namespace LightWars.EditorTools
 {
     /// <summary>
-    /// Convierte los soldados de la biblioteca Rocketbox (Assets/Modelos/Militares/LEEME.txt) en personajes del juego: los une al
-    /// esqueleto del soldado para que usen las mismas animaciones, les cambia el camuflaje, les quita banderas y rótulos, y junta sus
-    /// fotos en una sola imagen. Guarda los prefabs en Assets/Resources/Munecos.
+    /// Une un cuerpo de la biblioteca Rocketbox (Assets/Modelos/Militares/LEEME.txt) al esqueleto del soldado, para que use las mismas
+    /// animaciones, y junta sus fotos en una sola imagen. De él solo se quedan las manos y los antebrazos: son los que se ven en
+    /// primera persona con los personajes que no traen guantes propios. Lo demás de aquí lo usan los legendarios.
     /// </summary>
     public static partial class PrepararMilitares
     {
@@ -53,28 +53,83 @@ namespace LightWars.EditorTools
 
         static readonly Militar[] Todos =
         {
-            new() { clave = "comando", modelo = "Military_Male_03", prefijo = "sm004", tela = new(0x1b1f14, 0x39432a, 0x5c4c33, 0x8f8462),
-                chaleco = new(0x15170f, 0x3b3f2c, 0x646850), guantes = new(0x0d0e0d, 0x2b2d29, 0x4b4d46), botas = new(0x1a130d, 0x4a3826, 0x7d6549), borde = new Color(0.9f, 0.75f, 0.45f) },
-            new() { clave = "ranger", modelo = "Military_Male_04", prefijo = "sm005", tela = new(0x5a4430, 0x927350, 0xb39a72, 0xd3c29c),
-                chaleco = new(0x2b2117, 0x6e5638, 0xa58a62), guantes = new(0x20180f, 0x5b4630, 0x8d7452), botas = new(0x33261a, 0x86684a, 0xbda07a), borde = new Color(1f, 0.8f, 0.5f) },
-            new() { clave = "espectro", modelo = "Military_Male_01", prefijo = "sm002", tela = new(0x0b0d10, 0x1b1f26, 0x2d333d, 0x4a525e),
-                chaleco = new(0x070809, 0x191b1f, 0x363a41), guantes = new(0x060607, 0x18191b, 0x323438), botas = new(0x070708, 0x1b1b1d, 0x3b3b3e), borde = new Color(0.45f, 0.7f, 1f) },
-            new() { clave = "artica", modelo = "Military_Female_01", prefijo = "sf003", tela = new(0x6d7a86, 0xa9b4bd, 0xdde3e8, 0xf6f9fb),
-                chaleco = new(0x3a4047, 0x868e96, 0xc6ccd1), guantes = new(0x1c1f23, 0x4a5057, 0x868d94), botas = new(0x2f3338, 0x6d747b, 0xb2b8bd), borde = new Color(0.6f, 0.85f, 1f) },
-            new() { clave = "cazadora", modelo = "Military_Female_02", prefijo = "sf004", tela = new(0x141d2c, 0x2b3d55, 0x4d6480, 0x8b9cb0),
-                chaleco = new(0x0c1017, 0x222b38, 0x47535f), guantes = new(0x0a0c0f, 0x20252c, 0x3f464f), botas = new(0x14110f, 0x3a322c, 0x6a5d52), borde = new Color(0.55f, 0.75f, 1f) },
-            new() { clave = "sargento", modelo = "Military_Male_02", prefijo = "sm024", gorra = true, tela = new(0x2a2418, 0x55512f, 0x7f7349, 0xb3a67c),
-                chaleco = new(0x1c1a13, 0x4b4732, 0x7d7658), guantes = new(0x17140f, 0x413828, 0x6f6049), botas = new(0x120d09, 0x38291b, 0x67503a), borde = new Color(0.95f, 0.8f, 0.5f) }
+            new() { clave = "manos", modelo = "Military_Male_03", prefijo = "sm004", tela = new(0x1b1f14, 0x39432a, 0x5c4c33, 0x8f8462),
+                chaleco = new(0x15170f, 0x3b3f2c, 0x646850), guantes = new(0x0d0e0d, 0x2b2d29, 0x4b4d46), botas = new(0x1a130d, 0x4a3826, 0x7d6549), borde = new Color(0.9f, 0.75f, 0.45f) }
         };
 
-        [MenuItem("LightWars/Preparar militares")]
+        // De él son los guantes de los legendarios.
+        static readonly Militar DeLosGuantesDe = new() { modelo = "Military_Male_01", prefijo = "sm002" };
+
+        [MenuItem("LightWars/Preparar manos")]
         public static void Preparar()
         {
             var control = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(Destino + "muneco.controller");
             var elegidos = Environment.GetEnvironmentVariable("OPS")?.Split(',');
             foreach (var militar in Todos.Where(m => elegidos == null || elegidos.Contains(m.clave)))
+            {
                 Armar(militar, control);
+                SoloLasManos(militar.clave);
+            }
             AssetDatabase.SaveAssets();
+        }
+
+        // Desde qué altura del antebrazo se guarda: Brazos.cs enseña algo menos.
+        const float DesdeElAntebrazo = 0.42f;
+
+        /// <summary>Tira el cuerpo y deja las manos, con el trozo de imagen que usan.</summary>
+        static void SoloLasManos(string clave)
+        {
+            var ruta = $"{Destino}{clave}.prefab";
+            var raiz = PrefabUtility.LoadPrefabContents(ruta);
+            var muneco = raiz.GetComponent<Muneco>();
+            muneco.Partes(out var piel, out _, out var derecho, out var izquierdo);
+            var (malla, huesos) = (piel.sharedMesh, piel.bones);
+            var (puntos, pesos, uv, triangulos) = (malla.vertices, malla.boneWeights, malla.uv, malla.triangles);
+            var fotos = new[] { "_colores", "_relieve" }.Select(f => Leer($"{Taller}{clave}{f}.png")).ToArray();
+            const int lado = 256;
+            var (colores, relieve) = (new Color[lado * 2 * lado], new Color[lado * 2 * lado]);
+            var quedan = new List<int>();
+            foreach (var (brazo, cual) in new[] { (derecho, 0), (izquierdo, 1) })
+            {
+                Vector3 EnReposo(Transform hueso) => malla.bindposes[Array.IndexOf(huesos, hueso)].inverse.GetColumn(3);
+                var (codo, eje) = (EnReposo(brazo[1]), EnReposo(brazo[2]) - EnReposo(brazo[1]));
+                var suyos = new HashSet<int>(Enumerable.Range(0, huesos.Length).Where(h => huesos[h].IsChildOf(brazo[1])));
+                bool Suyo(int v) => new[] { (pesos[v].boneIndex0, pesos[v].weight0), (pesos[v].boneIndex1, pesos[v].weight1), (pesos[v].boneIndex2, pesos[v].weight2), (pesos[v].boneIndex3, pesos[v].weight3) }
+                    .Where(w => suyos.Contains(w.Item1)).Sum(w => w.Item2) > 0.5f && Vector3.Dot(puntos[v] - codo, eje) / eje.sqrMagnitude > DesdeElAntebrazo;
+                var caras = Enumerable.Range(0, triangulos.Length / 3).Where(c => Enumerable.Range(0, 3).All(k => Suyo(triangulos[c * 3 + k]))).SelectMany(c => triangulos.Skip(c * 3).Take(3)).ToArray();
+                var usados = caras.Distinct().ToArray();
+                var (de, a) = (new Vector2(usados.Min(v => uv[v].x), usados.Min(v => uv[v].y)) - Vector2.one * 0.002f, new Vector2(usados.Max(v => uv[v].x), usados.Max(v => uv[v].y)) + Vector2.one * 0.002f);
+                Debug.Log($"MIL {clave} mano {cual}: {caras.Length / 3} triángulos, imagen de {de} a {a}");
+                foreach (var (foto, destino) in new[] { (fotos[0], colores), (fotos[1], relieve) })
+                {
+                    Color En(float x, float y)
+                    {
+                        x = Mathf.Clamp(x * foto.ancho - 0.5f, 0f, foto.ancho - 1.001f);
+                        y = Mathf.Clamp(y * foto.alto - 0.5f, 0f, foto.alto - 1.001f);
+                        var (i, j) = ((int)x, (int)y);
+                        Color P(int px, int py) => foto.pixeles[py * foto.ancho + px];
+                        return Color.Lerp(Color.Lerp(P(i, j), P(i + 1, j), x - i), Color.Lerp(P(i, j + 1), P(i + 1, j + 1), x - i), y - j);
+                    }
+                    for (var y = 0; y < lado; y++)
+                    for (var x = 0; x < lado; x++)
+                        destino[y * lado * 2 + cual * lado + x] = En(Mathf.Lerp(de.x, a.x, (x + 0.5f) / lado), Mathf.Lerp(de.y, a.y, (y + 0.5f) / lado));
+                }
+                foreach (var v in usados)
+                    uv[v] = new Vector2((cual + (uv[v].x - de.x) / (a.x - de.x)) / 2f, (uv[v].y - de.y) / (a.y - de.y));
+                quedan.AddRange(caras);
+            }
+            var manos = Object.Instantiate(malla);
+            manos.uv = uv;
+            piel.sharedMesh = Guardar(SoloLoUsado(manos, quedan), clave, "");
+            var material = piel.sharedMaterial;
+            material.SetTexture("_Colores", Imagen(clave + "_colores", colores, lado * 2, lado, true, TextureImporterFormat.ASTC_6x6));
+            material.SetTexture("_Relieve", Imagen(clave + "_relieve", relieve, lado * 2, lado, false, TextureImporterFormat.ASTC_6x6, lado * 2));
+            EditorUtility.SetDirty(material);
+            muneco.DeLejos(null);
+            raiz.GetComponent<Animator>().runtimeAnimatorController = null;
+            PrefabUtility.SaveAsPrefabAsset(raiz, ruta);
+            PrefabUtility.UnloadPrefabContents(raiz);
+            AssetDatabase.DeleteAsset($"{Taller}{clave}_lejos.asset");
         }
 
         // --- Cuerpo -----------------------------------------------------------------------
@@ -142,9 +197,10 @@ namespace LightWars.EditorTools
             public Quaternion alFrente;
         }
 
-        static Cuerpo Unir(string modelo, string nombre)
+        static Cuerpo Unir(string modelo, string nombre) => Unir(Abrir(modelo), nombre);
+
+        static Cuerpo Unir(GameObject suyo, string nombre)
         {
-            var suyo = Abrir(modelo);
             var piel = suyo.GetComponentInChildren<SkinnedMeshRenderer>();
             var s = suyo.GetComponentsInChildren<Transform>().GroupBy(t => t.name.Replace("Bip01 ", "")).ToDictionary(g => g.Key, g => g.First());
             var antes = piel.bones.ToDictionary(b => b, b => b.localToWorldMatrix);
@@ -312,7 +368,7 @@ namespace LightWars.EditorTools
         }
 
         /// <summary>Le da movimiento y lo guarda.</summary>
-        static void Terminar(Cuerpo cuerpo, SkinnedMeshRenderer piel, Mesh lejos, RuntimeAnimatorController control, SkinnedMeshRenderer piezas = null)
+        static void Terminar(Cuerpo cuerpo, SkinnedMeshRenderer piel, Mesh lejos, RuntimeAnimatorController control, SkinnedMeshRenderer piezas = null, Renderer[] adornos = null)
         {
             var (h, raiz) = (cuerpo.porNombre, cuerpo.raiz);
             var animador = raiz.AddComponent<Animator>();
@@ -324,20 +380,25 @@ namespace LightWars.EditorTools
             muneco.Configurar(piel, piezas, h["Torso"], h["Head"], Brazo("R"), Brazo("L"));
             muneco.Reposo(cuerpo.alFrente, h["Torso"].position);
             muneco.DeLejos(lejos);
+            muneco.Adornar(adornos);
             PrefabUtility.SaveAsPrefabAsset(raiz, $"{Destino}{raiz.name}.prefab");
             Object.DestroyImmediate(raiz);
         }
 
-        static Mesh SoloLoUsado(Mesh entera, List<int> triangulos)
+        static Mesh SoloLoUsado(Mesh entera, List<int> triangulos, Vector3[] sitios = null)
         {
             var usados = triangulos.Distinct().ToArray();
             var nuevo = usados.Select((v, i) => (v, i)).ToDictionary(p => p.v, p => p.i);
             var malla = new Mesh();
             T[] Quedan<T>(T[] todos) => usados.Select(v => todos[v]).ToArray();
-            malla.vertices = Quedan(entera.vertices);
+            malla.vertices = Quedan(sitios ?? entera.vertices);
             malla.normals = Quedan(entera.normals);
             malla.tangents = Quedan(entera.tangents);
             malla.uv = Quedan(entera.uv);
+            var segundo = new List<Vector4>();
+            entera.GetUVs(1, segundo);
+            if (segundo.Count > 0)
+                malla.SetUVs(1, Quedan(segundo.ToArray()));
             malla.boneWeights = Quedan(entera.boneWeights);
             malla.bindposes = entera.bindposes;
             malla.triangles = triangulos.Select(v => nuevo[v]).ToArray();
@@ -548,7 +609,7 @@ namespace LightWars.EditorTools
                     var sombra = pliegue[i] / Mathf.Max(cuanto[i], 0.05f);
                     var mancha = claro / Mathf.Max(sombra, 0.05f);
                     var enBrazo = cual == "body" && (u < 0.272f || u > 0.728f);
-                    var guante = enBrazo && v > (militar.clave == "comando" ? 0.84f : 0.862f) && calido < 0.05f;
+                    var guante = enBrazo && v > (militar.clave == "manos" ? 0.84f : 0.862f) && calido < 0.05f;
                     var bota = cual == "body" && calido > 0.045f && !(u > 0.27f && u < 0.73f && v < 0.71f);
                     var chaleco = cual == "body" && u > 0.27f && u < 0.73f && v > 0.105f && v < 0.715f;
                     Color nuevo;
@@ -611,7 +672,7 @@ namespace LightWars.EditorTools
             typeof(Mapa).GetMethod("OnEnable", dentro).Invoke(mapa, null);
             Physics.SyncTransforms();
             var tintes = new[] { new Color(0.85f, 0.12f, 0.1f), new Color(0.1f, 0.3f, 0.85f), new Color(0.1f, 0.6f, 0.2f), new Color(0.95f, 0.75f, 0.1f), Color.white, new Color(0.1f, 0.1f, 0.1f) };
-            var claves = (Environment.GetEnvironmentVariable("OPS") ?? string.Join(",", Todos.Select(o => o.clave))).Split(',');
+            var claves = (Environment.GetEnvironmentVariable("OPS") ?? string.Join(",", Todos.Select(o => o.clave))).Split(',').Where(c => Resources.Load<GameObject>("Munecos/" + c) != null).ToArray();
             var pasos = new[] { Vector3.zero, Vector3.forward * 4.4f, Vector3.zero, Vector3.right * 4.4f, Vector3.back * 4.4f, Vector3.zero };
             var camara = new GameObject("Camara").AddComponent<Camera>();
             (camara.fieldOfView, camara.nearClipPlane, camara.farClipPlane, camara.allowHDR, camara.clearFlags) = (36f, 0.05f, 90f, false, CameraClearFlags.SolidColor);
@@ -633,7 +694,7 @@ namespace LightWars.EditorTools
                     typeof(Muneco).GetMethod("LateUpdate", dentro).Invoke(muneco, null);
                     return muneco.gameObject;
                 }).ToArray();
-                camara.transform.SetPositionAndRotation(new Vector3(0f, 1.15f, 14.2f + 1.05f * claves.Length + 1.4f), Quaternion.Euler(2f, 180f, 0f));
+                camara.transform.SetPositionAndRotation(new Vector3(0f, 1.15f, 14.2f + Mathf.Max(1.05f * claves.Length + 1.4f, 3.6f)), Quaternion.Euler(2f, 180f, 0f));
                 Obra.Fotografiar(camara, carpeta + nombre + ".jpg", 1800, 760);
                 if (nombre == "frente")
                 {
@@ -646,6 +707,24 @@ namespace LightWars.EditorTools
                 }
                 foreach (var objeto in puestos)
                     Object.DestroyImmediate(objeto);
+            }
+            // Como en el menú: en su pose, con esa luz y el fondo oscuro.
+            Object.DestroyImmediate(mapa.gameObject);
+            Mapa.AlumbrarMenu();
+            camara.backgroundColor = new Color(0.055f, 0.06f, 0.08f);
+            foreach (var clave in claves)
+            foreach (var (nombre, giro) in new[] { ("menu", -20f), ("menu_espalda", 155f) })
+            {
+                var conArma = Combate.CatalogoArmas.Todas.FirstOrDefault(a => a.Clave == Environment.GetEnvironmentVariable("ARMAS")) ?? Combate.CatalogoArmas.Todas[0];
+                var muneco = Muneco.Crear(clave, conArma, Combate.CatalogoCamuflajes.Todos.FirstOrDefault(c => c.Clave == Environment.GetEnvironmentVariable("CAMU")), tintes[0], true);
+                muneco.transform.SetPositionAndRotation(new Vector3(0f, -300f, 0f), Quaternion.Euler(0f, giro, 0f));
+                muneco.Posar();
+                typeof(Muneco).GetMethod("LateUpdate", dentro).Invoke(muneco, null);
+                camara.transform.SetPositionAndRotation(new Vector3(0f, -298.93f, 3.9f), Quaternion.Euler(0f, 180f, 0f));
+                Obra.Fotografiar(camara, $"{carpeta}{nombre}_{clave}.jpg", 900, 1000);
+                camara.transform.SetPositionAndRotation(new Vector3(0f, -298.55f, 1.75f), Quaternion.Euler(0f, 180f, 0f));
+                Obra.Fotografiar(camara, $"{carpeta}{nombre}_cerca_{clave}.jpg", 900, 1000);
+                Object.DestroyImmediate(muneco.gameObject);
             }
             Debug.Log("MIL retratos listos");
         }

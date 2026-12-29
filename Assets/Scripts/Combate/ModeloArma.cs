@@ -34,6 +34,8 @@ namespace LightWars.Combate
         readonly Transform carro;
         readonly Vector3 cerrado;
         readonly AgarreArma agarre;
+        // Las piezas que añade el camuflaje. Null si no añade ninguna.
+        readonly GameObject relieve;
 
         /// <param name="camuflaje">Null para dejarla con su aspecto original.</param>
         public ModeloArma(Transform padre, string clave, DatosCamuflaje camuflaje)
@@ -50,7 +52,24 @@ namespace LightWars.Combate
             if (camuflaje == null)
                 return;
             Camuflar(modelo, camuflaje);
+            // Las piezas en relieve van aparte: tienen su propio material.
+            if (Resources.Load<GameObject>($"Camuflajes/Relieve/{camuflaje.Clave}_{clave}") is { } piezas)
+            {
+                relieve = Object.Instantiate(piezas, modelo, false);
+                relieve.GetComponent<PiezasCamuflaje>().Montar();
+                Vestir(relieve.transform, modelo.gameObject.layer);
+            }
             Aura.Poner(modelo, CatalogoEfectos.DeCamuflaje(camuflaje.Clave), new Vector2(-0.02f, fogonazo.localPosition.z), false);
+        }
+
+        /// <summary>Si se dibujan las piezas del camuflaje. De lejos no se distinguen.</summary>
+        public bool ConRelieve
+        {
+            set
+            {
+                if (relieve != null && relieve.activeSelf != value)
+                    relieve.SetActive(value);
+            }
         }
 
         /// <summary>El centro del cristal por el que se apunta, medido desde el arma.</summary>
@@ -74,9 +93,15 @@ namespace LightWars.Combate
             }
         }
 
+        static void Vestir(Transform relieve, int capa)
+        {
+            foreach (var pieza in relieve.GetComponentsInChildren<Transform>())
+                pieza.gameObject.layer = capa;
+        }
+
         static Material Camuflado(Material original, DatosCamuflaje camuflaje)
         {
-            if (camuflados.TryGetValue((original, camuflaje), out var hecho))
+            if (camuflados.TryGetValue((original, camuflaje), out var hecho) && hecho != null)
                 return hecho;
             hecho = new Material(camuflaje.Material);
             foreach (var textura in Texturas)

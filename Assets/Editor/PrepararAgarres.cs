@@ -18,7 +18,7 @@ namespace LightWars.EditorTools
     public static class PrepararAgarres
     {
         const string Armas = "Assets/Resources/Armas/";
-        const string Modelo = "Assets/Resources/Munecos/comando.prefab";
+        const string Modelo = "Assets/Resources/Munecos/manos.prefab";
 
         /// <summary>Medidas del arma vista de lado, en metros: (z, y).</summary>
         sealed class Medidas
@@ -442,7 +442,7 @@ namespace LightWars.EditorTools
             const System.Reflection.BindingFlags dentro = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
             var carpeta = Environment.GetEnvironmentVariable("SS") + "/";
             var elegidas = Environment.GetEnvironmentVariable("ARMAS")?.Split(',');
-            var quien = Environment.GetEnvironmentVariable("QUIEN") ?? "comando";
+            var quien = Environment.GetEnvironmentVariable("QUIEN") ?? "eclipse";
             foreach (var datos in CatalogoArmas.Todas.Where(a => elegidas == null || elegidas.Contains(a.Clave)))
             {
                 UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene, UnityEditor.SceneManagement.NewSceneMode.Single);

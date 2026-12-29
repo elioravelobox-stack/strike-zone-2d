@@ -5,8 +5,8 @@ using UnityEngine;
 namespace LightWars.Mapas
 {
     /// <summary>
-    /// Los brazos en primera persona, con las dos manos en el arma: el antebrazo y el guante son los mismos para todos y encima va la
-    /// manga del uniforme de cada uno, remangada. Una manga hasta la muñeca, vista desde los ojos, taparía la mano.
+    /// Los brazos en primera persona, con las dos manos en el arma. Casi todos los personajes traen los suyos, con su guante. A los demás se
+    /// les pone un antebrazo común y encima su manga, remangada: hasta la muñeca, vista desde los ojos, taparía la mano.
     /// </summary>
     public sealed class Brazos
     {
@@ -22,19 +22,14 @@ namespace LightWars.Mapas
         static readonly int Sombra = Shader.PropertyToID("_Sombra");
 
         // De quién son las manos.
-        const string Manos = "comando";
+        const string Manos = "manos";
         // Del codo, 0, a la muñeca, 1: hasta dónde baja la manga y desde dónde se dibuja el antebrazo que asoma.
         const float FinDeManga = 0.58f;
         const float InicioDePiel = 0.5f;
         static readonly int Tono = Shader.PropertyToID("_Tono");
 
         // Los que no son humanos no tienen la piel como los demás.
-        static readonly Dictionary<string, Color> pieles = new()
-        {
-            ["jaguar"] = new Color(0.86f, 0.52f, 0.22f, 0.75f), ["minotauro"] = new Color(0.55f, 0.34f, 0.24f, 0.9f), ["anubis"] = new Color(0.2f, 0.18f, 0.21f, 1f),
-            ["oni"] = new Color(0.68f, 0.19f, 0.14f, 0.9f), ["kraken"] = new Color(0.2f, 0.52f, 0.54f, 0.95f), ["parca"] = new Color(0.86f, 0.86f, 0.78f, 1f),
-            ["gorgona"] = new Color(0.36f, 0.53f, 0.27f, 0.9f), ["golem"] = new Color(0.68f, 0.66f, 0.6f, 1f), ["fenix"] = new Color(1f, 0.46f, 0.16f, 0.85f)
-        };
+        static readonly Dictionary<string, Color> pieles = new() { ["parca"] = new Color(0.86f, 0.86f, 0.78f, 1f) };
 
         static readonly Dictionary<string, Mesh> recortadas = new();
 
@@ -42,11 +37,14 @@ namespace LightWars.Mapas
         readonly Par mangas;
         readonly Dedos dedosDerechos, dedosIzquierdos;
 
+        // Los que ya traen sus propios guantes, con dedos.
+        static readonly HashSet<string> conGuantes = new() { "eclipse", "geoda", "tormenta", "micelio", "polilla", "ambar", "engranaje", "marea", "panal", "vitral" };
+
         public Brazos(Transform padre, string personaje)
         {
-            var remangado = personaje != Manos;
-            manos = new Par(padre, Manos, remangado ? InicioDePiel : float.MinValue, float.MaxValue);
-            if (remangado)
+            var propios = conGuantes.Contains(personaje);
+            manos = new Par(padre, propios ? personaje : Manos, propios ? float.MinValue : InicioDePiel, float.MaxValue);
+            if (!propios)
                 mangas = new Par(padre, personaje, float.MinValue, FinDeManga);
             if (pieles.TryGetValue(personaje, out var tono))
                 manos.Piel.material.SetColor(Tono, tono);
@@ -113,9 +111,11 @@ namespace LightWars.Mapas
                 // Las hombreras, la capa y los brazaletes, tan cerca, taparían el arma.
                 if (piezas != null)
                     piezas.enabled = false;
+                foreach (var adorno in raiz.GetComponentsInChildren<MeshRenderer>())
+                    adorno.enabled = false;
                 var clave = personaje + desde;
                 if (!recortadas.TryGetValue(clave, out var malla) || malla == null)
-                    recortadas[clave] = malla = Redondear(Recortar(Piel.sharedMesh, Piel.bones, Derecho, Izquierdo, desde, hasta));
+                    recortadas[clave] = malla = Redondear(Recortar(Piel.sharedMesh, Piel.bones, Derecho, Izquierdo, desde, hasta), conGuantes.Contains(personaje));
                 Piel.sharedMesh = malla;
                 // Siempre van delante de la cámara: que nunca se dejen de dibujar por la caja del cuerpo entero.
                 Piel.localBounds = new Bounds(Vector3.zero, Vector3.one * 100f);
@@ -167,6 +167,9 @@ namespace LightWars.Mapas
             }
         }
 
+        // Las placas de metal se reconocen por su segundo dibujo.
+        static bool EsPlaca(Vector4 datos) => datos.w > 0.5f;
+
         // Solo los triángulos de los brazos entre dos alturas del antebrazo, con los puntos que usan.
         static Mesh Recortar(Mesh entera, Transform[] huesos, Transform[] derecho, Transform[] izquierdo, float desde, float hasta)
         {
@@ -204,7 +207,10 @@ namespace LightWars.Mapas
                 var (fuera, radio) = (puntos[v] - centro, Mathf.Lerp(0.058f, 0.049f, altura / hasta) + (altura > hasta - 0.1f ? 0.006f : 0f));
                 puntos[v] = centro + fuera.normalized * Mathf.Clamp(fuera.magnitude, radio, radio + 0.006f);
             }
-            bool Dentro(int v) => alturas[v] >= desde && alturas[v] <= hasta;
+            var datos = new List<Vector4>();
+            entera.GetUVs(1, datos);
+            // Un brazal abierto por dentro enseña el hueco desde tan cerca. Esas placas vienen marcadas con un 2.
+            bool Dentro(int v) => alturas[v] >= desde && alturas[v] <= hasta && !(datos.Count > 0 && datos[v].w > 1.5f);
 
             var nuevos = new Dictionary<int, int>();
             var usados = new List<int>();
@@ -228,17 +234,15 @@ namespace LightWars.Mapas
 
             var malla = new Mesh { name = entera.name + " brazos" };
             malla.SetVertices(usados.ConvertAll(v => puntos[v]));
-            void Pasar<T>(T[] datos, System.Action<List<T>> poner)
+            void Pasar<T>(T[] lista, System.Action<List<T>> poner)
             {
-                if (datos.Length > 0)
-                    poner(usados.ConvertAll(v => datos[v]));
+                if (lista.Length > 0)
+                    poner(usados.ConvertAll(v => lista[v]));
             }
             Pasar(entera.normals, malla.SetNormals);
             Pasar(entera.tangents, malla.SetTangents);
             Pasar(entera.colors32, malla.SetColors);
             Pasar(entera.uv, uv => malla.SetUVs(0, uv));
-            var datos = new List<Vector4>();
-            entera.GetUVs(1, datos);
             Pasar(datos.ToArray(), uv => malla.SetUVs(1, uv));
             malla.boneWeights = usados.ConvertAll(v =>
             {
@@ -256,7 +260,8 @@ namespace LightWars.Mapas
         /// Parte cada triángulo en cuatro y abomba los puntos nuevos según hacia dónde mira la superficie. A la distancia de un rival la manga
         /// de ocho lados se ve redonda; pegada a la cámara, no.
         /// </summary>
-        static Mesh Redondear(Mesh malla)
+        /// <param name="conPlacas">Las placas de metal no se abomban.</param>
+        static Mesh Redondear(Mesh malla, bool conPlacas)
         {
             const float abombar = 0.75f;
             var (puntos, normales, pesos, triangulos) = (new List<Vector3>(malla.vertices), new List<Vector3>(malla.normals), new List<BoneWeight>(malla.boneWeights), malla.triangles);
@@ -277,7 +282,7 @@ namespace LightWars.Mapas
                 var (na, nb) = (suaves[pa].normalized, suaves[pb].normalized);
                 var curvo = m - (na * Vector3.Dot(m - pa, na) + nb * Vector3.Dot(m - pb, nb)) / 2f;
                 medios[lado] = n = puntos.Count;
-                puntos.Add(Vector3.Lerp(m, curvo, abombar));
+                puntos.Add(Vector3.Lerp(m, curvo, conPlacas && EsPlaca(datos[a]) && EsPlaca(datos[b]) ? 0f : abombar));
                 normales.Add((normales[a] + normales[b]).normalized);
                 pesos.Add(Juntar(pesos[a], pesos[b]));
                 if (tangentes.Count > 0)

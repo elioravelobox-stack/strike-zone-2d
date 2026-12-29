@@ -35,7 +35,7 @@ namespace LightWars.UI
         /// <param name="lineas">Alto de la imagen, en píxeles.</param>
         public static Maniqui Tomar(DatosPersonaje personaje, DatosArma arma, DatosCamuflaje camuflaje, Color? color, int lineas)
         {
-            var pedido = (personaje.Clave, arma.Clave, camuflaje, color);
+            var pedido = (personaje.Modelo, arma.Clave, camuflaje, color);
             var libres = todos.Where(m => !m.ocupado).ToArray();
             var uno = libres.FirstOrDefault(m => m.lleva == pedido) ?? libres.FirstOrDefault() ?? Nuevo();
             uno.ocupado = true;
@@ -45,7 +45,7 @@ namespace LightWars.UI
             {
                 if (uno.muneco != null)
                     Destroy(uno.muneco.gameObject);
-                uno.muneco = Muneco.Crear(personaje.Clave, arma, camuflaje, color, true);
+                uno.muneco = Muneco.Crear(personaje.Modelo, arma, camuflaje, color, true);
                 uno.muneco.transform.SetParent(uno.transform, false);
                 uno.muneco.transform.localRotation = Quaternion.Euler(0f, GiroDelCuerpo, 0f);
                 uno.muneco.Posar();

@@ -55,6 +55,8 @@ namespace LightWars.Mapas
         [SerializeField] Transform[] brazoIzquierdo;
         // El casco, la máscara y la armadura de los míticos.
         [SerializeField] SkinnedMeshRenderer piezas;
+        // Lo que flota alrededor de un legendario, colgado de sus huesos.
+        [SerializeField] Renderer[] adornos;
         // Postura de la cabeza y altura del torso con el cuerpo quieto, para medir lo que añade la animación.
         [SerializeField] Quaternion reposoCabeza = Quaternion.identity;
         [SerializeField] Vector3 reposoTorso;
@@ -158,6 +160,9 @@ namespace LightWars.Mapas
         public void Configurar(SkinnedMeshRenderer piel, SkinnedMeshRenderer piezas, Transform torso, Transform cabeza, Transform[] derecho, Transform[] izquierdo) =>
             (this.piel, this.piezas, this.torso, this.cabeza, brazoDerecho, brazoIzquierdo) = (piel, piezas, torso, cabeza, derecho, izquierdo);
 
+        /// <param name="adornos">Null si no lleva.</param>
+        public void Adornar(Renderer[] adornos) => this.adornos = adornos ?? System.Array.Empty<Renderer>();
+
         /// <summary>Lo que hace falta para enseñar solo sus brazos.</summary>
         public void Partes(out SkinnedMeshRenderer piel, out SkinnedMeshRenderer piezas, out Transform[] derecho, out Transform[] izquierdo) =>
             (piel, piezas, derecho, izquierdo) = (this.piel, this.piezas, brazoDerecho, brazoIzquierdo);
@@ -188,6 +193,8 @@ namespace LightWars.Mapas
                 piel.enabled = value;
                 if (piezas != null)
                     piezas.enabled = value;
+                foreach (var adorno in adornos)
+                    adorno.enabled = value;
                 if (aura != null)
                     aura.Visible = value;
                 mancha.gameObject.SetActive(value);
@@ -505,6 +512,7 @@ namespace LightWars.Mapas
         public void VerDeLejos(bool lejos)
         {
             lejano = lejos;
+            arma.ConRelieve = !lejos;
             if (ligera == null)
                 return;
             completa ??= piel.sharedMesh;

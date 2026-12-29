@@ -17,6 +17,7 @@ Shader "LightWars/ArmaMitica"
         _Late("Cuánto late", Range(0, 1)) = 0
         _Fondo("Metros que parece hundirse", Float) = 0
         _Filo("Filo de luz", Color) = (0, 0, 0, 1)
+        _Hondo("Cuánto se oscurece lo oscuro", Float) = 1
     }
     SubShader
     {
@@ -36,7 +37,7 @@ Shader "LightWars/ArmaMitica"
             TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
             TEXTURE2D(_Patron); SAMPLER(sampler_Patron);
             CBUFFER_START(UnityPerMaterial)
-            float _Metros, _Fuerza, _Late, _Fondo;
+            float _Metros, _Fuerza, _Late, _Fondo, _Hondo;
             half4 _Metal, _Brillo, _Luz, _Filo;
             CBUFFER_END
             // De cada pieza a los ejes del arma: Z a lo largo del cañón e Y hacia arriba. La pone CamuflajeDeArma.
@@ -102,6 +103,12 @@ Shader "LightWars/ArmaMitica"
                 // Las estrellas del fondo quedan más lejos que el gas.
                 if (_Fondo > 0.0)
                     dibujo.a = max(dibujo.a, Dibujo(sitio * 1.7 - miradaArma * _Fondo * 3.0, peso).a);
+
+                if (_Hondo > 1.0)
+                {
+                    half alto = max(dibujo.r, max(dibujo.g, dibujo.b));
+                    dibujo.rgb = lerp(alto.xxx * 0.6, dibujo.rgb, 0.84) * pow(max(alto, 1e-3), _Hondo - 1.0);
+                }
 
                 // Lo claro y lo oscuro del arma se mantiene debajo del dibujo.
                 half3 original = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, s.uv).rgb;
