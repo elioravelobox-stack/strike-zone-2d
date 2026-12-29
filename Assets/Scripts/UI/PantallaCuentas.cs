@@ -22,6 +22,9 @@ namespace LightWars.UI
         const float SegundosParaAvisar = 3f;
         const float AnchoIzquierda = 860f;
         const float AnchoDerecha = 460f;
+        const float AnchoAmigos = 960f;
+        // Lo que ocupa la pestaña de amigos en el borde.
+        const float AnchoPestana = 230f;
 
         BackendJuego backend;
         VistaAR camaraAR;
@@ -43,6 +46,8 @@ namespace LightWars.UI
         GameObject panelAcceso;
         GameObject panelSocial;
         GameObject panelJugar;
+        Cajon amigosAbiertos;
+        PestanaAmigos pestana;
         FiguraSoldado figura;
         InputField correo;
         InputField contrasena;
@@ -50,6 +55,7 @@ namespace LightWars.UI
         InputField busqueda;
         Text titulo;
         Text aviso;
+        Text avisoAmigos;
         Transform lista;
         Jugador[] resultados = Array.Empty<Jugador>();
         SalaAmigo[] salas = Array.Empty<SalaAmigo>();
@@ -85,6 +91,9 @@ namespace LightWars.UI
         void AlCambiarSala()
         {
             menu.SetActive(sala.Sala == null && practica == null);
+            // Al volver de la sala, que se vea primero el menú.
+            if (sala.Sala != null)
+                amigosAbiertos.Cerrar();
             var jugando = sala.Sala is { Jugando: true };
             // Al acabar una partida puede haber algo ganado.
             if (jugaba && !jugando && backend.HaySesion)
@@ -111,7 +120,7 @@ namespace LightWars.UI
         {
             var resultado = await backend.Cuenta.RegistrarAsync(correo.text, contrasena.text, gamertag.text);
             if (resultado == ResultadoRegistro.FaltaConfirmarCorreo)
-                aviso.text = "Cuenta creada. Confirma tu correo y luego pulsa Entrar.";
+                Decir("Cuenta creada. Confirma tu correo y luego pulsa Entrar.");
             else
                 await EntrarAsync();
         }
@@ -149,7 +158,7 @@ namespace LightWars.UI
         {
             resultados = await backend.Amigos.BuscarAsync(busqueda.text);
             if (resultados.Length == 0)
-                aviso.text = "No hay jugadores con ese nombre.";
+                Decir("No hay jugadores con ese nombre.");
             await RefrescarAsync();
         }
 
@@ -158,7 +167,7 @@ namespace LightWars.UI
             await backend.Amigos.EnviarSolicitudAsync(jugadorId);
             resultados = Array.Empty<Jugador>();
             busqueda.text = "";
-            aviso.text = "Solicitud enviada.";
+            Decir("Solicitud enviada.");
             await RefrescarAsync();
         }
 
@@ -193,7 +202,7 @@ namespace LightWars.UI
             }
             catch (SupabaseError e) when (e.Codigo == SupabaseError.FuncionInexistente)
             {
-                // Sin 05_mapas.sql los amigos deben seguir viéndose.
+                // Sin 07_escuadras.sql los amigos deben seguir viéndose.
                 return Array.Empty<SalaAmigo>();
             }
         }
@@ -211,7 +220,7 @@ namespace LightWars.UI
                 Debug.LogWarning(e.Message);
                 if (this != null && !backend.HaySesion && panelSocial.activeSelf)
                 {
-                    aviso.text = e.MensajeJugador;
+                    Decir(e.MensajeJugador);
                     MostrarPanel(false);
                 }
             }
@@ -229,7 +238,7 @@ namespace LightWars.UI
             if (problema == null)
                 MostrarAR(true);
             else
-                aviso.text = problema;
+                Decir(problema);
         }
 
         Task CerrarARAsync()
@@ -246,9 +255,18 @@ namespace LightWars.UI
             vistaAR.SetActive(visible);
         }
 
+        // Con los amigos abiertos, el del menú queda tapado.
+        void Decir(string mensaje) => aviso.text = avisoAmigos.text = mensaje;
+
+        Task AbrirAmigosAsync()
+        {
+            amigosAbiertos.Abrir();
+            return RefrescarAsync();
+        }
+
         void Avisar(string mensaje)
         {
-            aviso.text = mensaje;
+            Decir(mensaje);
             if (!backend.HaySesion)
                 MostrarPanel(false);
         }
@@ -271,11 +289,12 @@ namespace LightWars.UI
         {
             if (await PermisoCamara.PedirAsync())
                 return true;
-            aviso.text = PermisoCamara.Aviso;
+            Decir(PermisoCamara.Aviso);
             return false;
         }
 
-        Task CrearSalaEnMapaAsync() => pantallaModo.AbrirAsync("¿En qué mapa van a jugar?", mapa => sala.CrearEnMapaAsync(mapa.Clave));
+        Task CrearSalaEnMapaAsync() => pantallaModo.AbrirAsync("¿En qué mapa van a jugar?",
+            mapa => sala.CrearEnMapaAsync(mapa.Clave, pantallaModo.PorEscuadras), conModo: true);
 
         Task CambiarMapaAsync() => pantallaModo.AbrirAsync("¿A qué mapa cambian?", mapa => sala.ElegirMapaAsync(mapa.Clave));
 
@@ -287,7 +306,7 @@ namespace LightWars.UI
                     pantallaSala.ElegirColorParaUnirse(amigo, destino);
             }
             else if (CatalogoMapas.Buscar(destino.mapa) == null)
-                aviso.text = "Actualiza el juego para entrar en ese mapa.";
+                Decir("Actualiza el juego para entrar en ese mapa.");
             else
                 await sala.UnirseEnMapaAsync(destino.sala_id);
         }
@@ -341,6 +360,8 @@ namespace LightWars.UI
                 }
             }
 
+            pestana.Contar(Array.FindAll(amistades, a => !a.Aceptada && a.recibida).Length,
+                Array.FindAll(amistades, a => a.Aceptada && a.en_linea).Length, salas.Length);
             var pendientes = Array.FindAll(amistades, a => !a.Aceptada);
             if (pendientes.Length > 0)
             {
@@ -365,7 +386,7 @@ namespace LightWars.UI
             {
                 var salaAmigo = Array.Find(salas, x => x.amigo_id == a.jugador_id);
                 if (salaAmigo != null)
-                    Fila(a.gamertag, "Te espera: " + CatalogoMapas.NombreDeSala(salaAmigo.mapa), Conectado,
+                    Fila(a.gamertag, "Te espera: " + CatalogoMapas.NombreDeSala(salaAmigo.mapa, salaAmigo.modo), Conectado,
                         ("Unirse", Acento, () => UnirseAsync(a.gamertag, salaAmigo)));
                 else
                     Fila(a.gamertag, a.en_linea ? "En línea" : "Desconectado", a.en_linea ? Conectado : Apagado,
@@ -404,8 +425,8 @@ namespace LightWars.UI
             menu.GetComponent<Image>().color = Fondo;
             Estirar(menu, lienzo.transform);
             Escenario.Crear(menu.transform, "lobby");
-            // En el hueco que dejan las dos columnas, de rodillas para arriba.
-            figura = FiguraSoldado.Crear(menu.transform, 1340f, new Vector2((AnchoIzquierda - AnchoDerecha) / 2f, -420f));
+            // De rodillas para arriba. MostrarPanel lo pone en el hueco que quede libre.
+            figura = FiguraSoldado.Crear(menu.transform, 1340f, new Vector2(0f, -420f));
             figura.Rotular(36f);
 
             var raiz = Contenedor(menu.transform, "Raiz", vertical: true);
@@ -419,7 +440,7 @@ namespace LightWars.UI
             titulo.GetComponent<LayoutElement>().flexibleWidth = 1;
             ui.Boton(cabecera.transform, "Ajustes", Secundario, () => pantallaAjustes.AbrirAsync(), ancho: 290, alto: 90);
 
-            // A la izquierda, la cuenta y los amigos; a la derecha, a qué jugar; en medio se ve el soldado.
+            // A la izquierda, la cuenta o la pestaña de los amigos; a la derecha, a qué jugar; en medio se ve el soldado.
             var cuerpo = Contenedor(raiz.transform, "Cuerpo", vertical: false);
             cuerpo.GetComponent<LayoutElement>().flexibleHeight = 1;
             cuerpo.GetComponent<HorizontalLayoutGroup>().childForceExpandHeight = true;
@@ -438,13 +459,25 @@ namespace LightWars.UI
             gamertag.characterLimit = 16;
             ui.Boton(acceso, "Crear cuenta", Secundario, RegistrarAsync);
 
-            panelSocial = Contenedor(izquierda, "Social", vertical: true);
-            panelSocial.GetComponent<LayoutElement>().flexibleHeight = 1;
-            var barra = Contenedor(panelSocial.transform, "Barra", vertical: false, alto: 110);
+            panelSocial = new GameObject("Social", typeof(RectTransform));
+            AjustarAZonaSegura(Estirar(panelSocial, menu.transform));
+            pestana = PestanaAmigos.Crear(panelSocial.transform, ui, AbrirAmigosAsync);
+
+            amigosAbiertos = Cajon.Crear(menu.transform, "Amigos abiertos", AnchoAmigos);
+            var hoja = amigosAbiertos.Contenido;
+            var arriba = Contenedor(hoja, "Arriba", vertical: false, alto: 90);
+            ui.Texto(arriba.transform, "Tus amigos", 56, Color.white, 90, FontStyle.Bold).GetComponent<LayoutElement>().flexibleWidth = 1;
+            ui.Boton(arriba.transform, "Cerrar", Secundario, () =>
+            {
+                amigosAbiertos.Cerrar();
+                return Task.CompletedTask;
+            }, ancho: 220, alto: 90);
+            var barra = Contenedor(hoja, "Barra", vertical: false, alto: 110);
             busqueda = ui.Campo(barra.transform, "Buscar gamertag", InputField.ContentType.Standard);
             busqueda.GetComponent<LayoutElement>().flexibleWidth = 1;
             ui.Boton(barra.transform, "Buscar", Acento, BuscarAsync, ancho: 220);
-            lista = ListaDesplazable(panelSocial.transform);
+            avisoAmigos = ui.Texto(hoja, "", 32, new Color(1f, 0.8f, 0.4f), 42, FontStyle.Bold);
+            lista = ListaDesplazable(hoja);
 
             var centro = Contenedor(cuerpo.transform, "Centro", vertical: true);
             centro.GetComponent<LayoutElement>().flexibleWidth = 1;
@@ -488,6 +521,9 @@ namespace LightWars.UI
             panelAcceso.SetActive(!social);
             panelSocial.SetActive(social);
             panelJugar.SetActive(social);
+            figura.Mover(((social ? AnchoPestana : AnchoIzquierda) - AnchoDerecha) / 2f);
+            if (!social)
+                amigosAbiertos.Cerrar();
             if (!social)
                 titulo.text = "LightWars AR";
         }

@@ -66,6 +66,8 @@ namespace LightWars.UI
         {
             new("disparar", "DISPARAR", "bala", true, false, true, false, 210f, 220f, 280f),
             new("recargar", "RECARGAR", "recarga", true, true, true, false, 450f, 130f, 170f),
+            // Encima de Vista, al alcance del mismo pulgar.
+            new("apuntar", "MIRA", "mira", true, true, true, false, 450f, 475f, 160f),
             new("vista", "VISTA", "vista", true, true, true, false, 450f, 305f, 140f),
             // Uno encima del otro, a la izquierda de los demás.
             new("saltar", "SALTAR", "saltar", true, true, true, false, 690f, 280f, 135f),

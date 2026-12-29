@@ -13,6 +13,7 @@ Shader "LightWars/Muneco"
         _Guantes("Guantes", Color) = (0.1, 0.1, 0.1, 1)
         _Borde("Filo de luz", Color) = (0, 0, 0, 1)
         _Jugador("Color del jugador", Color) = (1, 1, 1, 1)
+        _Escuadra("Filo de la escuadra", Color) = (0, 0, 0, 0)
         _Sombra("En sombra", Range(0, 1)) = 0
         _Aparece("Protegido", Range(0, 1)) = 0
     }
@@ -31,7 +32,7 @@ Shader "LightWars/Muneco"
             TEXTURE2D(_Camuflaje); SAMPLER(sampler_Camuflaje);
             TEXTURE2D(_Colores); SAMPLER(sampler_Colores);
             CBUFFER_START(UnityPerMaterial)
-            half4 _Tela, _Clara, _Oscura, _Chaleco, _Correaje, _Guantes, _Borde, _Jugador;
+            half4 _Tela, _Clara, _Oscura, _Chaleco, _Correaje, _Guantes, _Borde, _Jugador, _Escuadra;
             half _Sombra, _Aparece;
             CBUFFER_END
 
@@ -117,6 +118,10 @@ Shader "LightWars/Muneco"
                 total += lerp(half3(0.05, 0.05, 0.05), color, metal) * sol * destello;
                 total += (_Borde.rgb * 0.35 + _MapaCielo.rgb * 0.35) * roce * libre * (0.4 + 0.6 * saturate(n.y + 0.5));
                 total = Revelar(total) + color * propia * 1.3;
+
+                // Por escuadras, el contorno entero va de su color, también a la sombra: se sabe de qué lado es sin fijarse en la ropa.
+                half filo = smoothstep(0.52, 1.0, 1.0 - nv) * _Escuadra.a;
+                total = lerp(total, _Escuadra.rgb, filo * 0.85);
 
                 // Quien acaba de aparecer late con un brillo claro: todavía no se le puede herir.
                 total += _Aparece * (0.25 + 0.75 * roce) * (0.55 + 0.45 * sin(_Time.y * 14.0)) * half3(0.5, 0.75, 1.0);

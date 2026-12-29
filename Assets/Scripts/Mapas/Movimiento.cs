@@ -7,16 +7,20 @@ namespace LightWars.Mapas
     public struct Movimiento
     {
         public const int Bytes = 16;
+        /// <summary>Dos escuadras de cinco.</summary>
+        const int Puestos = 10;
 
         // Centímetros en 16 bits: hasta 327 metros del centro del mapa.
         const float PorMetro = 100f;
         const float PorGrado = 100f;
 
-        /// <summary>Sitio de inicio en la sala, de 0 a 5. Dice de quién es el movimiento.</summary>
+        /// <summary>Sitio de inicio en la sala, de 0 a 9. Dice de quién es el movimiento.</summary>
         public byte puesto;
         public bool recargando;
         public bool agachado;
         public bool enElAire;
+        /// <summary>Con el ojo en la mira.</summary>
+        public bool apuntando;
         public Vector3 posicion;
         /// <summary>Hacia dónde mira, en grados: girar a los lados y levantar la vista.</summary>
         public float giro;
@@ -30,7 +34,7 @@ namespace LightWars.Mapas
         public readonly void Escribir(byte[] destino)
         {
             destino[0] = puesto;
-            destino[1] = (byte)((recargando ? 1 : 0) | (agachado ? 2 : 0) | (enElAire ? 4 : 0));
+            destino[1] = (byte)((recargando ? 1 : 0) | (agachado ? 2 : 0) | (enElAire ? 4 : 0) | (apuntando ? 8 : 0));
             Poner(destino, 2, Entero(posicion.x * PorMetro));
             Poner(destino, 4, Entero(posicion.y * PorMetro));
             Poner(destino, 6, Entero(posicion.z * PorMetro));
@@ -45,7 +49,7 @@ namespace LightWars.Mapas
         public static bool Leer(ReadOnlySpan<byte> origen, out Movimiento leido)
         {
             leido = default;
-            if (origen.Length != Bytes || origen[0] > 5)
+            if (origen.Length != Bytes || origen[0] >= Puestos)
                 return false;
             leido = new Movimiento
             {
@@ -53,6 +57,7 @@ namespace LightWars.Mapas
                 recargando = (origen[1] & 1) != 0,
                 agachado = (origen[1] & 2) != 0,
                 enElAire = (origen[1] & 4) != 0,
+                apuntando = (origen[1] & 8) != 0,
                 posicion = new Vector3(Corto(origen, 2), Corto(origen, 4), Corto(origen, 6)) / PorMetro,
                 giro = Corto(origen, 8) / PorGrado,
                 altura = Corto(origen, 10) / PorGrado,

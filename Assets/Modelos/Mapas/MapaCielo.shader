@@ -13,7 +13,7 @@ Shader "LightWars/MapaCielo"
             HLSLPROGRAM
             #pragma vertex Vertice
             #pragma fragment Punto
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Mapa.hlsl"
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
@@ -32,7 +32,7 @@ Shader "LightWars/MapaCielo"
                 return s;
             }
 
-            half4 Punto(Salida s) : SV_Target { return half4(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, s.uv).rgb, 1); }
+            half4 Punto(Salida s) : SV_Target { return half4(Avivar(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, s.uv).rgb), 1); }
             ENDHLSL
         }
     }

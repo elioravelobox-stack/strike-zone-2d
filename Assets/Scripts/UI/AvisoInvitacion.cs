@@ -9,7 +9,7 @@ using static LightWars.UI.ConstructorUI;
 
 namespace LightWars.UI
 {
-    /// <summary>Tarjeta que baja cuando un amigo te invita a su sala, con los botones para entrar o dejarlo pasar.</summary>
+    /// <summary>Tarjeta que baja cuando alguien te invita a su sala, con los botones para entrar o dejarlo pasar.</summary>
     public sealed class AvisoInvitacion : MonoBehaviour
     {
         // Las que ya se contestaron no vuelven a salir.
@@ -19,7 +19,7 @@ namespace LightWars.UI
         Func<string, SalaAmigo, Task> entrar;
         string vista;
 
-        /// <param name="entrar">Recibe el nombre del amigo y su sala.</param>
+        /// <param name="entrar">Recibe el nombre de quien invita y su sala.</param>
         public void Construir(Transform padre, ConstructorUI ui, Func<string, SalaAmigo, Task> entrar)
         {
             (this.ui, this.entrar) = (ui, entrar);
@@ -27,7 +27,7 @@ namespace LightWars.UI
             var rect = (RectTransform)objeto.transform;
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 1f);
             rect.anchoredPosition = new Vector2(0f, -150f);
-            rect.sizeDelta = new Vector2(1100f, 130f);
+            rect.sizeDelta = new Vector2(1320f, 130f);
             marco = objeto.transform;
             objeto.SetActive(false);
         }
@@ -45,13 +45,14 @@ namespace LightWars.UI
             if (invitacion == null)
                 return;
 
-            var amigo = Array.Find(amistades, a => a.jugador_id == invitacion.amigo_id)?.gamertag ?? "Un amigo";
-            var fondo = ui.Fila(marco, $"{amigo} te invita a jugar",
-                CatalogoMapas.NombreDeSala(invitacion.mapa), Conectado,
+            var quien = invitacion.gamertag;
+            var esAmigo = Array.Exists(amistades, a => a.Aceptada && a.jugador_id == invitacion.amigo_id);
+            var fondo = ui.Fila(marco, $"{quien} te invita a jugar",
+                CatalogoMapas.NombreDeSala(invitacion.mapa, invitacion.modo) + (esAmigo ? "" : "  ·  No está en tus amigos"), Conectado,
                 ("Entrar", Acento, () =>
                 {
                     Contestar(invitacion);
-                    return entrar(amigo, invitacion);
+                    return entrar(quien, invitacion);
                 }),
                 ("Ahora no", Secundario, () =>
                 {

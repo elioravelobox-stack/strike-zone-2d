@@ -9,3 +9,5 @@ Recargas:
   https://opengameart.org/content/gun-reload-sounds            (SpringySpringo)
   https://opengameart.org/content/handgun-reload-sound-effect  (zer0_sol)
   https://opengameart.org/content/shotgun-reload-sound-effects
+
+Pasos (paso_*.wav): hechos desde cero, sin grabaciones, con Herramientas/pasos.js.

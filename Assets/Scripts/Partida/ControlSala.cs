@@ -41,7 +41,7 @@ namespace LightWars.Partida
         public Task CrearAsync(string color) => EntrarAsync(() => backend.Salas.CrearAsync(color));
         public Task UnirseAsync(string salaId, string color) => EntrarAsync(() => backend.Salas.UnirseAsync(salaId, color));
 
-        public Task CrearEnMapaAsync(string mapa) => EntrarAsync(() => backend.Salas.CrearEnMapaAsync(mapa));
+        public Task CrearEnMapaAsync(string mapa, bool porEscuadras) => EntrarAsync(() => backend.Salas.CrearEnMapaAsync(mapa, porEscuadras));
         public Task UnirseEnMapaAsync(string salaId) => EntrarAsync(() => backend.Salas.UnirseEnMapaAsync(salaId));
 
         async Task EntrarAsync(Func<Task<EstadoSala>> peticion)
@@ -61,6 +61,8 @@ namespace LightWars.Partida
         }
 
         public Task ElegirMapaAsync(string mapa) => AplicarAsync(() => backend.Salas.ElegirMapaAsync(mapa));
+        public Task ElegirModoAsync(bool porEscuadras) => AplicarAsync(() => backend.Salas.ElegirModoAsync(porEscuadras));
+        public Task CambiarEscuadraAsync() => AplicarAsync(backend.Salas.CambiarEscuadraAsync);
         public Task EmpezarAsync() => AplicarAsync(backend.Salas.EmpezarAsync);
         public Task RevanchaAsync() => AplicarAsync(backend.Salas.RevanchaAsync);
         public Task ImpactarAsync(string victimaId, int impactos) =>

@@ -27,10 +27,13 @@ namespace LightWars.EditorTools
         const int CarasPorPieza = 40;
         const int LadoDeColores = 1024;
 
-        static readonly (string clip, string nombre, float x, float z)[] Pasos =
+        // Despacio y de lado o hacia atrás no hay paso propio: es el de correr, más lento.
+        static readonly (string clip, string nombre, float x, float z, float ritmo)[] Pasos =
         {
-            ("Idle_Gun_Pointing", "quieto", 0f, 0f), ("Run", "adelante", 0f, 1f), ("Run_Back", "atras", 0f, -1f),
-            ("Run_Left", "izquierda", -1f, 0f), ("Run_Right", "derecha", 1f, 0f)
+            ("Idle_Gun_Pointing", "quieto", 0f, 0f, 1f), ("Walk", "andar", 0f, 0.45f, 1.15f), ("Run", "adelante", 0f, 1f, 1f),
+            ("Run_Back", "atras", 0f, -0.45f, 0.62f), ("Run_Back", "atras", 0f, -1f, 1f),
+            ("Run_Left", "izquierda", -0.45f, 0f, 0.62f), ("Run_Left", "izquierda", -1f, 0f, 1f),
+            ("Run_Right", "derecha", 0.45f, 0f, 0.62f), ("Run_Right", "derecha", 1f, 0f, 1f)
         };
 
         [MenuItem("LightWars/Preparar muñecos")]
@@ -38,7 +41,7 @@ namespace LightWars.EditorTools
         {
             Directory.CreateDirectory(Destino);
             Camuflaje();
-            var control = Animaciones();
+            var control = PrepararAnimaciones();
             var elegidos = Environment.GetEnvironmentVariable("OPS")?.Split(',');
             foreach (var operador in Operadores.Todos.Where(o => elegidos == null || elegidos.Contains(o.clave)))
                 Armar(operador, control);
@@ -49,19 +52,38 @@ namespace LightWars.EditorTools
 
         static bool EsDedo(string hueso) => new[] { "Index", "Middle", "Ring", "Pinky", "Thumb" }.Any(hueso.Contains);
 
-        static RuntimeAnimatorController Animaciones()
+        [MenuItem("LightWars/Preparar animaciones")]
+        public static RuntimeAnimatorController PrepararAnimaciones()
         {
             var clips = AssetDatabase.LoadAllAssetsAtPath(Modelo).OfType<AnimationClip>().ToArray();
             var ruta = Destino + "muneco.controller";
-            AssetDatabase.DeleteAsset(ruta);
-            var control = AnimatorController.CreateAnimatorControllerAtPath(ruta);
-            control.AddParameter("x", AnimatorControllerParameterType.Float);
-            control.AddParameter("z", AnimatorControllerParameterType.Float);
+            // Los personajes ya hechos lo buscan por su ficha: se vacía en vez de borrarlo.
+            var control = AssetDatabase.LoadAssetAtPath<AnimatorController>(ruta);
+            if (control == null)
+                control = AnimatorController.CreateAnimatorControllerAtPath(ruta);
+            else
+            {
+                while (control.layers.Length > 0)
+                    control.RemoveLayer(0);
+                while (control.parameters.Length > 0)
+                    control.RemoveParameter(0);
+                foreach (var resto in AssetDatabase.LoadAllAssetsAtPath(ruta).Where(r => r != control))
+                    Object.DestroyImmediate(resto, true);
+                control.AddLayer("Base Layer");
+            }
+            foreach (var valor in new[] { "x", "z", "ritmo" })
+                control.AddParameter(new AnimatorControllerParameter { name = valor, type = AnimatorControllerParameterType.Float, defaultFloat = valor == "ritmo" ? 1f : 0f });
             var andar = control.CreateBlendTreeInController("andar", out var mezcla);
             mezcla.blendType = BlendTreeType.FreeformDirectional2D;
             (mezcla.blendParameter, mezcla.blendParameterY) = ("x", "z");
-            foreach (var (origen, nombre, x, z) in Pasos)
-                mezcla.AddChild(Copiar(clips.First(c => c.name.EndsWith("|" + origen)), nombre, true), new Vector2(x, z));
+            (andar.speedParameter, andar.speedParameterActive) = ("ritmo", true);
+            var copias = Pasos.GroupBy(p => p.nombre).ToDictionary(g => g.Key, g => Copiar(clips.First(c => c.name.EndsWith("|" + g.First().clip)), g.Key, true));
+            foreach (var paso in Pasos)
+                mezcla.AddChild(copias[paso.nombre], new Vector2(paso.x, paso.z));
+            var ramas = mezcla.children;
+            for (var i = 0; i < ramas.Length; i++)
+                ramas[i].timeScale = Pasos[i].ritmo;
+            mezcla.children = ramas;
             control.layers[0].stateMachine.defaultState = andar;
             var caer = control.layers[0].stateMachine.AddState("caer");
             caer.motion = Copiar(clips.First(c => c.name.EndsWith("|Death")), "caer", false);

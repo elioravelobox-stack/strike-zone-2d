@@ -91,11 +91,125 @@ namespace LightWars.EditorTools
             destello.GetComponent<MeshRenderer>().sharedMaterial = fuego;
             destello.SetActive(false);
 
+            PonerVisor(raiz.transform, piezas, clave == "uzi" ? 0.02f : 0.06f);
+
             Debug.Log($"ARMA {clave} caja {Medir(piezas).min:F3} a {Medir(piezas).max:F3} boca {Boca(piezas):F3} " +
                 $"piezas {string.Join(",", piezas.Select(p => p.name))} " +
                 $"triángulos {piezas.Sum(p => p.GetComponent<MeshFilter>().sharedMesh.triangles.Length) / 3}");
             PrefabUtility.SaveAsPrefabAsset(raiz, Destino + clave + ".prefab");
             Object.DestroyImmediate(raiz);
+        }
+
+        // --- Visor de punto rojo ------------------------------------------------------
+
+        // Medidas por dentro del marco, en metros.
+        const float MedioAnchoVisor = 0.026f;
+        const float MedioAltoVisor = 0.0205f;
+        const float GruesoVisor = 0.003f;
+        const float FondoVisor = 0.026f;
+
+        /// <summary>El mismo en todas las armas, encima del cajón y por encima de sus miras de hierro.</summary>
+        static void PonerVisor(Transform raiz, MeshRenderer[] piezas, float lugar)
+        {
+            var choques = piezas.Select(p => p.gameObject.AddComponent<MeshCollider>()).ToArray();
+            Physics.SyncTransforms();
+            float Techo(float z) => new[] { -0.008f, 0f, 0.008f }.Max(x =>
+                Physics.Raycast(new Vector3(x, 1f, z), Vector3.down, out var toque, 2f) ? toque.point.y : -1f);
+            var apoyo = Mathf.Max(Techo(lugar - 0.01f), Techo(lugar), Techo(lugar + 0.01f));
+            var estorba = -1f;
+            for (var z = lugar - 0.18f; z < Boca(piezas).z - 0.01f; z += 0.004f)
+                estorba = Mathf.Max(estorba, Techo(z));
+            foreach (var choque in choques)
+                Object.DestroyImmediate(choque);
+
+            var centro = Mathf.Max(apoyo + MedioAltoVisor + GruesoVisor + 0.006f, estorba + MedioAltoVisor * 0.75f);
+            var visor = new GameObject("Visor").transform;
+            visor.SetParent(raiz, false);
+            visor.localPosition = new Vector3(0f, centro, lugar);
+            Pieza(visor, "Marco", MallaDelMarco(), MaterialVisor("visor", false));
+            // La base, desde el arma hasta el marco.
+            var alto = centro - MedioAltoVisor - GruesoVisor - apoyo + 0.004f;
+            var pie = Pieza(visor, "Pie", Resources.GetBuiltinResource<Mesh>("Cube.fbx"), MaterialVisor("visor", false));
+            pie.localPosition = new Vector3(0f, -MedioAltoVisor - GruesoVisor - alto / 2f + 0.001f, 0f);
+            pie.localScale = new Vector3(0.024f, alto, 0.05f);
+            var lente = Pieza(visor, "Lente", Resources.GetBuiltinResource<Mesh>("Quad.fbx"), MaterialVisor("visor_lente", true));
+            lente.localScale = new Vector3(MedioAnchoVisor * 2f, MedioAltoVisor * 2f, 1f);
+            Debug.Log($"VISOR {raiz.name} apoyo {apoyo:F3} estorba {estorba:F3} centro {centro:F3}");
+        }
+
+        static Transform Pieza(Transform padre, string nombre, Mesh malla, Material material)
+        {
+            var pieza = new GameObject(nombre, typeof(MeshFilter), typeof(MeshRenderer));
+            pieza.transform.SetParent(padre, false);
+            pieza.GetComponent<MeshFilter>().sharedMesh = malla;
+            var pintor = pieza.GetComponent<MeshRenderer>();
+            (pintor.sharedMaterial, pintor.shadowCastingMode) = (material, ShadowCastingMode.Off);
+            return pieza.transform;
+        }
+
+        // Un aro rectangular de esquinas redondeadas: por fuera, por dentro y los dos cantos.
+        static Mesh MallaDelMarco()
+        {
+            const int PorEsquina = 5;
+            const float Redondo = 0.007f;
+            var borde = new List<Vector2>();
+            for (var e = 0; e < 4; e++)
+            for (var i = 0; i < PorEsquina; i++)
+            {
+                var a = (e + i / (PorEsquina - 1f)) * Mathf.PI / 2f;
+                var esquina = new Vector2(e is 0 or 3 ? 1f : -1f, e < 2 ? 1f : -1f);
+                borde.Add(Vector2.Scale(esquina, new Vector2(MedioAnchoVisor - Redondo, MedioAltoVisor - Redondo))
+                    + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * Redondo);
+            }
+            var (puntos, triangulos) = (new List<Vector3>(), new List<int>());
+            void Cara(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+            {
+                var n = puntos.Count;
+                puntos.AddRange(new[] { a, b, c, d });
+                triangulos.AddRange(new[] { n, n + 2, n + 1, n, n + 3, n + 2 });
+            }
+            for (var i = 0; i < borde.Count; i++)
+            {
+                var (p, q) = (borde[i], borde[(i + 1) % borde.Count]);
+                Vector2 Fuera(Vector2 v) => v + v.normalized * (GruesoVisor * 1.25f);
+                Vector3 En(Vector2 v, float z) => new(v.x, v.y, z);
+                const float D = FondoVisor / 2f;
+                Cara(En(Fuera(p), -D), En(Fuera(p), D), En(Fuera(q), D), En(Fuera(q), -D));
+                Cara(En(p, D), En(p, -D), En(q, -D), En(q, D));
+                Cara(En(p, -D), En(Fuera(p), -D), En(Fuera(q), -D), En(q, -D));
+                Cara(En(Fuera(p), D), En(p, D), En(q, D), En(Fuera(q), D));
+            }
+            var malla = new Mesh { name = "visor" };
+            malla.SetVertices(puntos);
+            malla.SetTriangles(triangulos, 0);
+            malla.RecalculateNormals();
+            malla.RecalculateBounds();
+            const string ruta = Origen + "visor.asset";
+            var guardada = AssetDatabase.LoadAssetAtPath<Mesh>(ruta);
+            if (guardada == null)
+            {
+                AssetDatabase.CreateAsset(malla, ruta);
+                return malla;
+            }
+            EditorUtility.CopySerialized(malla, guardada);
+            return guardada;
+        }
+
+        static Material MaterialVisor(string nombre, bool cristal)
+        {
+            var material = cristal ? new Material(MaterialFuego()) : new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            if (cristal)
+            {
+                // Suma un reflejo azulado muy leve.
+                material.SetTexture("_BaseMap", null);
+                material.SetColor("_BaseColor", new Color(0.03f, 0.055f, 0.075f));
+                return Guardar(material, nombre);
+            }
+            material.SetColor("_BaseColor", new Color(0.03f, 0.032f, 0.036f));
+            material.SetFloat("_Metallic", 0f);
+            material.SetFloat("_Smoothness", 0.35f);
+            material.SetFloat("_Cull", (float)CullMode.Off);
+            return Guardar(material, nombre);
         }
 
         // Deja la pieza dentro de un nodo sin giro ni escala, para moverla en las direcciones del arma.

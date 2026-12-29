@@ -3,7 +3,10 @@ using UnityEngine;
 
 namespace LightWars.Mapas
 {
-    /// <summary>Otro jugador dentro del mapa: se mueve con lo que llega por la red y recibe los disparos.</summary>
+    /// <summary>
+    /// Otro jugador dentro del mapa: se mueve con lo que llega por la red y recibe los disparos. Si es de la misma escuadra, las balas
+    /// lo atraviesan.
+    /// </summary>
     public sealed class Rival : MonoBehaviour
     {
         const float SegundosProtegido = 2f;
@@ -16,6 +19,7 @@ namespace LightWars.Mapas
         DatosArma arma;
         DatosCamuflaje camuflaje;
         Color color;
+        Color escuadra;
         Transform inicio;
         Muneco muneco;
         CapsuleCollider cuerpo;
@@ -28,8 +32,14 @@ namespace LightWars.Mapas
 
         public string Id { get; private set; }
         public Color Color => color;
+        public bool Companero { get; private set; }
+        /// <summary>Un punto algo por encima de la cabeza.</summary>
+        public Vector3 SobreLaCabeza => transform.position + Vector3.up * (agachado ? 1.65f : 2.2f);
         public bool Vivo { get; private set; } = true;
         public bool Protegido => Time.time < finProteccion;
+        /// <summary>Cuándo y dónde disparó por última vez: disparar lo delata en el plano de los demás.</summary>
+        public float UltimoDisparo { get; private set; } = float.MinValue;
+        public Vector3 LugarDelDisparo { get; private set; }
 
         /// <param name="caidas">Vidas que ya perdió, si se entra con la partida empezada.</param>
         public static Rival Crear(string id, string personaje, DatosArma arma, DatosCamuflaje camuflaje, Color color, Transform inicio, int caidas,
@@ -44,6 +54,16 @@ namespace LightWars.Mapas
             rival.transform.SetPositionAndRotation(inicio.position, inicio.rotation);
             rival.Aparecer();
             return rival;
+        }
+
+        /// <summary>Solo en las partidas por escuadras.</summary>
+        public void DeEscuadra(Color color, bool companero)
+        {
+            escuadra = color;
+            Companero = companero;
+            muneco.DeEscuadra(color);
+            // Ni tapa los disparos de los suyos ni les cierra el paso.
+            cuerpo.enabled = !companero;
         }
 
         public void Recibir(Movimiento m)
@@ -65,8 +85,13 @@ namespace LightWars.Mapas
             Caer(vivo);
         }
 
+        /// <summary>Le dio una bala.</summary>
+        public void Herir() => muneco.Herir();
+
         void Caer(bool vuelve)
         {
+            // Al volver a su sitio ya no está donde disparó.
+            UltimoDisparo = float.MinValue;
             muneco.transform.SetParent(null, true);
             muneco.Caer();
             if (vuelve)
@@ -92,6 +117,7 @@ namespace LightWars.Mapas
             Agacharse(false);
             muneco = Muneco.Crear(personaje, arma, camuflaje, color, false);
             muneco.transform.SetParent(transform, false);
+            muneco.DeEscuadra(escuadra);
         }
 
         void Update()
@@ -117,7 +143,7 @@ namespace LightWars.Mapas
             altura = visto.altura;
             transform.SetPositionAndRotation(visto.posicion, Quaternion.Euler(0f, visto.giro, 0f));
             muneco.Mover(velocidad, altura);
-            muneco.Postura(visto.agachado, visto.enElAire);
+            muneco.Postura(visto.agachado, visto.enElAire, visto.apuntando);
             if (visto.agachado != agachado)
                 Agacharse(visto.agachado);
             if (visto.recargando)
@@ -125,6 +151,7 @@ namespace LightWars.Mapas
             if (visto.disparos == disparos)
                 return;
             disparos = visto.disparos;
+            (UltimoDisparo, LugarDelDisparo) = (Time.time, visto.posicion);
             muneco.Disparar();
             Trazar(Quaternion.Euler(-altura, visto.giro, 0f) * Vector3.forward);
         }

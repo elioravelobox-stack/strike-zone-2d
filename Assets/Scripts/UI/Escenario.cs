@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using LightWars.Combate;
 using UnityEngine;
 using UnityEngine.UI;
@@ -71,6 +72,7 @@ namespace LightWars.UI
         RawImage camiseta;
         RawImage arma;
         Text rotulo;
+        readonly List<RectTransform> delante = new();
         float fase;
 
         /// <summary>Queda apoyado en el centro del borde de abajo de su padre.</summary>
@@ -119,8 +121,17 @@ namespace LightWars.UI
             sombra.effectDistance = new Vector2(3f, -3f);
         }
 
+        /// <summary>A un lado o al otro, con su nombre.</summary>
+        /// <param name="x">Desde el centro de su padre.</param>
+        public void Mover(float x)
+        {
+            foreach (var rect in delante.Append((RectTransform)transform))
+                rect.anchoredPosition = new Vector2(x, rect.anchoredPosition.y);
+        }
+
         void Delante(RectTransform rect, float altura, Vector2 tamano)
         {
+            delante.Add(rect);
             rect.SetParent(transform.parent, false);
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0f);
             rect.anchoredPosition = new Vector2(((RectTransform)transform).anchoredPosition.x, altura);

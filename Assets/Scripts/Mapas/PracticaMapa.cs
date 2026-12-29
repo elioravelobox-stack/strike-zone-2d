@@ -14,6 +14,9 @@ namespace LightWars.Mapas
         const int Paseantes = 3;
         const float SegundosEntrePasos = 0.1f;
         const float Velocidad = 2.6f;
+        // Cada tantos pasos, un tiro.
+        const int PasosEntreTiros = 3;
+        const int TirosComoMucho = 4;
 
         sealed class Paseante
         {
@@ -26,6 +29,9 @@ namespace LightWars.Mapas
             public bool agachado;
             public int vida = 100;
             public int caidas;
+            /// <summary>Los tiros que le quedan por dar en esta parada, y los que lleva en total.</summary>
+            public int rafaga;
+            public byte disparos;
         }
 
         readonly List<Paseante> paseantes = new();
@@ -116,6 +122,8 @@ namespace LightWars.Mapas
                 p.ruta = rejilla.Ruta(p.lugar, rejilla.LugarLibre());
                 p.parado = Random.Range(0.5f, 2.5f);
                 p.agachado = Random.value < 0.4f;
+                // No hacen daño: disparan para oírlos y para que se les vea en el plano.
+                p.rafaga = Random.Range(0, TirosComoMucho + 1) * PasosEntreTiros;
             }
             else if (p.parado <= 0f)
             {
@@ -126,9 +134,11 @@ namespace LightWars.Mapas
                 if (p.lugar == p.ruta[0])
                     p.ruta.RemoveAt(0);
             }
+            if (p.parado > 0f && p.rafaga > 0 && --p.rafaga % PasosEntreTiros == 0)
+                p.disparos++;
             p.rival.Recibir(new Movimiento
             {
-                puesto = (byte)puesto, posicion = p.lugar, giro = p.giro, agachado = p.agachado, reapariciones = (byte)p.caidas,
+                puesto = (byte)puesto, posicion = p.lugar, giro = p.giro, agachado = p.agachado, reapariciones = (byte)p.caidas, disparos = p.disparos,
                 reloj = (ushort)((long)(Time.realtimeSinceStartupAsDouble * 1000.0) & 0xFFFF)
             });
         }
@@ -165,6 +175,40 @@ namespace LightWars.Mapas
             return Centro(i);
         }
 
+        /// <summary>Un sitio y los libres más cercanos a los que se llega andando desde él, sin que nadie quede encima de otro.</summary>
+        public List<Vector3> Alrededor(Vector3 centro, int cuantos)
+        {
+            const float separacion = 1.9f;
+            var lugares = new List<Vector3> { centro };
+            var visto = new bool[libre.Length];
+            var cola = new Queue<int>();
+            cola.Enqueue(Cuadro(centro));
+            visto[Cuadro(centro)] = true;
+            while (cola.Count > 0 && lugares.Count < cuantos)
+            {
+                var i = cola.Dequeue();
+                if (lugares.TrueForAll(l => (l - Centro(i)).magnitude >= separacion))
+                    lugares.Add(Centro(i));
+                foreach (var j in Vecinos(i))
+                {
+                    if (visto[j] || !libre[j])
+                        continue;
+                    visto[j] = true;
+                    cola.Enqueue(j);
+                }
+            }
+            return lugares;
+        }
+
+        static IEnumerable<int> Vecinos(int i)
+        {
+            foreach (var (x, paso) in new[] { (1, 1), (-1, -1), (0, Lado), (0, -Lado) })
+            {
+                if (i + paso >= 0 && i + paso < Lado * Lado && i % Lado + x is >= 0 and < Lado)
+                    yield return i + paso;
+            }
+        }
+
         /// <summary>Camino más corto, o vacío si no se puede llegar.</summary>
         public List<Vector3> Ruta(Vector3 desde, Vector3 hasta)
         {
@@ -178,10 +222,9 @@ namespace LightWars.Mapas
             while (cola.Count > 0 && siguiente[inicio] < 0)
             {
                 var i = cola.Dequeue();
-                foreach (var (x, paso) in new[] { (1, 1), (-1, -1), (0, Lado), (0, -Lado) })
+                foreach (var j in Vecinos(i))
                 {
-                    var j = i + paso;
-                    if (j < 0 || j >= libre.Length || i % Lado + x is < 0 or >= Lado || siguiente[j] >= 0 || !libre[j] && j != inicio)
+                    if (siguiente[j] >= 0 || !libre[j] && j != inicio)
                         continue;
                     siguiente[j] = i;
                     cola.Enqueue(j);

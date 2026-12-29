@@ -32,6 +32,7 @@ namespace LightWars.Combate
         readonly Transform cargador;
         readonly Transform corredera;
         readonly Transform fogonazo;
+        readonly Transform visor;
         // Por dónde se agarra el cargador.
         readonly Vector3 asa;
 
@@ -42,18 +43,24 @@ namespace LightWars.Combate
             cargador = modelo.Find("Cargador");
             corredera = modelo.Find("Corredera");
             fogonazo = modelo.Find("Fogonazo");
+            visor = modelo.Find("Visor");
             if (cargador != null)
                 asa = Asa(modelo);
             if (camuflaje != null)
                 Camuflar(modelo, camuflaje);
         }
 
-        // El fogonazo se libra por estar apagado.
-        static void Camuflar(Transform modelo, DatosCamuflaje camuflaje)
+        /// <summary>El centro del cristal por el que se apunta, medido desde el arma.</summary>
+        public Vector3 Visor => visor.localPosition;
+
+        // El fogonazo se libra por estar apagado, y el visor es igual en todas.
+        void Camuflar(Transform modelo, DatosCamuflaje camuflaje)
         {
             var bloque = new MaterialPropertyBlock();
             foreach (var pieza in modelo.GetComponentsInChildren<MeshRenderer>())
             {
+                if (pieza.transform.IsChildOf(visor))
+                    continue;
                 pieza.sharedMaterials = pieza.sharedMaterials.Select(m => Camuflado(m, camuflaje)).ToArray();
                 // Con las piezas en su sitio, para que el dibujo siga de una a otra y se mueva con ellas.
                 bloque.SetMatrix(AlArma, modelo.worldToLocalMatrix * pieza.transform.localToWorldMatrix);

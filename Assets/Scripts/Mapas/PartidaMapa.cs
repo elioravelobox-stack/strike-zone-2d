@@ -93,10 +93,11 @@ namespace LightWars.Mapas
         async Task EntrarAsync(DatosMapa datos, int ronda)
         {
             var yo = sala.Yo;
+            var porEscuadras = sala.Sala.PorEscuadras;
             puesto = yo.puesto;
             caidas = VidasAlEmpezar - yo.vidas;
             var listo = await JugadorMapa.EntrarAsync(datos, puesto, CatalogoPersonajes.Buscar(yo.personaje), CatalogoArmas.Buscar(yo.arma),
-                CatalogoCamuflajes.Buscar(yo.camuflaje), ColorRopa.Buscar(yo.color).Muestra);
+                CatalogoCamuflajes.Buscar(yo.camuflaje), ColorRopa.Buscar(yo.color).Muestra, porEscuadras);
             // Mientras cargaba, la partida pudo terminar.
             if (this == null || rondaAbierta != ronda || sala.Yo == null)
             {
@@ -107,10 +108,20 @@ namespace LightWars.Mapas
             jugador = listo;
             jugador.AlImpactar += rival => impactosPorEnviar[rival.Id] = impactosPorEnviar.GetValueOrDefault(rival.Id) + 1;
             var plano = hud.PonerPlano(jugador, ColorRopa.Buscar(yo.color).Muestra);
+            NombresEscuadra nombres = null;
+            if (porEscuadras)
+            {
+                jugador.DeEscuadra(Escuadra.Buscar(yo.equipo).Color);
+                nombres = hud.PonerNombres(jugador);
+            }
             foreach (var otro in sala.Sala.jugadores.Where(j => j.id != sala.YoId && j.Vivo))
             {
                 var rival = rivales[otro.puesto] = Rival.Crear(otro.id, CatalogoPersonajes.Buscar(otro.personaje).Clave, CatalogoArmas.Buscar(otro.arma),
-                    CatalogoCamuflajes.Buscar(otro.camuflaje), ColorRopa.Buscar(otro.color).Muestra, jugador.Mapa.Inicio(otro.puesto), VidasAlEmpezar - otro.vidas, jugador.Balas);
+                    CatalogoCamuflajes.Buscar(otro.camuflaje), ColorRopa.Buscar(otro.color).Muestra, jugador.Mapa.Inicio(otro.puesto, porEscuadras), VidasAlEmpezar - otro.vidas, jugador.Balas);
+                if (porEscuadras)
+                    rival.DeEscuadra(Escuadra.Buscar(otro.equipo).Color, otro.EsCompanero(yo));
+                if (rival.Companero)
+                    nombres.Anadir(rival, otro.gamertag, Escuadra.Buscar(otro.equipo).Color);
                 if (plano != null)
                     plano.Anadir(rival);
             }

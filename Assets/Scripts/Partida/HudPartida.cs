@@ -63,6 +63,9 @@ namespace LightWars.Partida
             return Mapas.MiniMapa.Crear(zona, sitio, jugador, color);
         }
 
+        /// <summary>Los nombres de los compañeros de escuadra, sobre sus cabezas.</summary>
+        public Mapas.NombresEscuadra PonerNombres(Mapas.JugadorMapa jugador) => Mapas.NombresEscuadra.Crear(zona, jugador);
+
         /// <summary>Quien practica solo no pierde vida ni tiene contra quién contarse.</summary>
         public void MostrarPractica()
         {
@@ -90,9 +93,10 @@ namespace LightWars.Partida
                 if (baja.id <= ultimaBaja)
                     continue;
                 ultimaBaja = baja.id;
+                string Nombre(string gamertag) => Escuadra.Pintar(gamertag, Array.Find(sala.jugadores, j => j.gamertag == gamertag));
                 Avisar(string.IsNullOrEmpty(baja.asesino)
                     ? $"{baja.victima} abandonó"
-                    : $"{baja.asesino} eliminó a {baja.victima}");
+                    : $"{Nombre(baja.asesino)} eliminó a {Nombre(baja.victima)}");
             }
 
             if (yo.vida < vidaAnterior || yo.vidas < vidasAnteriores)
@@ -101,7 +105,7 @@ namespace LightWars.Partida
             for (var i = 0; i < corazones.Length; i++)
                 corazones[i].color = i < yo.vidas ? new Color(1f, 0.25f, 0.22f) : new Color(0f, 0f, 0f, 0.5f);
 
-            textoVivos.text = $"En pie: {sala.Vivos}";
+            textoVivos.text = sala.PorEscuadras ? EnPie(sala) : $"En pie: {sala.Vivos}";
             textoVida.text = $"Vida {yo.vida}";
             barraVida.rectTransform.anchorMax = new Vector2(yo.vida / 100f, 1f);
             barraVida.color = yo.vida > 30 ? ConstructorUI.Conectado : Color.red;
@@ -116,14 +120,18 @@ namespace LightWars.Partida
                 cartel.text = problema;
         }
 
+        // Cuántos quedan de cada escuadra: la azul, a la izquierda.
+        static string EnPie(EstadoSala sala) => string.Join("  -  ", Array.ConvertAll(Escuadra.Todas, e =>
+            $"<color=#{ColorUtility.ToHtmlStringRGB(e.Color)}>{Array.FindAll(sala.DeEscuadra(e.Clave), j => j.Vivo).Length}</color>"));
+
         void MostrarEspectador(EstadoSala sala, JugadorSala yo)
         {
             panelVida.SetActive(false);
             verdugo.text = "Te eliminó " + sala.QuienElimino(yo);
             var vivos = Array.FindAll(sala.jugadores, j => j.Vivo);
-            cartel.text = "Estás de espectador.\n\n"
-                          + string.Join("\n", Array.ConvertAll(vivos, j => enMapa
-                              ? $"{j.gamertag}: " + (j.vidas == 1 ? "1 vida" : $"{j.vidas} vidas") : $"{j.gamertag}: {j.vida} de vida"));
+            cartel.text = "Estás de espectador.\n\n" + (sala.PorEscuadras ? "Tu escuadra sigue jugando."
+                          : string.Join("\n", Array.ConvertAll(vivos, j => enMapa
+                              ? $"{j.gamertag}: " + (j.vidas == 1 ? "1 vida" : $"{j.vidas} vidas") : $"{j.gamertag}: {j.vida} de vida")));
         }
 
         /// <summary>Renglón en la lista de arriba a la izquierda, que se borra solo.</summary>
@@ -131,7 +139,7 @@ namespace LightWars.Partida
         {
             var fondo = Rectangulo("Aviso", new Vector2(0, 1), Vector2.zero, new Vector2(AnchoDeAviso, AltoDeAviso - 8), Oscuro);
             fondo.rectTransform.pivot = new Vector2(0, 1);
-            Rellenar(fondo.transform, mensaje, 32, TextAnchor.MiddleLeft);
+            Rellenar(fondo.transform, mensaje, 32, TextAnchor.MiddleLeft).supportRichText = true;
             avisos.Add((fondo.rectTransform, Time.time + SegundosDeAviso));
         }
 
@@ -182,8 +190,10 @@ namespace LightWars.Partida
 
             ui.BotonDeSalida(zona, "Salir", salir);
 
-            textoVivos = Rellenar(Rectangulo("EnPie", new Vector2(1, 1), new Vector2(-170, -146),
-                new Vector2(260, 66), Oscuro).transform, "", 42, TextAnchor.MiddleCenter);
+            // Al lado de las bajas de HudCombate.
+            textoVivos = Rellenar(Rectangulo("EnPie", new Vector2(0.5f, 1f), new Vector2(126, -44),
+                new Vector2(240, 60), Oscuro).transform, "", 38, TextAnchor.MiddleCenter);
+            textoVivos.supportRichText = true;
 
             var marco = enMapa
                 ? Rectangulo("Vida", new Vector2(0.5f, 0f), new Vector2(0, 60), new Vector2(420, 48), Oscuro)

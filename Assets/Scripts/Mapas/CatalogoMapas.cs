@@ -11,17 +11,20 @@ namespace LightWars.Mapas
         public string Clave { get; }
         public string Nombre { get; }
         public string Descripcion { get; }
+        /// <summary>De qué es el suelo, para el sonido de los pasos.</summary>
+        public string Suelo { get; }
 
-        public DatosMapa(string clave, string nombre, string descripcion) => (Clave, Nombre, Descripcion) = (clave, nombre, descripcion);
+        public DatosMapa(string clave, string nombre, string descripcion, string suelo) =>
+            (Clave, Nombre, Descripcion, Suelo) = (clave, nombre, descripcion, suelo);
     }
 
     public static class CatalogoMapas
     {
         public static readonly DatosMapa[] Todos =
         {
-            new("templo", "Templo en la selva", "Una pirámide con túnel, casas en ruinas y columnas entre los árboles."),
-            new("puerto", "Puerto de noche", "Un muelle entre dos barcos, con contenedores, una grúa y dos almacenes."),
-            new("desierto", "Ciudad del desierto", "Calles de arena con casas a las que se sube, un mercado y un puente entre azoteas.")
+            new("templo", "Templo en la selva", "Una pirámide con túnel, casas en ruinas y columnas entre los árboles.", "piedra"),
+            new("puerto", "Puerto de noche", "Un muelle entre dos barcos, con contenedores, una grúa y dos almacenes.", "cemento"),
+            new("desierto", "Ciudad del desierto", "Calles de arena con casas a las que se sube, un mercado y un puente entre azoteas.", "arena")
         };
 
         /// <summary>Así se llama en la app la partida con cámara.</summary>
@@ -31,7 +34,8 @@ namespace LightWars.Mapas
         public static DatosMapa Buscar(string clave) => Array.Find(Todos, m => m.Clave == clave);
 
         /// <summary>Dónde se juega en una sala, para enseñarlo. El mapa va vacío si es con cámara.</summary>
-        public static string NombreDeSala(string mapa) => string.IsNullOrEmpty(mapa) ? ModoReal : Buscar(mapa)?.Nombre ?? "Mapa nuevo";
+        public static string NombreDeSala(string mapa, string modo = null) => string.IsNullOrEmpty(mapa) ? ModoReal
+            : (Buscar(mapa)?.Nombre ?? "Mapa nuevo") + (modo == "escuadras" ? "  ·  Escuadras" : "");
     }
 
     /// <summary>Lo que se ve mientras se carga un mapa.</summary>

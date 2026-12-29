@@ -1,4 +1,4 @@
-export const MAXIMO = 7; // 6 jugadores y una reconexión a medias
+export const MAXIMO = 11; // 10 jugadores y una reconexión a medias
 
 const RUTA = /^\/sala\/([0-9a-f-]{36})\/([0-9a-f-]{36})$/;
 

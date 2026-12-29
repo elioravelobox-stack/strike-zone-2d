@@ -19,6 +19,9 @@ namespace LightWars.Mapas
         // El arma se dibuja pequeña y muy cerca del ojo: se ve igual y no se mete en las paredes.
         const float EscalaDeArma = 0.36f;
         const float SubeAlDisparar = 0.14f;
+        // Con el ojo en la mira, la vista gira más despacio y el arma sube menos: es para afinar.
+        const float GiroAlApuntar = 0.55f;
+        const float SubidaAlApuntar = 0.6f;
 
         // Lo que se apaga mientras se está en el mapa.
         readonly List<Behaviour> apagados = new();
@@ -44,17 +47,19 @@ namespace LightWars.Mapas
         public event Action<Rival> AlImpactar;
 
         /// <summary>Carga el mapa sin congelar la pantalla y deja al jugador en su sitio.</summary>
+        /// <param name="puesto">Dónde empieza: ver <see cref="Mapa.Inicio"/>.</param>
         public static async Task<JugadorMapa> EntrarAsync(DatosMapa datos, int puesto, DatosPersonaje personaje, DatosArma arma, DatosCamuflaje camuflaje,
-            Color color)
+            Color color, bool porEscuadras = false)
         {
             var telon = TelonMapa.Bajar(datos);
             JugadorMapa jugador = null;
             try
             {
+                Pasos.Suelo = datos.Suelo;
                 var carga = Resources.LoadAsync<GameObject>("Mapas/" + datos.Clave);
                 await carga;
                 jugador = new GameObject("JugadorMapa").AddComponent<JugadorMapa>();
-                jugador.Entrar(Instantiate((GameObject)carga.asset).GetComponent<Mapa>(), puesto, personaje, arma, camuflaje, color);
+                jugador.Entrar(Instantiate((GameObject)carga.asset).GetComponent<Mapa>(), puesto, porEscuadras, personaje, arma, camuflaje, color);
                 return jugador;
             }
             catch
@@ -69,7 +74,7 @@ namespace LightWars.Mapas
             }
         }
 
-        void Entrar(Mapa mapa, int puesto, DatosPersonaje personaje, DatosArma datos, DatosCamuflaje camuflaje, Color color)
+        void Entrar(Mapa mapa, int puesto, bool porEscuadras, DatosPersonaje personaje, DatosArma datos, DatosCamuflaje camuflaje, Color color)
         {
             this.mapa = mapa;
             // Las demás cámaras, luces y oídos vuelven al salir.
@@ -91,12 +96,15 @@ namespace LightWars.Mapas
             camara.nearClipPlane = 0.04f;
             camara.farClipPlane = 90f;
             camara.clearFlags = CameraClearFlags.SolidColor;
-            camara.allowMSAA = false;
+            // Los bordes suaves los pone o los quita AjusteDeNitidez.
+            camara.allowMSAA = true;
+            // Los colores ya salen terminados de cada material: guardar más precisión solo gastaría fuerza del teléfono.
+            camara.allowHDR = false;
             // La luz del mapa ya está calculada: nada proyecta sombras en vivo.
             camara.GetUniversalAdditionalCameraData().renderShadows = false;
             gameObject.AddComponent<AjusteDeNitidez>();
 
-            inicio = mapa.Inicio(puesto);
+            inicio = mapa.Inicio(puesto, porEscuadras);
             caminante = Caminante.Crear(camara);
             caminante.transform.SetParent(transform, false);
             caminante.Colocar(inicio);
@@ -112,7 +120,8 @@ namespace LightWars.Mapas
             Hud.MostrarArma(datos.Nombre);
             Hud.AlRecargar = arma.Recargar;
             mandos = MandosMapa.Crear(Hud);
-            Hud.PonerBotonesDeCuerpo(caminante.Saltar, () => caminante.Agacharse(!caminante.Agachado), () => Ver(!caminante.TerceraPersona));
+            Hud.PonerBotonesDeCuerpo(caminante.Saltar, () => caminante.Agacharse(!caminante.Agachado), () => Ver(!caminante.TerceraPersona),
+                () => caminante.Apuntando = !caminante.Apuntando);
             Ver(PlayerPrefs.GetInt(PrefTercera, 0) == 1);
         }
 
@@ -131,6 +140,12 @@ namespace LightWars.Mapas
             muneco.Visible = tercera;
             PlayerPrefs.SetInt(PrefTercera, tercera ? 1 : 0);
         }
+
+        /// <summary>El contorno de su personaje, el que se ve en tercera persona, del color de su escuadra.</summary>
+        public void DeEscuadra(Color color) => muneco.DeEscuadra(color);
+
+        /// <summary>Dónde se ve un punto del mapa, en píxeles. Con la z negativa, queda a la espalda.</summary>
+        public Vector3 EnPantalla(Vector3 punto) => camara.WorldToScreenPoint(punto);
 
         /// <summary>Lo eliminaron y le quedan vidas: vuelve a su sitio con el arma llena.</summary>
         public void Reaparecer()
@@ -159,7 +174,7 @@ namespace LightWars.Mapas
         /// <summary>Lo que ven los demás de este jugador.</summary>
         public Movimiento Estado(int puesto, int caidas) => new()
         {
-            puesto = (byte)puesto, recargando = arma.Recargando, agachado = caminante.Agachado, enElAire = caminante.EnElAire, posicion = caminante.transform.position, giro = caminante.Giro,
+            puesto = (byte)puesto, recargando = arma.Recargando, agachado = caminante.Agachado, enElAire = caminante.EnElAire, apuntando = caminante.Apuntando, posicion = caminante.transform.position, giro = caminante.Giro,
             altura = caminante.Altura, disparos = disparos, reapariciones = (byte)caidas,
             reloj = (ushort)((long)(Time.realtimeSinceStartupAsDouble * 1000.0) & 0xFFFF)
         };
@@ -174,11 +189,14 @@ namespace LightWars.Mapas
                 return;
             }
 
-            caminante.Mover(mandos.Paso, mandos.TomarGiro());
+            var giro = mandos.TomarGiro() * Mathf.Lerp(1f, GiroAlApuntar, caminante.Enfoque);
+            caminante.Mover(mandos.Paso, giro);
+            arma.Acompanar(giro, caminante.Marcha.magnitude, caminante.EnElAire, caminante.Enfoque);
             muneco.transform.SetPositionAndRotation(caminante.transform.position, caminante.transform.rotation);
             muneco.Mover(caminante.Marcha, caminante.Altura);
-            muneco.Postura(caminante.Agachado, caminante.EnElAire);
+            muneco.Postura(caminante.Agachado, caminante.EnElAire, caminante.Apuntando);
             Hud.MostrarAgachado(caminante.Agachado);
+            Hud.MostrarEnfoque(caminante.Apuntando, caminante.Enfoque);
             arma.PonerSombra(muneco.EnSombra);
             if (arma.Recargando)
                 muneco.Recargar();
@@ -192,10 +210,12 @@ namespace LightWars.Mapas
             muneco.Disparar();
             var rival = EnLaMira(out var punto, out var normal);
             balas.Trazar(caminante.TerceraPersona ? muneco.Boca : arma.Boca, punto, normal, rival != null);
-            caminante.Girar(new Vector2(UnityEngine.Random.Range(-0.5f, 0.5f), 1f) * (arma.Datos.Retroceso * SubeAlDisparar));
+            caminante.Girar(new Vector2(UnityEngine.Random.Range(-0.5f, 0.5f), 1f) * (arma.Datos.Retroceso * SubeAlDisparar * Mathf.Lerp(1f, SubidaAlApuntar, caminante.Enfoque)));
             if (rival == null)
                 return;
             Hud.MarcarImpacto();
+            if (!rival.Protegido)
+                rival.Herir();
             AlImpactar?.Invoke(rival);
         }
 

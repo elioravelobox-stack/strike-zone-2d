@@ -15,6 +15,7 @@ namespace LightWars.Combate
         static readonly Color EnLaMira = new(1f, 0.75f, 0.1f);
         static readonly Color Oscuro = new(0.03f, 0.04f, 0.05f, 0.38f);
         static readonly Color Encendido = new(1f, 0.62f, 0.1f, 0.6f);
+        static readonly Color PuntoRojo = new(1f, 0.13f, 0.08f);
 
         Font fuente;
         RectTransform zona;
@@ -26,6 +27,9 @@ namespace LightWars.Combate
         // Se puede tener más de uno de cada.
         readonly List<BotonMantener> gatillos = new();
         readonly List<Image> agacharse = new();
+        readonly List<Image> apuntar = new();
+        Image resplandor;
+        float enfoque;
         Text rival;
         Text diagnostico;
         float finMarca;
@@ -70,8 +74,14 @@ namespace LightWars.Combate
 
         /// <summary>Los botones que solo hacen falta en los mapas.</summary>
         /// <param name="vista">Pasar de primera a tercera persona.</param>
-        public void PonerBotonesDeCuerpo(Action saltar, Action agachar, Action vista)
+        /// <param name="mirar">Acercar el ojo a la mira, o dejar de hacerlo.</param>
+        public void PonerBotonesDeCuerpo(Action saltar, Action agachar, Action vista, Action mirar)
         {
+            foreach (var boton in Botones("apuntar"))
+            {
+                boton.AlPulsar = mirar;
+                apuntar.Add(boton.GetComponent<Image>());
+            }
             foreach (var boton in Botones("saltar"))
                 boton.AlPulsar = saltar;
             foreach (var boton in Botones("agachar"))
@@ -90,6 +100,15 @@ namespace LightWars.Combate
                 boton.color = agachado ? Encendido : BotonRedondo.Relleno;
         }
 
+        /// <summary>Al acercar el ojo a la mira, la cruz deja paso al punto rojo.</summary>
+        /// <param name="enfoque">De 0 a 1.</param>
+        public void MostrarEnfoque(bool apuntando, float enfoque)
+        {
+            this.enfoque = enfoque;
+            foreach (var boton in apuntar)
+                boton.color = apuntando ? Encendido : BotonRedondo.Relleno;
+        }
+
         /// <summary>Consejo para el jugador en la parte alta. "" para quitarlo.</summary>
         public void MostrarAyuda(string texto) => ayuda.text = texto;
 
@@ -100,6 +119,19 @@ namespace LightWars.Combate
             var color = Time.time < finMarca ? Color.red : hayRival ? EnLaMira : Color.white;
             foreach (var trazo in mira)
                 trazo.color = color;
+            if (enfoque <= 0f)
+            {
+                resplandor.enabled = false;
+                return;
+            }
+            // La cruz solo vuelve un instante para decir que acertó.
+            var cruz = Time.time < finMarca ? 1f : 1f - enfoque;
+            for (var i = 0; i < mira.Length - 1; i++)
+                mira[i].color = new Color(color.r, color.g, color.b, cruz);
+            mira[^1].color = Color.clear;
+            resplandor.enabled = true;
+            var punto = hayRival ? EnLaMira : PuntoRojo;
+            resplandor.color = new Color(punto.r, punto.g, punto.b, enfoque);
         }
 
         void Awake()
@@ -122,6 +154,9 @@ namespace LightWars.Combate
                 Rectangulo("MiraAbajo", centro, new Vector2(0, -34), new Vector2(5, 32), Color.white),
                 Rectangulo("MiraPunto", centro, Vector2.zero, new Vector2(6, 6), Color.white)
             };
+            resplandor = Rectangulo("PuntoRojo", centro, Vector2.zero, Vector2.one * 15f, PuntoRojo);
+            resplandor.sprite = Imagenes.Buscar("Iconos/circulo");
+            resplandor.enabled = false;
 
             gatillos.AddRange(Botones("disparar"));
             foreach (var boton in Botones("recargar"))
@@ -135,7 +170,7 @@ namespace LightWars.Combate
             var (alNumero, alNombre) = principal.arriba ? (borde0 + 94f, borde0 + 38f) : (borde0 + 50f, borde0 + 106f);
             municion = Texto(Rectangulo("Municion", esquina, Sobre(alNumero), new Vector2(260, 64), Oscuro), "", 42);
             nombreArma = Texto(Rectangulo("NombreArma", esquina, Sobre(alNombre), new Vector2(260, 44), Oscuro), "", 32);
-            ayuda = Texto(Rectangulo("Ayuda", centro, new Vector2(0, 420), new Vector2(980, 160), Color.clear), "", 38);
+            ayuda = Texto(Rectangulo("Ayuda", centro, new Vector2(0, 370), new Vector2(980, 160), Color.clear), "", 38);
             rival = Texto(Rectangulo("Rival", centro, new Vector2(0, -90), new Vector2(500, 50), Color.clear), "", 34);
             rival.color = EnLaMira;
             // Con borde, para que se lea sobre cualquier ropa y cualquier fondo.
@@ -143,7 +178,8 @@ namespace LightWars.Combate
             (borde.effectColor, borde.effectDistance) = (new Color(0f, 0f, 0f, 0.85f), new Vector2(2f, -2f));
             diagnostico = Texto(Rectangulo("Diagnostico", new Vector2(0, 0), new Vector2(500, 30), new Vector2(960, 36), Color.clear), "", 24);
             diagnostico.alignment = TextAnchor.MiddleLeft;
-            marcador = Texto(Rectangulo("Marcador", new Vector2(1, 1), new Vector2(-170, -72), new Vector2(260, 66), Oscuro), "", 42);
+            // Arriba en el centro, donde nadie pone botones.
+            marcador = Texto(Rectangulo("Marcador", new Vector2(0.5f, 1f), new Vector2(-126, -44), new Vector2(240, 60), Oscuro), "", 38);
         }
 
         Image Rectangulo(string nombre, Vector2 ancla, Vector2 posicion, Vector2 tamano, Color color)

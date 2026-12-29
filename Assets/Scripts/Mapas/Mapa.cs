@@ -1,3 +1,5 @@
+using System.Linq;
+using LightWars.Partida;
 using UnityEngine;
 
 namespace LightWars.Mapas
@@ -26,14 +28,39 @@ namespace LightWars.Mapas
         [SerializeField] Color nieblaSol = Color.gray;
         [SerializeField] float espesor = 0.02f;
 
+        // Los cinco del lado azul y los cinco del rojo, cuando se juega por escuadras.
+        Transform[] deEscuadra;
+
         /// <summary>Hacia dónde está el sol.</summary>
         public Vector3 HaciaSol => sol;
 
         public static Mapa Abrir(string clave) =>
             Instantiate(Resources.Load<GameObject>("Mapas/" + clave)).GetComponent<Mapa>();
 
-        /// <summary>Sitio de inicio de un jugador, de 0 a 5.</summary>
-        public Transform Inicio(int puesto) => inicios[puesto % inicios.Length];
+        /// <summary>
+        /// Sitio de inicio de un jugador: de 0 a 5 si van todos contra todos, repartidos por el borde; por escuadras, del 0 al 4 juntos en un
+        /// lado y del 5 al 9 en el contrario.
+        /// </summary>
+        public Transform Inicio(int puesto, bool porEscuadras = false) =>
+            porEscuadras ? (deEscuadra ??= Agrupar())[puesto % deEscuadra.Length] : inicios[puesto % inicios.Length];
+
+        // Cada escuadra sale alrededor del sitio más apartado de su lado: así quedan en esquinas opuestas y ninguna ve a la otra al empezar.
+        // En todos los teléfonos sale el mismo reparto.
+        Transform[] Agrupar()
+        {
+            var rejilla = new RejillaMapa();
+            return new[] { 1f, -1f }.SelectMany(lado =>
+            {
+                var centro = inicios.Where(i => i.position.z * lado > 0f).OrderByDescending(i => i.position.magnitude).First();
+                return rejilla.Alrededor(centro.position, Escuadra.Cupo).Select(lugar =>
+                {
+                    var inicio = new GameObject("Inicio de escuadra").transform;
+                    inicio.SetParent(transform, false);
+                    inicio.SetPositionAndRotation(lugar, centro.rotation);
+                    return inicio;
+                });
+            }).ToArray();
+        }
 
         public void Configurar(Transform[] inicios, Vector3 sol, Color colorSol, Color cielo, Color suelo, Color niebla, Color nieblaSol,
             float espesor) =>

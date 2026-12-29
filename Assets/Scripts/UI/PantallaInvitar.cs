@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using LightWars.Backend;
 using LightWars.Partida;
@@ -9,9 +10,15 @@ using static LightWars.UI.ConstructorUI;
 
 namespace LightWars.UI
 {
-    /// <summary>Lista de amigos para llamarlos a la sala. A cada invitado le sale un aviso en su pantalla.</summary>
+    /// <summary>
+    /// A quién llamar a la sala: los amigos y, en los mapas, cualquiera que tenga el juego abierto. A cada invitado le sale un aviso
+    /// en su pantalla. A quien no es amigo también se le puede mandar una solicitud de amistad.
+    /// </summary>
     public sealed class PantallaInvitar : MonoBehaviour
     {
+        const float SegundosEntreConsultas = 6f;
+        static readonly Color Aviso = new(1f, 0.8f, 0.4f);
+
         readonly HashSet<string> invitados = new();
         BackendJuego backend;
         ControlSala sala;
@@ -19,8 +26,11 @@ namespace LightWars.UI
         GameObject panel;
         Transform lista;
         Text aviso;
-        Amistad[] amigos = Array.Empty<Amistad>();
+        Amistad[] amistades = Array.Empty<Amistad>();
+        Jugador[] conectados = Array.Empty<Jugador>();
         string salaVista;
+        float proximaConsulta;
+        bool consultando;
 
         public void Construir(Transform lienzo, BackendJuego backend, ControlSala sala)
         {
@@ -35,8 +45,8 @@ namespace LightWars.UI
             AjustarAZonaSegura(Estirar(raiz, panel.transform));
             var grupo = raiz.GetComponent<VerticalLayoutGroup>();
             (grupo.padding, grupo.spacing) = (new RectOffset(380, 380, 40, 40), 16);
-            ui.Texto(raiz.transform, "Invitar amigos", 60, Color.white, 80, FontStyle.Bold);
-            aviso = ui.Texto(raiz.transform, "", 34, new Color(1f, 0.8f, 0.4f), 44);
+            ui.Texto(raiz.transform, "Invitar jugadores", 60, Color.white, 80, FontStyle.Bold);
+            aviso = ui.Texto(raiz.transform, "", 34, Aviso, 44);
             lista = ListaDesplazable(raiz.transform);
             ui.Boton(raiz.transform, "Listo", Acento, () =>
             {
@@ -60,36 +70,101 @@ namespace LightWars.UI
             if (salaVista != sala.Sala.id)
                 invitados.Clear();
             salaVista = sala.Sala.id;
-            amigos = Array.FindAll(await backend.Amigos.ListarAsync(), a => a.Aceptada);
-            // Los conectados, primero.
-            Array.Sort(amigos, (a, b) => a.en_linea != b.en_linea ? b.en_linea.CompareTo(a.en_linea) : string.CompareOrdinal(a.gamertag, b.gamertag));
+            await ConsultarAsync();
             aviso.text = "";
             Pintar();
             panel.SetActive(true);
         }
 
+        async Task ConsultarAsync()
+        {
+            // Al modo real se juega con la cámara y todos en el mismo sitio: ahí solo entran amigos.
+            var enMapa = sala.Sala is { EnMapa: true };
+            var (suyos, otros) = (backend.Amigos.ListarAsync(), enMapa ? backend.Salas.ConectadosAsync() : Task.FromResult(Array.Empty<Jugador>()));
+            await Task.WhenAll(suyos, otros);
+            // Los conectados, primero.
+            amistades = suyos.Result.OrderByDescending(a => a.en_linea).ThenBy(a => a.gamertag, StringComparer.OrdinalIgnoreCase).ToArray();
+            conectados = otros.Result;
+            proximaConsulta = Time.unscaledTime + SegundosEntreConsultas;
+        }
+
+        // Mientras la lista está abierta, entra y sale gente del juego.
+        async void Update()
+        {
+            if (panel == null || !panel.activeSelf || consultando || Time.unscaledTime < proximaConsulta)
+                return;
+            consultando = true;
+            try
+            {
+                var antes = Huella();
+                await ConsultarAsync();
+                if (this != null && panel.activeSelf && antes != Huella())
+                    Pintar();
+            }
+            catch (SupabaseError e)
+            {
+                Debug.LogWarning("Conectados: " + e.Message);
+                proximaConsulta = Time.unscaledTime + SegundosEntreConsultas;
+            }
+            finally
+            {
+                consultando = false;
+            }
+        }
+
+        string Huella() => string.Join(",", amistades.Select(a => a.jugador_id + a.estado + a.en_linea).Concat(conectados.Select(j => j.id)));
+
         void Pintar()
         {
             foreach (Transform hijo in lista)
                 Destroy(hijo.gameObject);
+            var amigos = Array.FindAll(amistades, a => a.Aceptada);
+            Encabezado("Tus amigos");
             if (amigos.Length == 0)
-                ui.Texto(lista, "Todavía no tienes amigos. Búscalos por su gamertag en la pantalla principal.", 34, Color.white, 60);
+                ui.Texto(lista, "Todavía no tienes amigos.", 34, Color.white, 60);
             foreach (var amigo in amigos)
+                Fila(amigo.jugador_id, amigo.gamertag, amigo.en_linea ? "En línea" : "Desconectado", amigo.en_linea);
+
+            if (!sala.Sala.EnMapa)
+                return;
+            Encabezado("Otros jugadores conectados");
+            if (conectados.Length == 0)
+                ui.Texto(lista, "Ahora mismo no hay nadie más conectado.", 34, Color.white, 60);
+            foreach (var jugador in conectados)
             {
-                if (sala.Sala.Buscar(amigo.jugador_id) != null)
-                    ui.Fila(lista, amigo.gamertag, "Ya está en la sala", Conectado);
-                else if (invitados.Contains(amigo.jugador_id))
-                    ui.Fila(lista, amigo.gamertag, "Invitado", new Color(1f, 0.8f, 0.4f));
+                if (Array.Exists(amistades, a => a.jugador_id == jugador.id))
+                    Fila(jugador.id, jugador.gamertag, "En línea  ·  Solicitud de amistad pendiente", true);
                 else
-                    ui.Fila(lista, amigo.gamertag, amigo.en_linea ? "En línea" : "Desconectado", amigo.en_linea ? Conectado : Apagado,
-                        ("Invitar", Acento, () => InvitarAsync(amigo)));
+                    Fila(jugador.id, jugador.gamertag, "En línea", true, ("Hacer amigo", Secundario, () => HacerAmigoAsync(jugador)));
             }
         }
 
-        async Task InvitarAsync(Amistad amigo)
+        void Encabezado(string texto) => ui.Texto(lista, texto, 40, Color.white, 80, FontStyle.Bold);
+
+        void Fila(string id, string gamertag, string detalle, bool enLinea, params (string, Color, Func<Task>)[] otrosBotones)
         {
-            await backend.Salas.InvitarAsync(amigo.jugador_id);
-            invitados.Add(amigo.jugador_id);
+            if (sala.Sala.Buscar(id) != null)
+                ui.Fila(lista, gamertag, "Ya está en la sala", Conectado, otrosBotones);
+            else if (invitados.Contains(id))
+                ui.Fila(lista, gamertag, "Invitado", Aviso, otrosBotones);
+            else
+                ui.Fila(lista, gamertag, detalle, enLinea ? Conectado : Apagado,
+                    otrosBotones.Append(("Invitar", Acento, () => InvitarAsync(id))).ToArray());
+        }
+
+        async Task InvitarAsync(string id)
+        {
+            await backend.Salas.InvitarAsync(id);
+            invitados.Add(id);
+            if (sala.Sala != null)
+                Pintar();
+        }
+
+        async Task HacerAmigoAsync(Jugador jugador)
+        {
+            await backend.Amigos.EnviarSolicitudAsync(jugador.id);
+            aviso.text = $"Solicitud enviada a {jugador.gamertag}.";
+            await ConsultarAsync();
             if (sala.Sala != null)
                 Pintar();
         }

@@ -17,10 +17,22 @@ namespace LightWars.Mapas
         const float BajaCadera = 0.44f;
         const float BajanHombros = 0.5f;
         const float Inclinacion = 16f;
+        // Con el ojo en la mira, el arma sube hasta la cara; corriendo sin disparar, baja cruzada delante del pecho.
+        static readonly Vector3 EnLaCara = new(-0.045f, 0.05f, 0.02f);
+        static readonly Vector3 AlDescansar = new(-0.02f, -0.15f, -0.03f);
+        static readonly Vector3 GiroAlDescansar = new(24f, -42f, 10f);
+        const float SegundosEnGuardia = 1.4f;
+        // Hasta dónde se separan las piernas de hacia donde apunta, en grados.
+        const float GiroDeCadera = 55f;
+        const float GiroQuieto = 38f;
+        const float SegundosDeCaida = 0.3f;
+        const float SegundosDeGolpe = 0.28f;
 
         static readonly int X = Animator.StringToHash("x");
         static readonly int Z = Animator.StringToHash("z");
+        static readonly int Ritmo = Animator.StringToHash("ritmo");
         static readonly int Jugador = Shader.PropertyToID("_Jugador");
+        static readonly int Escuadra = Shader.PropertyToID("_Escuadra");
         static readonly int Sombra = Shader.PropertyToID("_Sombra");
         static readonly int Aparece = Shader.PropertyToID("_Aparece");
 
@@ -42,6 +54,7 @@ namespace LightWars.Mapas
 
         string personaje;
         Color color;
+        Color escuadra;
         bool propio;
         Transform mancha;
         Animator animador;
@@ -64,6 +77,24 @@ namespace LightWars.Mapas
         bool caido;
         bool agachado;
         bool enElAire;
+        bool apuntando;
+        // Cuánto se apartan las piernas de hacia donde apunta el cuerpo, y si están dando el paso para volver.
+        float desvio;
+        bool recoloca;
+        float giroAnterior;
+        float giroPorSegundo;
+        Vector3 velocidad;
+        Vector3 velocidadAnterior;
+        // Hacia delante y hacia los lados, en grados.
+        Vector2 inclinado;
+        Vector2 inercia;
+        float descanso;
+        float enMira;
+        float tiempoEnElAire;
+        float finCaida;
+        float ultimoGolpe = float.MinValue;
+        float fase;
+        Pasos pasos;
         // De 0 a 1, para pasar de una postura a otra sin saltos.
         float agache;
         float vuelo;
@@ -91,7 +122,13 @@ namespace LightWars.Mapas
 
             public void Reposar() => pie.SetLocalPositionAndRotation(reposo.position, reposo.rotation);
 
-            public void Alcanzar(Vector3 rodilla) => Doblar(muslo, tibia, tobillo, pie.position, rodilla);
+            /// <param name="rodilla">Hacia dónde sale la rodilla.</param>
+            /// <param name="cuanto">De 0, que se queda como la puso la animación, a 1.</param>
+            public void Alcanzar(Vector3 rodilla, float cuanto)
+            {
+                var animada = tibia.position - (muslo.position + tobillo.position) / 2f;
+                Doblar(muslo, tibia, tobillo, pie.position, Vector3.Slerp(animada.normalized, rodilla.normalized, cuanto));
+            }
         }
 
         public void Configurar(SkinnedMeshRenderer piel, Transform torso, Transform cabeza, Transform[] derecho, Transform[] izquierdo,
@@ -121,6 +158,7 @@ namespace LightWars.Mapas
         {
             var copia = Crear(otro.personaje, otro.datos, otro.camuflaje, otro.color, otro.propio);
             copia.transform.SetPositionAndRotation(otro.transform.position, otro.transform.rotation);
+            copia.DeEscuadra(otro.escuadra);
             return copia;
         }
 
@@ -159,6 +197,10 @@ namespace LightWars.Mapas
                 : sombraRedonda = new Material(Resources.Load<Shader>("Mapas/MapaSombra"));
             mancha.SetParent(transform, false);
             mancha.localScale = Vector3.one * 1.15f;
+            pasos = new Pasos(gameObject, propio);
+            // Que dos personajes quietos no respiren a la vez.
+            fase = Random.Range(0f, 10f);
+            giroAnterior = transform.eulerAngles.y;
             if (propio)
                 return;
             altavoz = gameObject.AddComponent<AudioSource>();
@@ -173,12 +215,15 @@ namespace LightWars.Mapas
         /// <param name="altura">Hacia dónde apunta, en grados: positivo hacia arriba.</param>
         public void Mover(Vector3 velocidad, float altura)
         {
-            var propia = transform.InverseTransformDirection(velocidad);
-            paso = Vector2.ClampMagnitude(new Vector2(propia.x, propia.z) / VelocidadDeCarrera, 1f);
+            this.velocidad = new Vector3(velocidad.x, 0f, velocidad.z);
             this.altura = altura;
         }
 
-        public void Postura(bool agachado, bool enElAire) => (this.agachado, this.enElAire) = (agachado, enElAire);
+        public void Postura(bool agachado, bool enElAire, bool apuntando) =>
+            (this.agachado, this.enElAire, this.apuntando) = (agachado, enElAire, apuntando);
+
+        /// <summary>Se encoge un instante por una bala.</summary>
+        public void Herir() => ultimoGolpe = Time.time;
 
         public void Disparar()
         {
@@ -210,6 +255,13 @@ namespace LightWars.Mapas
             Destroy(gameObject, 2.6f);
         }
 
+        /// <summary>El contorno se enciende del color de su escuadra. Transparente, si van todos contra todos.</summary>
+        public void DeEscuadra(Color color)
+        {
+            escuadra = color;
+            material.SetColor(Escuadra, color);
+        }
+
         /// <summary>De 0 a 1: parpadeo mientras nadie puede herirlo.</summary>
         public void Proteger(bool protegido) => material.SetFloat(Aparece, protegido ? 1f : 0f);
 
@@ -220,7 +272,7 @@ namespace LightWars.Mapas
             torso.localRotation = giroTorso;
             izquierda.Reposar();
             derecha.Reposar();
-            pasoVisto = Vector2.MoveTowards(pasoVisto, enElAire ? Vector2.zero : paso, Time.deltaTime * 7f);
+            Andar(Time.deltaTime);
             agache = Mathf.MoveTowards(agache, agachado && !caido ? 1f : 0f, Time.deltaTime / 0.16f);
             vuelo = Mathf.MoveTowards(vuelo, enElAire && !caido ? 1f : 0f, Time.deltaTime / 0.12f);
             animador.SetFloat(X, pasoVisto.x);
@@ -234,6 +286,86 @@ namespace LightWars.Mapas
             }
             sombraVista = Mathf.MoveTowards(sombraVista, sombra, Time.deltaTime * 4f);
             material.SetFloat(Sombra, sombraVista);
+        }
+
+        // Las piernas van hacia donde camina; el pecho y el arma, hacia donde apunta.
+        void Andar(float t)
+        {
+            if (t <= 0f)
+                return;
+            var giro = transform.eulerAngles.y;
+            var girado = Mathf.DeltaAngle(giroAnterior, giro);
+            // Al reaparecer cambia de golpe: eso no es un giro.
+            if (Mathf.Abs(girado) > 100f)
+                girado = 0f;
+            giroAnterior = giro;
+            if (caido)
+            {
+                desvio = Mathf.MoveTowards(desvio, 0f, 400f * t);
+                inclinado = Vector2.MoveTowards(inclinado, Vector2.zero, 60f * t);
+                return;
+            }
+            giroPorSegundo = Mathf.Lerp(giroPorSegundo, girado / t, 1f - Mathf.Exp(-12f * t));
+
+            var suelo = enElAire ? Vector3.zero : velocidad;
+            var propia = transform.InverseTransformDirection(suelo);
+            var rapidez = new Vector2(propia.x, propia.z).magnitude;
+            var andando = rapidez > 0.35f;
+            float destino;
+            if (andando)
+            {
+                recoloca = false;
+                var rumbo = Mathf.Atan2(propia.x, propia.z) * Mathf.Rad2Deg;
+                // De espaldas, la cadera mira al revés de hacia donde va. El margen evita que dude justo de lado.
+                if (Mathf.Abs(rumbo) > (desvio * rumbo > 0f ? 108f : 84f))
+                    rumbo -= Mathf.Sign(rumbo) * 180f;
+                destino = Mathf.Clamp(rumbo, -GiroDeCadera, GiroDeCadera);
+            }
+            else
+            {
+                // Quieto, los pies se quedan donde están hasta que el pecho gira demasiado: entonces da un paso.
+                desvio -= girado;
+                recoloca |= Mathf.Abs(desvio) > GiroQuieto;
+                recoloca &= Mathf.Abs(desvio) > 2f;
+                destino = recoloca ? 0f : desvio;
+            }
+            desvio = Mathf.MoveTowards(Mathf.Lerp(desvio, destino, 1f - Mathf.Exp((andando ? -9f : -7f) * t)), destino, 20f * t);
+            desvio = Mathf.Clamp(desvio, -80f, 80f);
+
+            // De lado y hacia atrás corre algo menos, pero la zancada es entera.
+            paso = Quaternion.Euler(0f, 0f, desvio) * new Vector2(propia.x, propia.z) / VelocidadDeCarrera;
+            paso = Vector2.ClampMagnitude(paso * (rapidez > 3f ? 1.25f : 1f), 1f);
+            if (recoloca)
+                paso = new Vector2(Mathf.Sign(desvio) * 0.3f, 0f);
+            pasoVisto = Vector2.Lerp(pasoVisto, paso, 1f - Mathf.Exp(-13f * t));
+            animador.SetFloat(Ritmo, Mathf.Lerp(1f, Mathf.Clamp(rapidez / VelocidadDeCarrera / Mathf.Max(pasoVisto.magnitude, 0.2f), 0.75f, 1.2f), andando ? 1f : 0f));
+
+            // Se echa hacia donde acelera y hacia dentro de las curvas, como al correr de verdad.
+            var acelera = transform.InverseTransformDirection((suelo - velocidadAnterior) / t);
+            velocidadAnterior = suelo;
+            var echado = new Vector2(Mathf.Clamp(acelera.z * 0.45f, -9f, 9f) + propia.z * 1.3f,
+                Mathf.Clamp(-acelera.x * 0.4f, -7f, 7f) - propia.x * 0.7f - Mathf.Clamp(giroPorSegundo * propia.z * 0.008f, -7f, 7f));
+            inclinado = Vector2.Lerp(inclinado, echado * (1f - 0.6f * agache), 1f - Mathf.Exp(-6f * t));
+
+            inercia = Vector2.Lerp(inercia, new Vector2(Mathf.Clamp(giroPorSegundo * 0.02f, -9f, 9f), enElAire ? 1f : 0f), 1f - Mathf.Exp(-9f * t));
+            enMira = Mathf.MoveTowards(enMira, apuntando ? 1f : 0f, t / 0.2f);
+            var tranquilo = !apuntando && !agachado && !Recargando && Time.time > ultimoDisparo + SegundosEnGuardia;
+            // Quieto también baja algo el arma, pero menos y más tarde.
+            var baja = !tranquilo ? 0f : andando && rapidez > 2.2f && propia.z > -0.5f ? 1f : Time.time > ultimoDisparo + 5f ? 0.4f : 0f;
+            descanso = Mathf.MoveTowards(descanso, baja, t * (baja > descanso ? 2.6f : 9f));
+
+            if (enElAire)
+                tiempoEnElAire += t;
+            else
+            {
+                if (tiempoEnElAire > 0.2f)
+                {
+                    finCaida = Time.time + SegundosDeCaida;
+                    pasos.Caer();
+                }
+                tiempoEnElAire = 0f;
+            }
+            pasos.Andar(rapidez * t, rapidez, agachado);
         }
 
         // Pegada al suelo o a la rampa que haya debajo.
@@ -252,8 +384,11 @@ namespace LightWars.Mapas
             DoblarPiernas();
             if (caido)
                 return;
+            var golpe = Mathf.Clamp01(1f - (Time.time - ultimoGolpe) / SegundosDeGolpe);
+            golpe *= golpe;
+            torso.rotation = Quaternion.AngleAxis(-15f * golpe, transform.right) * Quaternion.AngleAxis(11f * golpe, transform.up) * torso.rotation;
             torso.rotation = Quaternion.AngleAxis(-altura * 0.45f, transform.right) * torso.rotation;
-            cabeza.rotation = Quaternion.Slerp(cabeza.rotation, transform.rotation * Quaternion.Euler(-altura * 0.7f, 0f, 0f) * reposoCabeza, 0.8f);
+            cabeza.rotation = Quaternion.Slerp(cabeza.rotation, transform.rotation * Quaternion.Euler(-altura * 0.7f + 5f * enMira - 12f * golpe, 0f, -7f * enMira) * reposoCabeza, 0.8f);
 
             var disparo = Time.time - ultimoDisparo;
             float? recarga = Recargando ? (Time.time - inicioRecarga) / datos.SegundosDeRecarga : null;
@@ -262,9 +397,14 @@ namespace LightWars.Mapas
             var retroceso = Mathf.Clamp01(1f - disparo * 8f) * datos.Retroceso;
             var ladeo = recarga == null ? 0f : ModeloArma.Tramo(recarga.Value, 0f, 0.14f) - ModeloArma.Tramo(recarga.Value, 0.86f, 1f);
             var hombros = Hombros + vaiven + new Vector3(0f, -BajanHombros, 0.1f) * Suave(agache);
-            var mira = Quaternion.Euler(-altura - 2.5f * retroceso + 16f * ladeo, 0f, 0f);
-            soporte.SetLocalPositionAndRotation(hombros + mira * (Empunadura + Vector3.back * (0.035f * retroceso) + Vector3.down * (0.08f * ladeo)),
-                mira * Quaternion.Euler(0f, 0f, -22f * ladeo));
+            var (baja, alza) = (Suave(descanso), Suave(enMira));
+            var respira = Mathf.Sin(Time.time * 1.6f + fase) * (1f - 0.7f * alza);
+            hombros += Quaternion.Euler(inclinado.x, 0f, inclinado.y) * Hombros - Hombros + new Vector3(0f, 0.006f * respira, -0.05f * golpe);
+            // Con el arma baja ya no sigue la vista arriba y abajo.
+            var mira = Quaternion.Euler(-altura * (1f - 0.8f * baja) - 2.5f * retroceso + 16f * ladeo + 0.7f * respira - 6f * inercia.y, -inercia.x, -0.5f * inercia.x);
+            var agarre = Empunadura + EnLaCara * alza + AlDescansar * baja;
+            soporte.SetLocalPositionAndRotation(hombros + mira * (agarre + Vector3.back * (0.035f * retroceso) + Vector3.down * (0.08f * ladeo)),
+                mira * Quaternion.Euler(GiroAlDescansar * baja) * Quaternion.Euler(0f, 0f, -22f * ladeo));
 
             var larga = datos.Postura == "larga";
             Agarrar(brazoDerecho, larga ? derechaLarga : derechaCorta, new Vector3(0.75f, -0.7f, -0.2f));
@@ -275,9 +415,23 @@ namespace LightWars.Mapas
 
         void DoblarPiernas()
         {
-            if (agache <= 0f && vuelo <= 0f)
+            // Tendido en el suelo manda la animación.
+            if (caido && agache <= 0f && vuelo <= 0f && desvio == 0f)
                 return;
-            var (baja, sube) = (Suave(agache), Suave(vuelo) * (1f - agache));
+            // Al tocar el suelo las rodillas ceden y vuelven.
+            var cede = finCaida > Time.time ? Mathf.Sin((finCaida - Time.time) / SegundosDeCaida * Mathf.PI) * 0.42f : 0f;
+            var (baja, sube) = (Mathf.Max(Suave(agache), cede), Suave(vuelo) * (1f - agache));
+            var eje = transform.up;
+            var piernas = Quaternion.AngleAxis(desvio, eje);
+            void Girar(Transform hueso, Quaternion giro) =>
+                hueso.SetPositionAndRotation(transform.position + giro * (hueso.position - transform.position), giro * hueso.rotation);
+            Girar(cadera, piernas);
+            Girar(izquierda.pie, piernas);
+            Girar(derecha.pie, piernas);
+            // El cuerpo entero se echa a un lado con los pies en su sitio. El pecho deshace el giro de la cadera.
+            var echa = transform.rotation * Quaternion.Euler(inclinado.x, 0f, inclinado.y) * Quaternion.Inverse(transform.rotation);
+            Girar(cadera, echa);
+            torso.rotation = Quaternion.AngleAxis(-desvio * 0.88f, eje) * torso.rotation;
             // Quieto y agachado apoya una rodilla atrás; andando, los pies siguen la zancada.
             var quieto = baja * (1f - Mathf.Clamp01(pasoVisto.magnitude * 2f));
             Vector3 De(float alto, float adelante) => transform.up * alto + transform.forward * adelante;
@@ -286,8 +440,9 @@ namespace LightWars.Mapas
             derecha.pie.rotation = Quaternion.AngleAxis(38f * quieto + 30f * sube, transform.right) * derecha.pie.rotation;
             cadera.position += De(-BajaCadera * baja, -0.06f * baja);
             torso.rotation = Quaternion.AngleAxis(Inclinacion * baja, transform.right) * torso.rotation;
-            izquierda.Alcanzar(transform.TransformDirection(-0.3f, 0.2f, 1f));
-            derecha.Alcanzar(transform.TransformDirection(0.35f, 0.1f, 1f));
+            var fija = Mathf.Max(agache, vuelo);
+            izquierda.Alcanzar(piernas * transform.TransformDirection(-0.3f, 0.2f, 1f), fija);
+            derecha.Alcanzar(piernas * transform.TransformDirection(0.35f, 0.1f, 1f), fija);
         }
 
         public void Reposo(Quaternion cabeza, Vector3 torso) => (reposoCabeza, reposoTorso) = (cabeza, torso);

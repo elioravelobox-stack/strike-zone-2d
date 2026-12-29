@@ -20,9 +20,22 @@ half4 Bruma(float3 mundo)
     return half4(lerp(_MapaNiebla.rgb, _MapaNieblaSol.rgb, alSol * alSol * alSol), tapa);
 }
 
+// Colores más vivos, sobre todo los apagados: los que ya son fuertes casi no cambian, para que no se quemen.
+half3 Avivar(half3 c)
+{
+    half alto = max(c.r, max(c.g, c.b));
+    half bajo = min(c.r, min(c.g, c.b));
+    half gris = dot(c, half3(0.3, 0.59, 0.11));
+    return max(0.0, gris + (c - gris) * (1.42 - 0.3 * (alto - bajo) / max(alto, 0.02)));
+}
+
 // Aviva los tonos medios y guarda detalle en lo muy claro, como una película.
 half3 Revelar(half3 c)
 {
-    return saturate((c * (2.2 * c + 0.12)) / (c * (2.0 * c + 0.62) + 0.13));
+    c = Avivar(c);
+    return saturate((c * (2.45 * c + 0.1)) / (c * (2.2 * c + 0.62) + 0.13));
 }
+
+// Las texturas de cerca, con su grano: el teléfono elige por su cuenta una copia más borrosa de lo necesario.
+#define GRANO -0.6
 #endif

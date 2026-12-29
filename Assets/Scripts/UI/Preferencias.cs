@@ -37,7 +37,12 @@ namespace LightWars.UI
         public static Graficos Graficos
         {
             get => (Graficos)PlayerPrefs.GetInt(PrefGraficos, 0);
-            set => Guardar(PrefGraficos, (int)value);
+            set
+            {
+                // Al volver a elegir, el modo automático empieza otra vez por la mejor calidad.
+                PlayerPrefs.DeleteKey("lightwars_nivel_automatico");
+                Guardar(PrefGraficos, (int)value);
+            }
         }
 
         /// <summary>Imágenes por segundo en los mapas: 30 gasta menos batería y 60 se ve más fluido.</summary>

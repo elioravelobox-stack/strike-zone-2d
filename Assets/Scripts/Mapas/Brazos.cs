@@ -22,6 +22,12 @@ namespace LightWars.Mapas
         // Menos triángulos que estos son borlas del cinturón, que cuelgan junto a la mano.
         const int PiezaMinima = 40;
 
+        // Los dedos de la mano izquierda vienen casi estirados. En las medidas del hueso de la muñeca: a qué altura empiezan, cuánto tardan
+        // en doblarse y hasta dónde, para que rodeen el arma.
+        const float Nudillos = 0.00125f;
+        const float LargoDelDoblez = 0.0007f;
+        const float GradosDelDoblez = 78f;
+
         static readonly Dictionary<string, Mesh> recortadas = new();
 
         readonly GameObject raiz;
@@ -141,6 +147,12 @@ namespace LightWars.Mapas
 
             var (normales, colores) = (entera.normals, entera.colors32);
             var malla = new Mesh { name = entera.name + " brazos" };
+            var muneca = System.Array.IndexOf(huesos, izquierdo[2]);
+            foreach (var v in usados)
+            {
+                if ((pesos[v].weight0 >= 0.5f ? pesos[v].boneIndex0 : pesos[v].boneIndex1) == muneca)
+                    Cerrar(entera.bindposes[muneca], ref puntos[v], ref normales[v]);
+            }
             malla.SetVertices(usados.ConvertAll(v => puntos[v]));
             malla.SetNormals(usados.ConvertAll(v => normales[v]));
             malla.SetColors(usados.ConvertAll(v => colores[v]));
@@ -158,6 +170,24 @@ namespace LightWars.Mapas
             malla.bindposes = entera.bindposes;
             malla.SetTriangles(quedan, 0);
             return malla;
+        }
+
+        // Enrolla hacia la palma lo que pasa de los nudillos.
+        static void Cerrar(Matrix4x4 alHueso, ref Vector3 punto, ref Vector3 normal)
+        {
+            var p = alHueso.MultiplyPoint3x4(punto);
+            var pasa = p.y - Nudillos;
+            if (pasa <= 0f)
+                return;
+            var angulo = Mathf.Min(pasa / LargoDelDoblez, 1f) * GradosDelDoblez * Mathf.Deg2Rad;
+            var radio = LargoDelDoblez / (GradosDelDoblez * Mathf.Deg2Rad);
+            var resto = Mathf.Max(0f, pasa - LargoDelDoblez);
+            var (seno, coseno) = (Mathf.Sin(angulo), Mathf.Cos(angulo));
+            p = new Vector3(p.x, Nudillos + radio * seno + resto * coseno + p.z * seno, -radio * (1f - coseno) - resto * seno + p.z * coseno);
+            var vuelta = alHueso.inverse;
+            punto = vuelta.MultiplyPoint3x4(p);
+            var n = alHueso.MultiplyVector(normal);
+            normal = vuelta.MultiplyVector(new Vector3(n.x, n.y * coseno + n.z * seno, n.z * coseno - n.y * seno)).normalized;
         }
 
         /// <summary>De cada punto, a qué trozo suelto de la malla pertenece.</summary>

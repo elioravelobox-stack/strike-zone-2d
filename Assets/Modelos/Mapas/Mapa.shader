@@ -62,8 +62,8 @@ Shader "LightWars/Mapa"
             {
                 half4 guardada = SAMPLE_TEXTURE2D(_Luces, sampler_Luces, s.uvLuz);
                 half3 luz = guardada.rgb * guardada.rgb * 3.0;
-                half3 base = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, s.uv.xy).rgb;
-                half3 encima = SAMPLE_TEXTURE2D(_Encima, sampler_Encima, s.uv.zw).rgb;
+                half3 base = SAMPLE_TEXTURE2D_BIAS(_BaseMap, sampler_BaseMap, s.uv.xy, GRANO).rgb;
+                half3 encima = SAMPLE_TEXTURE2D_BIAS(_Encima, sampler_Encima, s.uv.zw, GRANO).rgb;
                 // El musgo se agarra primero a las grietas, que son lo oscuro de la piedra.
                 half hueco = 0.42 - dot(base, half3(0.35, 0.5, 0.15));
                 half cubre = saturate((guardada.a + s.color.a - 0.5 + hueco * 0.55) * 4.5);

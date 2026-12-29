@@ -7,16 +7,28 @@ using static LightWars.UI.ConstructorUI;
 
 namespace LightWars.UI
 {
-    /// <summary>Tarjetas grandes para elegir dónde se juega: uno de los mapas o, si se ofrece, el modo real con la cámara.</summary>
+    /// <summary>
+    /// Tarjetas grandes para elegir dónde se juega: uno de los mapas o, si se ofrece, el modo real con la cámara. Al crear una sala
+    /// pregunta además si van todos contra todos o por escuadras.
+    /// </summary>
     public sealed class PantallaModo : MonoBehaviour
     {
         const float AnchoTarjeta = 560f;
+        const string PrefEscuadras = "lightwars_por_escuadras";
 
         ConstructorUI ui;
         GameObject panel;
         Transform tarjetas;
+        Transform modos;
         Text titulo;
         Text aviso;
+
+        /// <summary>Lo último que se eligió, que se recuerda para la próxima sala.</summary>
+        public bool PorEscuadras
+        {
+            get => PlayerPrefs.GetInt(PrefEscuadras, 0) == 1;
+            private set => PlayerPrefs.SetInt(PrefEscuadras, value ? 1 : 0);
+        }
 
         public void Construir(Transform lienzo)
         {
@@ -32,6 +44,7 @@ namespace LightWars.UI
             grupo.padding = new RectOffset(50, 50, 40, 40);
             grupo.spacing = 20;
             titulo = ui.Texto(raiz.transform, "", 60, Color.white, 80, FontStyle.Bold);
+            modos = Contenedor(raiz.transform, "Modos", vertical: false, alto: 100).transform;
             aviso = ui.Texto(raiz.transform, "", 34, new Color(1f, 0.8f, 0.4f), 44);
             var fila = Contenedor(raiz.transform, "Tarjetas", vertical: false);
             fila.GetComponent<LayoutElement>().flexibleHeight = 1;
@@ -45,10 +58,15 @@ namespace LightWars.UI
 
         /// <param name="enMapa">Lo que hace la tarjeta de cada mapa.</param>
         /// <param name="enModoReal">Lo que hace la tarjeta del modo real, con la cámara. Null para no ofrecerla.</param>
-        public Task AbrirAsync(string titulo, Func<DatosMapa, Task> enMapa, string textoModoReal = null, Func<Task> enModoReal = null)
+        /// <param name="conModo">Pregunta también si se juega por escuadras: queda en <see cref="PorEscuadras"/>.</param>
+        public Task AbrirAsync(string titulo, Func<DatosMapa, Task> enMapa, string textoModoReal = null, Func<Task> enModoReal = null,
+            bool conModo = false)
         {
             this.titulo.text = titulo;
             aviso.text = "";
+            modos.gameObject.SetActive(conModo);
+            if (conModo)
+                PintarModos();
             foreach (Transform hijo in tarjetas)
                 Destroy(hijo.gameObject);
             if (enModoReal != null)
@@ -57,6 +75,22 @@ namespace LightWars.UI
                 Tarjeta(mapa.Nombre, mapa.Descripcion, "mapa_" + mapa.Clave, () => enMapa(mapa));
             panel.SetActive(true);
             return Task.CompletedTask;
+        }
+
+        void PintarModos() => ElegirModo(ui, modos, PorEscuadras, porEscuadras =>
+        {
+            PorEscuadras = porEscuadras;
+            PintarModos();
+            return Task.CompletedTask;
+        }, 560f, 100f);
+
+        /// <summary>Los dos modos, uno al lado del otro, con el que está puesto marcado.</summary>
+        public static void ElegirModo(ConstructorUI ui, Transform padre, bool porEscuadras, Func<bool, Task> alElegir, float ancho, float alto)
+        {
+            foreach (Transform hijo in padre)
+                Destroy(hijo.gameObject);
+            ui.Boton(padre, "Todos contra todos", porEscuadras ? Secundario : Elegida, () => alElegir(false), ancho, alto);
+            ui.Boton(padre, "Escuadras 5 contra 5", porEscuadras ? Elegida : Secundario, () => alElegir(true), ancho, alto);
         }
 
         Task Cerrar()
