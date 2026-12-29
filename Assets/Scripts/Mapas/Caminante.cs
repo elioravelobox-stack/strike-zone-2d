@@ -25,7 +25,6 @@ namespace LightWars.Mapas
         const float AnguloPrimera = 62f;
         const float AnguloTercera = 55f;
         // Con el ojo en la mira: se ve más cerca, se camina más despacio y en tercera persona la cámara se arrima.
-        const float AnguloPrimeraMira = 40f;
         const float AnguloTerceraMira = 36f;
         const float FrenoAlApuntar = 0.62f;
         const float DistanciaMira = 1.5f;
@@ -54,6 +53,12 @@ namespace LightWars.Mapas
 
         /// <summary>Quiere tener el ojo en la mira.</summary>
         public bool Apuntando { get; set; }
+        /// <summary>Aunque quiera, ahora no puede: con las manos ocupadas no se mira por un telescopio.</summary>
+        public bool SinMira { get; set; }
+        /// <summary>Grados que abarca la vista en primera persona con el ojo en la mira.</summary>
+        public float AnguloDeMira { get; set; } = 40f;
+        /// <summary>El ojo pegado al cristal: en tercera persona también se mira desde él.</summary>
+        public bool Telescopio { get; set; }
         /// <summary>Lo cerca que está el ojo de la mira, de 0 a 1.</summary>
         public float Enfoque => Mathf.SmoothStep(0f, 1f, enfoque);
 
@@ -142,7 +147,7 @@ namespace LightWars.Mapas
 
             var rapidez = Velocidad * Mathf.Lerp(FrenoDeEspaldas, 1f, Mathf.InverseLerp(-0.2f, 0.7f, paso.y)) * (Agachado ? FrenoAgachado : 1f)
                 * Mathf.Lerp(1f, FrenoAlApuntar, enfoque);
-            enfoque = Mathf.MoveTowards(enfoque, Apuntando ? 1f : 0f, t / SegundosParaApuntar);
+            enfoque = Mathf.MoveTowards(enfoque, Apuntando && !SinMira ? 1f : 0f, t / SegundosParaApuntar);
             // Arranca y frena en una décima, sin patinar. En el aire apenas se puede cambiar de rumbo.
             marcha = Vector3.MoveTowards(marcha, transform.rotation * new Vector3(paso.x, 0f, paso.y) * rapidez, t * (EnElAire ? 12f : 40f));
             Caer(t);
@@ -182,8 +187,9 @@ namespace LightWars.Mapas
         {
             var mira = Quaternion.Euler(-Altura, Giro, 0f);
             var cerca = Enfoque;
-            lente.fieldOfView = terceraPersona ? Mathf.Lerp(AnguloTercera, AnguloTerceraMira, cerca) : Mathf.Lerp(AnguloPrimera, AnguloPrimeraMira, cerca);
-            if (!terceraPersona)
+            var desdeFuera = terceraPersona && !Telescopio;
+            lente.fieldOfView = desdeFuera ? Mathf.Lerp(AnguloTercera, AnguloTerceraMira, cerca) : Mathf.Lerp(AnguloPrimera, AnguloDeMira, cerca);
+            if (!desdeFuera)
             {
                 // Un leve vaivén al andar, que casi desaparece al apuntar.
                 var rapidez = EnElAire ? 0f : marcha.magnitude / Velocidad;

@@ -10,6 +10,10 @@ half4 _MapaColorSol;
 half4 _MapaCielo;
 half4 _MapaSuelo;
 
+// Las lámparas más cercanas a quien mira: dónde están y su color. Hacen brillar el suelo mojado y la chapa.
+float4 _MapaLamparas[4];
+half4 _MapaLuces[4];
+
 // Color de la bruma en cada dirección y, en la cuarta cifra, cuánto tapa. Se calcula por esquina, que es más barato.
 half4 Bruma(float3 mundo)
 {

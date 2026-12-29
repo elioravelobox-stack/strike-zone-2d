@@ -78,6 +78,12 @@ guardar('disparo_uzi', disparo(0.7, 0.23,
   [LIB + 'Carl Gustav M45/G_31P.wav', 3.495, 4.3, 1.08], [LIB + 'Carl Gustav M45/G_20P.wav', 5.255, 6, 1.08], 0.22));
 guardar('disparo_rifle', disparo(1.2, 0.4,
   [LIB + 'Tikka/W_29P.wav', 0.565, 1.8, 0.96], [LIB + 'Tikka/W_24P.wav', 0.745, 2, 0.96], 0.9));
+guardar('disparo_escorpion', disparo(0.6, 0.22,
+  [LIB + 'PPSh/P_22P.wav', 1.138, 1.9, 1.22], [LIB + 'PPSh/P_16P.wav', 0.286, 1, 1.22], 0.2));
+guardar('disparo_aguila', disparo(1.2, 0.37,
+  [LIB + '1911/A_42P.wav', 0.935, 2.1, 0.8], [LIB + '1911/A_34P.wav', 1.536, 2.8, 0.8], 0.5));
+guardar('disparo_francotirador', disparo(1.9, 0.42,
+  [LIB + 'Mosin Nagant/M_26P.wav', 1.13, 2.9, 0.78], [LIB + 'Mosin Nagant/M_21P.wav', 1.028, 2.9, 0.78], 0.9));
 // La corredera se monta justo después: el juego la mueve entre 0,30 y 0,60 s.
 const corredera = tono => trozo('rec_corredera/a.wav', 0.06, 0.47, tono);
 guardar('disparo_escopeta', mezclar(1.3, [
@@ -98,6 +104,9 @@ guardar('recarga_rifle', recarga(1.5, 0.88, 0.82, monta(0.86)));
 guardar('recarga_m4', recarga(1.5, 1.05, 1.0, monta(1.08)));
 guardar('recarga_ak47', recarga(1.8, 0.8, 0.88, corredera(0.92)));
 guardar('recarga_uzi', recarga(1.3, 1.2, 1.15, trozo('rec_pistola/a.wav', 1.2, 1.56, 1.12)));
+guardar('recarga_escorpion', recarga(1.2, 1.3, 1.24, trozo('rec_pistola/a.wav', 1.2, 1.56, 1.22)));
+guardar('recarga_aguila', recarga(1.6, 0.98, 0.92, trozo('rec_pistola/a.wav', 1.2, 1.56, 0.86)));
+guardar('recarga_francotirador', recarga(2.6, 0.78, 0.76, corredera(0.8)));
 // Tres cartuchos y corredera.
 const cartucho = n => trozo(SHELLS + '4 Shell Reload.mp3', [0.08, 1.12, 2.32][n], [0.56, 1.62, 2.8][n], 1.1);
 guardar('recarga_escopeta', mezclar(2.4, [

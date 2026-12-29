@@ -19,6 +19,8 @@ namespace LightWars.UI
         GameObject panel;
         Transform contenido;
         FiguraSoldado figura;
+        // La que se está viendo en las manos del personaje, aunque falte ganarla.
+        DatosArma vista;
         Text aviso;
 
         public void Construir(Transform lienzo, ControlProgreso progreso, ControlSala sala, Func<Task> abrirCamuflajes)
@@ -65,6 +67,7 @@ namespace LightWars.UI
         public async Task AbrirAsync()
         {
             await progreso.CargarAsync();
+            vista = progreso.Arma;
             Pintar();
             aviso.text = progreso.Armas.Length == 0 ? "Falta ejecutar 03_armas_y_logros.sql en Supabase." : "";
             panel.SetActive(true);
@@ -74,7 +77,9 @@ namespace LightWars.UI
         {
             foreach (Transform hijo in contenido)
                 Destroy(hijo.gameObject);
-            figura.Vestir(progreso.Personaje, progreso.Arma, progreso.Camuflaje, null);
+            var elegida = vista ?? progreso.Arma;
+            var suCamuflaje = System.Array.Find(progreso.Armas, l => l.clave == elegida.Clave)?.camuflaje;
+            figura.Vestir(progreso.Personaje, elegida, CatalogoCamuflajes.Buscar(suCamuflaje), null);
             foreach (var logro in progreso.Armas)
                 Fila(logro, CatalogoArmas.Buscar(logro.clave));
         }
@@ -84,13 +89,23 @@ namespace LightWars.UI
             var datos = $"{arma.Cargador} balas · Daño {arma.Dano}";
             if (CatalogoCamuflajes.Buscar(logro.camuflaje) is { } camuflaje)
                 datos += " · " + camuflaje.Nombre;
+            (string, Color, Func<Task>) ver = ("Ver", Secundario, () =>
+            {
+                vista = arma;
+                Pintar();
+                return Task.CompletedTask;
+            });
             if (!logro.ganada)
-                ui.Fila(contenido, arma.Nombre, $"{logro.Descripcion}: {logro.llevas} de {logro.meta}", Apagado);
+                ui.Fila(contenido, arma.Nombre, $"{logro.Descripcion}: {logro.llevas} de {logro.meta}", Apagado, ver);
             else if (arma == progreso.Arma)
-                ui.Fila(contenido, arma.Nombre, datos + " · Equipada", Conectado);
+                ui.Fila(contenido, arma.Nombre, datos + " · Equipada", Conectado, ver);
             else
-                ui.Fila(contenido, arma.Nombre, datos, Apagado,
-                    ("Usar", Acento, () => progreso.EquiparArmaAsync(arma.Clave)));
+                ui.Fila(contenido, arma.Nombre, datos, Apagado, ver,
+                    ("Usar", Acento, () =>
+                    {
+                        vista = arma;
+                        return progreso.EquiparArmaAsync(arma.Clave);
+                    }));
         }
     }
 }

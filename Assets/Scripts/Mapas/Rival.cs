@@ -85,6 +85,9 @@ namespace LightWars.Mapas
             Caer(vivo);
         }
 
+        /// <summary>Dónde vuelve a aparecer la próxima vez.</summary>
+        public void CambiarInicio(Transform otro) => inicio = otro;
+
         /// <summary>Le dio una bala.</summary>
         public void Herir() => muneco.Herir();
 
@@ -92,6 +95,7 @@ namespace LightWars.Mapas
         {
             // Al volver a su sitio ya no está donde disparó.
             UltimoDisparo = float.MinValue;
+            // Se suelta del rival, que vuelve a su sitio.
             muneco.transform.SetParent(null, true);
             muneco.Caer();
             if (vuelve)

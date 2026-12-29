@@ -6,6 +6,11 @@ Shader "LightWars/Mapa"
         _BaseMap("Textura", 2D) = "white" {}
         _Encima("Musgo o losas", 2D) = "white" {}
         [NoScaleOffset] _Luces("Luz", 2D) = "white" {}
+        // Hacia dónde mira cada punto y, en el azul, cuánto brilla. Lo prepara TexturasMapa.cs.
+        [NoScaleOffset] _Relieve("Relieve", 2D) = "bump" {}
+        _Hondo("Cuánto se marca el relieve", Range(0, 2)) = 1
+        _Brillo("Cuánto brilla", Range(0, 2)) = 0.3
+        _Mojado("Charcos", Range(0, 1)) = 0
         _EscalaEncima("Escala de la segunda", Float) = 1
         _TinteEncima("Cuánto tiñe el color a la segunda", Range(0, 1)) = 1
     }
@@ -18,15 +23,21 @@ Shader "LightWars/Mapa"
             HLSLPROGRAM
             #pragma vertex Vertice
             #pragma fragment Punto
+            // Se apaga con los gráficos bajos.
+            #pragma multi_compile_fragment _ MAPA_RELIEVE
             #include "Mapa.hlsl"
 
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             TEXTURE2D(_Encima); SAMPLER(sampler_Encima);
             TEXTURE2D(_Luces); SAMPLER(sampler_Luces);
+            TEXTURE2D(_Relieve); SAMPLER(sampler_Relieve);
             CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
             float _EscalaEncima;
             half _TinteEncima;
+            half _Hondo;
+            half _Brillo;
+            half _Mojado;
             CBUFFER_END
 
             struct Entrada
@@ -44,6 +55,7 @@ Shader "LightWars/Mapa"
                 float4 uv : TEXCOORD0;
                 float2 uvLuz : TEXCOORD1;
                 half4 bruma : TEXCOORD2;
+                float3 mundo : TEXCOORD3;
             };
 
             Salida Vertice(Entrada e)
@@ -53,10 +65,69 @@ Shader "LightWars/Mapa"
                 s.posicion = TransformWorldToHClip(mundo);
                 s.color = half4(e.color.rgb * 2.0, e.color.a);
                 s.uv = float4(e.uv, e.uv * _EscalaEncima);
-                s.uvLuz = e.uvLuz;
+                // Viene agrandado: ver EscalaLuz en Obra.Luz.cs.
+                s.uvLuz = e.uvLuz / 16.0;
                 s.bruma = Bruma(mundo);
+                s.mundo = mundo;
                 return s;
             }
+
+            #ifdef MAPA_RELIEVE
+            // Lo que cambia la luz ya calculada al inclinarse cada punto, y lo que brilla.
+            half3 Relieve(Salida s, half cubre, inout half3 base, inout half3 luz)
+            {
+                float3 hacia = _WorldSpaceCameraPos - s.mundo;
+                float lejos = length(hacia);
+                half3 mira = hacia / lejos;
+                // La cara se saca de los puntos vecinos: así las mallas no tienen que guardarla.
+                float3 cara = cross(ddy(s.mundo), ddx(s.mundo));
+                cara /= max(length(cara), 1e-20);
+                cara = dot(cara, mira) < 0 ? -cara : cara;
+                // Los mismos ejes con que Obra.cs proyecta las texturas.
+                half echada = step(0.72, abs(cara.y));
+                // En lo que está de pie, |cara.xz| nunca baja de 0,69.
+                float3 ladoU = lerp(float3(-cara.z, 0, cara.x) / max(length(cara.xz), 0.1), float3(1, 0, 0), echada);
+                float3 ladoV = lerp(cross(ladoU, cara), float3(0, 0, 1), echada);
+                half3 guardado = SAMPLE_TEXTURE2D(_Relieve, sampler_Relieve, s.uv.xy).rgb;
+                half2 inclina = (guardado.xy * 2.0 - 1.0) * (_Hondo * saturate(1.5 - lejos * 0.05) * (1.0 - 0.65 * cubre));
+                half brillo = guardado.b * _Brillo;
+
+                half charco = 0;
+                if (_Mojado > 0)
+                {
+                    // Charcos en los bajos, con gotas que los rizan.
+                    float2 p = s.mundo.xz;
+                    half agua = sin(p.x * 0.62 + sin(p.y * 0.47) * 1.6) * sin(p.y * 0.71 + sin(p.x * 0.39) * 1.4);
+                    charco = smoothstep(0.18, 0.42, agua - guardado.b * 0.3 + 0.15) * _Mojado * echada;
+                    float2 rizo = sin(p * 21.0 + _Time.y * float2(5.1, 4.3)) * sin(p.yx * 17.0 - _Time.y * 3.7);
+                    inclina = lerp(inclina * 0.8, rizo * 0.02, charco);
+                    base *= lerp(0.8, 0.5, charco);
+                    brillo = lerp(brillo + 0.25 * _Mojado, 1.0, charco);
+                }
+
+                float3 punto = normalize(cara + ladoU * inclina.x + ladoV * inclina.y);
+                // Donde da el sol manda su dirección; en la sombra, la luz baja del cielo.
+                half alSol = saturate(dot(luz, half3(0.3, 0.59, 0.11)) / max(dot(_MapaColorSol.rgb, half3(0.3, 0.59, 0.11)), 0.01) * 1.6 - 0.6);
+                float3 viene = normalize(lerp(float3(0, 1, 0) + cara * 0.7, _MapaSol.xyz, alSol));
+                luz *= max(0.25, 1.0 + 1.1 * (dot(punto, viene) - dot(cara, viene)));
+
+                float3 medio = normalize(float3(viene) + mira);
+                half3 suma = _MapaColorSol.rgb * (pow(saturate(dot(punto, medio)), lerp(48.0, 160.0, charco)) * brillo * alSol * lerp(0.35, 1.0, charco));
+                if (_Brillo > 0.5 || _Mojado > 0)
+                {
+                    for (int i = 0; i < 4; i++)
+                    {
+                        float3 a = _MapaLamparas[i].xyz - s.mundo;
+                        float d = length(a);
+                        float3 h = normalize(a / d + mira);
+                        suma += _MapaLuces[i].rgb * (pow(saturate(dot(punto, h)), lerp(90.0, 240.0, charco)) * brillo * lerp(0.2, 1.0, charco) * saturate(1.0 - d * _MapaLamparas[i].w) * saturate(dot(cara, a / d) * 4.0));
+                    }
+                }
+                // De refilón, el agua devuelve el cielo.
+                half roce = pow(1.0 - saturate(dot(punto, mira)), 4.0);
+                return suma + _MapaNiebla.rgb * (roce * brillo * (0.25 + 0.75 * charco));
+            }
+            #endif
 
             half4 Punto(Salida s) : SV_Target
             {
@@ -68,7 +139,12 @@ Shader "LightWars/Mapa"
                 half hueco = 0.42 - dot(base, half3(0.35, 0.5, 0.15));
                 half cubre = saturate((guardada.a + s.color.a - 0.5 + hueco * 0.55) * 4.5);
                 encima *= lerp(half3(1, 1, 1), s.color.rgb, _TinteEncima);
-                half3 color = Revelar(lerp(base * s.color.rgb, encima, cubre) * luz);
+                half3 tono = lerp(base * s.color.rgb, encima, cubre);
+                half3 brilla = 0;
+                #ifdef MAPA_RELIEVE
+                brilla = Relieve(s, cubre, tono, luz);
+                #endif
+                half3 color = Revelar(tono * luz + brilla);
                 return half4(lerp(color, s.bruma.rgb, s.bruma.a), 1);
             }
             ENDHLSL

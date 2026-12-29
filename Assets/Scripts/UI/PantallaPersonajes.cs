@@ -10,7 +10,8 @@ namespace LightWars.UI
     {
         protected override string Titulo => "Personajes";
         protected override string Aviso => Progreso.Personajes.Length == 0
-            ? "Falta ejecutar 04_personajes.sql en Supabase." : "Toca uno para verlo. Se ganan con logros.";
+            ? "Falta ejecutar 04_personajes.sql en Supabase."
+            : Progreso.Personajes.Length > 12 ? "Toca uno para verlo y desliza para ver más." : "Toca uno para verlo. Se ganan con logros.";
         protected override string Puesto => Progreso.Personaje.Clave;
 
         // De cuerpo entero, con sitio encima para cuernos y tentáculos.

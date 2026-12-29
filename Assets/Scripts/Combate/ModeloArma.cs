@@ -13,17 +13,14 @@ namespace LightWars.Combate
     {
         const float RecorridoCargador = 0.28f;
         const float RecorridoCorredera = 0.09f;
-        const float RecorridoCerrojo = 0.07f;
+        const float RecorridoCerrojo = 0.06f;
+        const float RecorridoCarro = 0.042f;
         const int Cartuchos = 3;
-        // De lo que sujeta la mano izquierda a su muñeca.
-        static readonly Vector3 HastaLaMuneca = new(-0.05f, -0.015f, 0.03f);
-        // De donde se tira para montar el arma, y por donde entran los cartuchos de la escopeta.
-        static readonly Vector3 Cerrojo = new(-0.1f, 0.1f, 0.05f);
-        // Para llegar al cerrojo por encima, con la palma hacia abajo: cuánto gira la muñeca sobre sí misma (y) y bajan los dedos (z).
-        static readonly Vector3 GiroEnCerrojo = new(0f, -120f, -35f);
-        static readonly Vector3 Recamara = new(0f, -0.05f, 0.1f);
-        // De donde salen los cargadores y los cartuchos nuevos: por debajo de la pantalla.
-        static readonly Vector3 Bolsillo = new(-0.12f, -0.36f, -0.06f);
+        // Para no atravesar el arma, la mano se aparta por el camino.
+        static readonly Vector3 PorDebajo = new(-0.05f, -0.05f, 0f);
+        static readonly Vector3 PorElLado = new(-0.13f, 0.02f, 0f);
+        // De la recámara de la escopeta a donde se guardan los cartuchos: por debajo de la pantalla.
+        static readonly Vector3 AlBolsillo = new(-0.1f, -0.3f, -0.12f);
 
         static readonly string[] Texturas = { "_BaseMap", "_MetallicGlossMap", "_BumpMap" };
         static readonly int AlArma = Shader.PropertyToID("_AlArma");
@@ -33,8 +30,10 @@ namespace LightWars.Combate
         readonly Transform corredera;
         readonly Transform fogonazo;
         readonly Transform visor;
-        // Por dónde se agarra el cargador.
-        readonly Vector3 asa;
+        // La parte de arriba de la pistola, y dónde está con el arma cerrada.
+        readonly Transform carro;
+        readonly Vector3 cerrado;
+        readonly AgarreArma agarre;
 
         /// <param name="camuflaje">Null para dejarla con su aspecto original.</param>
         public ModeloArma(Transform padre, string clave, DatosCamuflaje camuflaje)
@@ -44,14 +43,21 @@ namespace LightWars.Combate
             corredera = modelo.Find("Corredera");
             fogonazo = modelo.Find("Fogonazo");
             visor = modelo.Find("Visor");
-            if (cargador != null)
-                asa = Asa(modelo);
-            if (camuflaje != null)
-                Camuflar(modelo, camuflaje);
+            carro = modelo.Find("Carro");
+            if (carro != null)
+                cerrado = carro.localPosition;
+            agarre = modelo.GetComponent<AgarreArma>();
+            if (camuflaje == null)
+                return;
+            Camuflar(modelo, camuflaje);
+            Aura.Poner(modelo, CatalogoEfectos.DeCamuflaje(camuflaje.Clave), new Vector2(-0.02f, fogonazo.localPosition.z), false);
         }
 
         /// <summary>El centro del cristal por el que se apunta, medido desde el arma.</summary>
         public Vector3 Visor => visor.localPosition;
+
+        /// <summary>Metros de la empuñadura al final de la culata.</summary>
+        public float Culata => agarre.culata;
 
         // El fogonazo se libra por estar apagado, y el visor es igual en todas.
         void Camuflar(Transform modelo, DatosCamuflaje camuflaje)
@@ -81,23 +87,6 @@ namespace LightWars.Combate
             return camuflados[(original, camuflaje)] = hecho;
         }
 
-        Vector3 Asa(Transform modelo)
-        {
-            var piezas = cargador.GetComponentsInChildren<MeshFilter>();
-            var (bajo, alto) = (Vector3.one * float.MaxValue, Vector3.one * float.MinValue);
-            foreach (var pieza in piezas)
-            {
-                var caja = pieza.sharedMesh.bounds;
-                for (var i = 0; i < 8; i++)
-                {
-                    var esquina = caja.center + Vector3.Scale(caja.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1));
-                    var punto = modelo.InverseTransformPoint(pieza.transform.TransformPoint(esquina));
-                    (bajo, alto) = (Vector3.Min(bajo, punto), Vector3.Max(alto, punto));
-                }
-            }
-            return new Vector3((bajo.x + alto.x) / 2f, Mathf.Lerp(bajo.y, alto.y, 0.35f), (bajo.z + alto.z) / 2f);
-        }
-
         /// <summary>La punta del cañón.</summary>
         public Vector3 Boca => fogonazo.position;
 
@@ -120,12 +109,18 @@ namespace LightWars.Combate
             {
                 corredera.localPosition = Vector3.back * (RecorridoCorredera * Atras(disparo, recarga));
             }
+
+            if (carro != null)
+            {
+                var atras = recarga == null ? Tramo(disparo, 0f, 0.025f) - Tramo(disparo, 0.05f, 0.11f) : Atras(disparo, recarga);
+                carro.localPosition = cerrado + Vector3.back * (RecorridoCarro * atras);
+            }
         }
 
-        static Vector3 SalidaDelCargador(float? recarga)
+        Vector3 SalidaDelCargador(float? recarga)
         {
             var fuera = recarga == null ? 0f : Tramo(recarga.Value, 0.14f, 0.34f) - Tramo(recarga.Value, 0.42f, 0.6f);
-            return Vector3.down * (RecorridoCargador * fuera * fuera);
+            return agarre.sale * (RecorridoCargador * fuera * fuera);
         }
 
         // Al terminar de recargar, y en la escopeta tras cada disparo, se tira hacia atrás y vuelve.
@@ -133,39 +128,51 @@ namespace LightWars.Combate
             ? Tramo(disparo, 0.3f, 0.42f) - Tramo(disparo, 0.46f, 0.6f)
             : Tramo(recarga.Value, 0.76f, 0.83f) - Tramo(recarga.Value, 0.86f, 0.94f);
 
+        /// <summary>Dónde va la muñeca derecha, medido desde el arma.</summary>
+        public Pose ManoDerecha(Dedos dedos)
+        {
+            dedos.Poner(agarre.derecha.dedos);
+            return agarre.derecha.muneca;
+        }
+
         /// <summary>
         /// Dónde va la muñeca izquierda, medido desde el arma. Al recargar saca el cargador, trae otro y monta el arma, o mete los
-        /// cartuchos uno a uno y tira de la corredera.
+        /// cartuchos uno a uno y tira de la corredera. Los dedos se abren al soltar y se cierran al coger.
         /// </summary>
-        /// <param name="apoyo">Su sitio mientras no se recarga.</param>
-        public Pose ManoIzquierda(Pose apoyo, float disparo, float? recarga)
+        public Pose ManoIzquierda(float disparo, float? recarga, Dedos dedos)
         {
+            var atras = Atras(disparo, recarga);
+            var apoyo = agarre.izquierda.muneca;
             if (corredera != null)
-                apoyo.position += Vector3.back * (RecorridoCorredera * Atras(disparo, recarga));
+                apoyo.position += Vector3.back * (RecorridoCorredera * atras);
             if (recarga is not { } r)
-                return apoyo;
-
-            if (corredera != null)
             {
-                var suelta = Tramo(r, 0.01f, 0.12f) - Tramo(r, 0.62f, 0.74f);
-                // Va y viene del bolsillo a la recámara, una vez por cartucho.
-                var viaje = Mathf.InverseLerp(0.06f, 0.66f, r) * Cartuchos;
-                var mete = 0.5f - 0.5f * Mathf.Cos(viaje * 2f * Mathf.PI);
-                apoyo.position = Vector3.Lerp(apoyo.position, Vector3.Lerp(Bolsillo, Recamara, mete) + HastaLaMuneca, suelta);
+                dedos.Poner(agarre.izquierda.dedos);
                 return apoyo;
             }
 
-            var alCargador = Tramo(r, 0.01f, 0.13f);
-            var alCerrojo = Tramo(r, 0.61f, 0.73f);
-            var vuelve = Tramo(r, 0.88f, 1f);
-            var salida = SalidaDelCargador(recarga);
-            var enCargador = asa + salida + HastaLaMuneca;
-            var enCerrojo = Cerrojo + Vector3.back * (RecorridoCerrojo * Atras(disparo, recarga));
-            var lugar = Vector3.Lerp(Vector3.Lerp(apoyo.position, enCargador, alCargador), enCerrojo, alCerrojo);
-            apoyo.position = Vector3.Lerp(lugar, apoyo.position, vuelve);
-            var giro = GiroEnCerrojo * (alCerrojo - vuelve);
-            apoyo.rotation = Quaternion.Euler(0f, 0f, giro.z) * apoyo.rotation * Quaternion.Euler(0f, giro.y, 0f);
-            return apoyo;
+            var enCargador = agarre.enCargador.muneca;
+            if (corredera != null)
+            {
+                // Va y viene del bolsillo a la recámara, una vez por cartucho.
+                var viaje = Mathf.InverseLerp(0.06f, 0.66f, r) * Cartuchos;
+                enCargador.position += AlBolsillo * (0.5f + 0.5f * Mathf.Cos(viaje * 2f * Mathf.PI));
+                return Pasar(agarre.izquierda, apoyo, agarre.enCargador, enCargador, Tramo(r, 0.01f, 0.12f) - Tramo(r, 0.62f, 0.74f), PorDebajo, dedos);
+            }
+
+            enCargador.position += SalidaDelCargador(recarga);
+            var enCerrojo = agarre.enCerrojo.muneca;
+            enCerrojo.position += Vector3.back * (RecorridoCerrojo * atras);
+            return r < 0.5f ? Pasar(agarre.izquierda, apoyo, agarre.enCargador, enCargador, Tramo(r, 0.01f, 0.13f), PorDebajo, dedos)
+                : r < 0.87f ? Pasar(agarre.enCargador, enCargador, agarre.enCerrojo, enCerrojo, Tramo(r, 0.61f, 0.74f), PorElLado, dedos)
+                : Pasar(agarre.enCerrojo, enCerrojo, agarre.izquierda, apoyo, Tramo(r, 0.87f, 1f), PorElLado, dedos);
+        }
+
+        static Pose Pasar(AgarreArma.Mano una, Pose desde, AgarreArma.Mano otra, Pose hasta, float t, Vector3 rodeo, Dedos dedos)
+        {
+            var medio = Mathf.Sin(t * Mathf.PI);
+            dedos.Poner(una.dedos, otra.dedos, t, 0.7f * medio);
+            return new Pose(Vector3.Lerp(desde.position, hasta.position, t) + rodeo * medio, Quaternion.Slerp(desde.rotation, hasta.rotation, t));
         }
 
         // De 0 a 1 entre los dos momentos, con arranque y frenada suaves.

@@ -22,7 +22,9 @@ namespace LightWars.EditorTools
             else if (assetPath.StartsWith("Assets/Resources/Sonidos/"))
             {
                 ajustes.loadType = AudioClipLoadType.DecompressOnLoad;
-                ajustes.compressionFormat = AudioCompressionFormat.PCM;
+                // Ocupa la sexta parte en la app; al abrirla se descomprime entero, así que sigue sonando sin retraso.
+                ajustes.compressionFormat = AudioCompressionFormat.Vorbis;
+                ajustes.quality = 0.85f;
             }
             else
             {

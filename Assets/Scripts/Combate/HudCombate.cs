@@ -29,6 +29,8 @@ namespace LightWars.Combate
         readonly List<Image> agacharse = new();
         readonly List<Image> apuntar = new();
         Image resplandor;
+        GameObject telescopio;
+        readonly List<Image> hilos = new();
         float enfoque;
         Text rival;
         Text diagnostico;
@@ -102,9 +104,14 @@ namespace LightWars.Combate
 
         /// <summary>Al acercar el ojo a la mira, la cruz deja paso al punto rojo.</summary>
         /// <param name="enfoque">De 0 a 1.</param>
-        public void MostrarEnfoque(bool apuntando, float enfoque)
+        /// <param name="porTelescopio">Con el ojo pegado al cristal del arma de francotirador.</param>
+        public void MostrarEnfoque(bool apuntando, float enfoque, bool porTelescopio = false)
         {
             this.enfoque = enfoque;
+            if (porTelescopio && telescopio == null)
+                CrearTelescopio();
+            if (telescopio != null && telescopio.activeSelf != porTelescopio)
+                telescopio.SetActive(porTelescopio);
             foreach (var boton in apuntar)
                 boton.color = apuntando ? Encendido : BotonRedondo.Relleno;
         }
@@ -124,6 +131,16 @@ namespace LightWars.Combate
                 resplandor.enabled = false;
                 return;
             }
+            if (telescopio != null && telescopio.activeSelf)
+            {
+                foreach (var trazo in mira)
+                    trazo.color = Color.clear;
+                resplandor.enabled = false;
+                foreach (var hilo in hilos)
+                    hilo.color = Time.time < finMarca ? Color.red : new Color(0f, 0f, 0f, 0.92f);
+                hilos[^1].color = hayRival ? EnLaMira : PuntoRojo;
+                return;
+            }
             // La cruz solo vuelve un instante para decir que acertó.
             var cruz = Time.time < finMarca ? 1f : 1f - enfoque;
             for (var i = 0; i < mira.Length - 1; i++)
@@ -132,6 +149,63 @@ namespace LightWars.Combate
             resplandor.enabled = true;
             var punto = hayRival ? EnLaMira : PuntoRojo;
             resplandor.color = new Color(punto.r, punto.g, punto.b, enfoque);
+        }
+
+        // Todo negro menos el círculo del cristal, con sus hilos finos y las marcas para apuntar más alto de lejos. Va detrás de los botones.
+        void CrearTelescopio()
+        {
+            const float alto = 1080f;
+            const int lado = 512;
+            telescopio = new GameObject("Telescopio", typeof(RectTransform));
+            var rect = ConstructorUI.Estirar(telescopio, transform);
+            rect.SetAsFirstSibling();
+            var cristal = new Texture2D(lado, lado, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var puntos = new Color32[lado * lado];
+            for (var i = 0; i < puntos.Length; i++)
+            {
+                var r = new Vector2(i % lado + 0.5f - lado / 2f, i / lado + 0.5f - lado / 2f).magnitude / (lado / 2f);
+                // Un aro fino algo azulado, como el del cristal, y sombra hacia el borde.
+                var aro = Mathf.Clamp01(1f - Mathf.Abs(r - 0.93f) / 0.012f) * 0.5f;
+                var tapa = Mathf.Max(Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.93f, 0.95f, r)), Mathf.Pow(Mathf.InverseLerp(0.62f, 0.95f, r), 2f) * 0.75f);
+                puntos[i] = new Color(aro * 0.25f, aro * 0.4f, aro * 0.5f, tapa);
+            }
+            cristal.SetPixels32(puntos);
+            cristal.Apply(false, true);
+            var medio = new GameObject("Cristal", typeof(RawImage)).GetComponent<RawImage>();
+            medio.texture = cristal;
+            medio.raycastTarget = false;
+            Poner(medio.rectTransform, Vector2.zero, Vector2.one * alto);
+            void Poner(RectTransform pieza, Vector2 donde, Vector2 tamano)
+            {
+                pieza.SetParent(rect, false);
+                pieza.anchorMin = pieza.anchorMax = new Vector2(0.5f, 0.5f);
+                (pieza.anchoredPosition, pieza.sizeDelta) = (donde, tamano);
+            }
+            Image Trazo(Vector2 donde, Vector2 tamano, Color color)
+            {
+                var trazo = new GameObject("Trazo", typeof(Image)).GetComponent<Image>();
+                (trazo.color, trazo.raycastTarget) = (color, false);
+                Poner(trazo.rectTransform, donde, tamano);
+                return trazo;
+            }
+            foreach (var hacia in new[] { -1f, 1f })
+            {
+                Trazo(new Vector2(hacia * (alto / 2f + 1500f), 0f), new Vector2(3002f, 3000f), Color.black);
+                Trazo(new Vector2(0f, hacia * (alto / 2f + 500f)), new Vector2(alto + 4f, 1002f), Color.black);
+                hilos.Add(Trazo(new Vector2(hacia * 262f, 0f), new Vector2(476f, 3f), Color.black));
+                hilos.Add(Trazo(new Vector2(0f, hacia * 262f), new Vector2(3f, 476f), Color.black));
+                hilos.Add(Trazo(new Vector2(hacia * 400f, 0f), new Vector2(200f, 9f), Color.black));
+            }
+            hilos.Add(Trazo(new Vector2(0f, -400f), new Vector2(9f, 200f), Color.black));
+            for (var i = 1; i <= 4; i++)
+            {
+                hilos.Add(Trazo(new Vector2(0f, -56f * i), new Vector2(46f - 6f * i, 3f), Color.black));
+                foreach (var hacia in new[] { -1f, 1f })
+                    hilos.Add(Trazo(new Vector2(hacia * 56f * i, 0f), new Vector2(3f, 18f), Color.black));
+            }
+            var punto = Trazo(Vector2.zero, Vector2.one * 9f, PuntoRojo);
+            punto.sprite = Imagenes.Buscar("Iconos/circulo");
+            hilos.Add(punto);
         }
 
         void Awake()

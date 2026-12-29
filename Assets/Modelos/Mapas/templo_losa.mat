@@ -35,9 +35,17 @@ Material:
         m_Texture: {fileID: 2800000, guid: a25c9469651221843b7da72d63ab6773, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _Relieve:
+        m_Texture: {fileID: 2800000, guid: df915ae127c1efa469727e388279387d, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Brillo: 0.5
     - _EscalaEncima: 1.5
+    - _Hondo: 1
+    - _Mojado: 0
+    - _TinteEncima: 1
     m_Colors: []
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -13,9 +13,8 @@ using Object = UnityEngine.Object;
 namespace LightWars.EditorTools
 {
     /// <summary>
-    /// Convierte a cada uno de los <see cref="Operadores"/> en un muñeco 3D ligero que camina por los mapas: el mismo cuerpo y
-    /// las mismas piezas de las fotos, con muchos menos triángulos, en una sola malla unida al esqueleto del soldado.
-    /// Los guarda en Assets/Resources/Munecos.
+    /// Lo que comparten todos los personajes: las animaciones, y las piezas de los <see cref="Operadores"/> aligeradas y pintadas para que
+    /// las lleve puestas un cuerpo que se mueve.
     /// </summary>
     public static class PrepararMunecos
     {
@@ -41,16 +40,14 @@ namespace LightWars.EditorTools
         {
             Directory.CreateDirectory(Destino);
             Camuflaje();
-            var control = PrepararAnimaciones();
-            var elegidos = Environment.GetEnvironmentVariable("OPS")?.Split(',');
-            foreach (var operador in Operadores.Todos.Where(o => elegidos == null || elegidos.Contains(o.clave)))
-                Armar(operador, control);
-            AssetDatabase.SaveAssets();
+            PrepararAnimaciones();
+            PrepararMilitares.Preparar();
+            PrepararMilitares.PrepararMiticos();
         }
 
         // --- Animaciones --------------------------------------------------------------
 
-        static bool EsDedo(string hueso) => new[] { "Index", "Middle", "Ring", "Pinky", "Thumb" }.Any(hueso.Contains);
+        internal static bool EsDedo(string hueso) => new[] { "Index", "Middle", "Ring", "Pinky", "Thumb" }.Any(hueso.Contains);
 
         [MenuItem("LightWars/Preparar animaciones")]
         public static RuntimeAnimatorController PrepararAnimaciones()
@@ -99,6 +96,14 @@ namespace LightWars.EditorTools
                 var hueso = curva.path.Split('/').Last();
                 if (EsDedo(hueso) || curva.propertyName.StartsWith("m_LocalScale"))
                     continue;
+                // Solo cambian de sitio la cadera y los pies. Los demás huesos se quedan donde los tiene cada cuerpo, que no todos miden igual.
+                if (curva.propertyName.StartsWith("m_LocalPosition") && hueso is not ("Root" or "Body" or "Hips" or "Foot.L" or "Foot.R"))
+                {
+                    var valores = AnimationUtility.GetEditorCurve(origen, curva).keys.Select(k => k.value).ToArray();
+                    if (valores.Max() - valores.Min() > 1e-4f)
+                        Debug.Log($"MAPA {nombre}: {curva.path.Split('/').Last()} {curva.propertyName} cambia {(valores.Max() - valores.Min()) * 100f:0.000} m");
+                    continue;
+                }
                 AnimationUtility.SetEditorCurve(copia, curva, AnimationUtility.GetEditorCurve(origen, curva));
             }
             var ajustes = AnimationUtility.GetAnimationClipSettings(copia);
@@ -112,7 +117,7 @@ namespace LightWars.EditorTools
 
         // --- Muñeco ---------------------------------------------------------------------
 
-        sealed class Malla
+        internal sealed class Malla
         {
             public readonly List<Vector3> puntos = new(), normales = new();
             public readonly List<Color32> colores = new();
@@ -123,7 +128,7 @@ namespace LightWars.EditorTools
         }
 
         /// <summary>Lo que hace falta para pintar una pieza ya aligerada.</summary>
-        sealed class Talla
+        internal sealed class Talla
         {
             public Pieza pieza;
             public Vector3[] puntos;
@@ -133,139 +138,8 @@ namespace LightWars.EditorTools
             public float detalle;
         }
 
-        static void Armar(Operador operador, RuntimeAnimatorController control)
-        {
-            var reloj = System.Diagnostics.Stopwatch.StartNew();
-            // En las fotos la cabeza mira a un lado; aquí, al frente.
-            (operador.giro, operador.inclinacion) = (0f, 0f);
-            UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene, UnityEditor.SceneManagement.NewSceneMode.Single);
-            var agarres = new Dictionary<string, (Pose derecha, Pose izquierda)>();
-            foreach (var postura in new[] { "larga", "corta" })
-                agarres[postura] = PrepararSoldado.Agarres(postura);
-            var soldado = PrepararSoldado.DePie(out var huesos);
-            var cuerpo = PrepararSoldado.Medir(soldado.transform, huesos, operador);
-
-            var usados = huesos.Values.Where(h => h != soldado.transform && !EsDedo(h.name) && h.GetComponent<Renderer>() == null).ToList();
-            var numero = usados.Select((h, i) => (h, i)).ToDictionary(p => p.h, p => p.i);
-            var malla = new Malla();
-            Cuerpo(soldado, malla, numero);
-            var delCuerpo = malla.puntos.Count;
-            var tallas = Piezas(operador, cuerpo, malla, delCuerpo, numero[huesos["Head"]]);
-            var colores = Pintar(operador.clave, malla, tallas);
-
-            var final = new Mesh { name = operador.clave };
-            final.SetVertices(malla.puntos);
-            final.SetNormals(malla.normales);
-            final.SetColors(malla.colores);
-            final.SetUVs(0, malla.tela);
-            final.SetUVs(1, malla.datos);
-            final.boneWeights = malla.pesos.ToArray();
-            final.SetTriangles(malla.triangulos, 0);
-            final.bindposes = usados.Select(h => h.worldToLocalMatrix * soldado.transform.localToWorldMatrix).ToArray();
-            final.RecalculateBounds();
-            MeshUtility.Optimize(final);
-            MeshUtility.SetMeshCompression(final, ModelImporterMeshCompression.Low);
-            var rutaMalla = $"{Taller}{operador.clave}.asset";
-            AssetDatabase.DeleteAsset(rutaMalla);
-            AssetDatabase.CreateAsset(final, rutaMalla);
-
-            var raiz = new GameObject(operador.clave);
-            var copias = new Dictionary<Transform, Transform> { [soldado.transform] = raiz.transform };
-            foreach (var hueso in soldado.GetComponentsInChildren<Transform>().Where(usados.Contains))
-            {
-                var copia = copias[hueso] = new GameObject(hueso.name).transform;
-                copia.SetParent(copias[hueso.parent], false);
-                copia.SetLocalPositionAndRotation(hueso.localPosition, hueso.localRotation);
-                copia.localScale = hueso.localScale;
-            }
-            var piel = new GameObject("Piel", typeof(SkinnedMeshRenderer)).GetComponent<SkinnedMeshRenderer>();
-            piel.transform.SetParent(raiz.transform, false);
-            piel.sharedMesh = final;
-            piel.bones = usados.Select(h => copias[h]).ToArray();
-            piel.rootBone = copias[huesos["Hips"]];
-            piel.localBounds = new Bounds(Vector3.zero, Vector3.one * 2.6f);
-            piel.sharedMaterial = Material(operador, colores);
-            piel.shadowCastingMode = ShadowCastingMode.Off;
-            piel.receiveShadows = false;
-            piel.lightProbeUsage = LightProbeUsage.Off;
-            piel.reflectionProbeUsage = ReflectionProbeUsage.Off;
-            piel.quality = SkinQuality.Bone2;
-
-            var animador = raiz.AddComponent<Animator>();
-            animador.runtimeAnimatorController = control;
-            animador.applyRootMotion = false;
-            animador.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
-            var muneco = raiz.AddComponent<Muneco>();
-            muneco.Configurar(piel, copias[huesos["Torso"]], copias[huesos["Head"]],
-                new[] { "UpperArm.R", "LowerArm.R", "Wrist.R" }.Select(h => copias[huesos[h]]).ToArray(),
-                new[] { "UpperArm.L", "LowerArm.L", "Wrist.L" }.Select(h => copias[huesos[h]]).ToArray(),
-                agarres["larga"].derecha, agarres["larga"].izquierda, agarres["corta"].derecha, agarres["corta"].izquierda);
-            muneco.Reposo(huesos["Head"].rotation, huesos["Torso"].position);
-            PrefabUtility.SaveAsPrefabAsset(raiz, $"{Destino}{operador.clave}.prefab");
-            Debug.Log($"MAPA muñeco {operador.clave}: {malla.triangulos.Count / 3} triángulos ({delCuerpo} puntos del cuerpo, {malla.puntos.Count} en total), {usados.Count} huesos, {reloj.Elapsed.TotalSeconds:0} s");
-        }
-
-        static BoneWeight Cambiar(BoneWeight peso, Transform[] viejos, Dictionary<Transform, int> numero)
-        {
-            // Lo que movían los dedos pasa a la muñeca.
-            int De(int i)
-            {
-                var h = viejos[i];
-                while (!numero.ContainsKey(h))
-                    h = h.parent;
-                return numero[h];
-            }
-            var (a, b) = (peso.weight0, peso.weight1);
-            var suma = Mathf.Max(a + b, 1e-5f);
-            return new BoneWeight { boneIndex0 = De(peso.boneIndex0), weight0 = a / suma, boneIndex1 = b > 0f ? De(peso.boneIndex1) : 0, weight1 = b / suma };
-        }
-
-        static void Cuerpo(GameObject soldado, Malla malla, Dictionary<Transform, int> numero)
-        {
-            foreach (var origen in soldado.GetComponentsInChildren<SkinnedMeshRenderer>())
-            {
-                if (origen.name.EndsWith("Head"))
-                    continue;
-                var fija = new Mesh { indexFormat = IndexFormat.UInt32 };
-                origen.BakeMesh(fija, true);
-                var lugares = fija.vertices.Select(v => soldado.transform.InverseTransformPoint(origen.transform.TransformPoint(v))).ToArray();
-                var (pesos, reposo) = (origen.sharedMesh.boneWeights, origen.sharedMesh.vertices);
-                var enCuerpo = origen.name.EndsWith("Body");
-                for (var i = 0; i < fija.subMeshCount; i++)
-                {
-                    var tris = fija.GetTriangles(i);
-                    var material = origen.sharedMaterials[i].name;
-                    var partes = Enumerable.Range(0, tris.Length / 3)
-                        .Select(t => PrepararSoldado.Parte(material, enCuerpo, origen.bones[pesos[tris[t * 3]].boneIndex0].name)).ToArray();
-                    foreach (var parte in partes.Distinct())
-                    {
-                        var suyos = Enumerable.Range(0, tris.Length).Where(k => partes[k / 3] == parte).Select(k => tris[k]).ToArray();
-                        var normales = PrepararSoldado.Suavizar(suyos.Select(v => lugares[v]).ToArray());
-                        // Los puntos iguales con la misma normal se comparten.
-                        var hechos = new Dictionary<(Vector3Int, Vector3Int), int>();
-                        for (var k = 0; k < suyos.Length; k++)
-                        {
-                            var v = suyos[k];
-                            var llave = (Vector3Int.RoundToInt(lugares[v] * 5000f), Vector3Int.RoundToInt(normales[k] * 12f));
-                            if (!hechos.TryGetValue(llave, out var n))
-                            {
-                                hechos[llave] = n = malla.puntos.Count;
-                                malla.puntos.Add(lugares[v]);
-                                malla.normales.Add(normales[k]);
-                                // Bajo los brazos y entre las piernas llega menos luz.
-                                malla.colores.Add(new Color32(255, 255, 255, 235));
-                                malla.tela.Add((Vector2)origen.transform.TransformPoint(reposo[v]) * 1.6f);
-                                malla.datos.Add(new Vector4(0f, 0.15f, 0f, parte switch { "manga" => 1f, "chaleco" => 2f, "pantalon" => 3f, "guantes" => 4f, _ => 5f }));
-                                malla.pesos.Add(Cambiar(pesos[v], origen.bones, numero));
-                            }
-                            malla.triangulos.Add(n);
-                        }
-                    }
-                }
-            }
-        }
-
-        static List<Talla> Piezas(Operador operador, Cuerpo cuerpo, Malla malla, int delCuerpo, int cabeza)
+        /// <param name="escala">La cabeza de cada personaje, comparada con la que se esculpió.</param>
+        internal static List<Talla> Piezas(Operador operador, Cuerpo cuerpo, Malla malla, int delCuerpo, int cabeza, float escala = 1f)
         {
             var tallas = new List<Talla>();
             var hechas = new List<(Pieza pieza, Mesh malla, Marco marco, bool enCabeza, bool rigida, float area)>();
@@ -298,7 +172,7 @@ namespace LightWars.EditorTools
                 // La cara y el casco se miran más de cerca.
                 tallas.Add(new Talla { pieza = pieza, puntos = p, triangulos = t, desde = malla.triangulos.Count, detalle = enCabeza ? 1.6f : 1f });
                 var primero = malla.puntos.Count;
-                var lugares = p.Select(q => marco.lugar + marco.giro * q).ToArray();
+                var lugares = p.Select(q => marco.lugar + marco.giro * (enCabeza ? q * escala : q)).ToArray();
                 var unico = !enCabeza && rigida ? HuesoDe(malla, delCuerpo, lugares) : -1;
                 for (var i = 0; i < p.Length; i++)
                 {
@@ -318,7 +192,7 @@ namespace LightWars.EditorTools
 
         // Los colores de las piezas van en una imagen: con tan pocos puntos, puestos en ellos se correrían de uno a otro. La cuarta
         // cifra guarda lo que brilla solo, como los ojos.
-        static Texture2D Pintar(string clave, Malla malla, List<Talla> tallas)
+        internal static Texture2D Pintar(string clave, Malla malla, List<Talla> tallas)
         {
             var desplegada = new Mesh { indexFormat = IndexFormat.UInt32 };
             desplegada.SetVertices(tallas.SelectMany(t => t.puntos.Select(p => p * t.detalle)).ToList());
@@ -527,7 +401,7 @@ namespace LightWars.EditorTools
 
         // --- Material -------------------------------------------------------------------
 
-        static Material Material(Operador operador, Texture2D colores)
+        internal static Material Material(Operador operador, Texture2D colores)
         {
             var ruta = $"{Taller}{operador.clave}.mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(ruta);

@@ -11,7 +11,13 @@ namespace LightWars.Mapas
     {
         // De pie y apuntando, medido desde el suelo entre los pies.
         static readonly Vector3 Hombros = new(0f, 1.42f, 0.02f);
-        static readonly Vector3 Empunadura = new(0.13f, -0.1f, 0.3f);
+        // Con las dos manos juntas, los brazos casi estirados y el arma delante de la cara. Las largas van con la culata en el hombro.
+        static readonly Vector3 Empunadura = new(0.07f, -0.06f, 0.37f);
+        static readonly Vector3 CulataEnElHombro = new(0.12f, -0.1f, 0.02f);
+        // Con un arma larga el pecho se pone de lado: el hombro izquierdo se adelanta y la mano llega más lejos.
+        const float PechoDeLado = 30f;
+        // Lo que puede adelantarse un hombro para alcanzar.
+        const float AdelantaHombro = 0.07f;
         const float VelocidadDeCarrera = 4.4f;
         // Agachado: cuánto bajan la cadera y los hombros, y cuánto se echa hacia delante.
         const float BajaCadera = 0.44f;
@@ -27,11 +33,17 @@ namespace LightWars.Mapas
         const float GiroQuieto = 38f;
         const float SegundosDeCaida = 0.3f;
         const float SegundosDeGolpe = 0.28f;
+        // Desde cuántos metros se dibuja más sencillo, y cuánto tiene que acercarse para volver.
+        const float Lejos = 14f;
+        const float MargenDeLejos = 2f;
+        // En el menú, cuánto vuelve la cara hacia quien mira.
+        const float GiroDeCabezaEnElMenu = 16f;
 
         static readonly int X = Animator.StringToHash("x");
         static readonly int Z = Animator.StringToHash("z");
         static readonly int Ritmo = Animator.StringToHash("ritmo");
         static readonly int Jugador = Shader.PropertyToID("_Jugador");
+        static readonly int Tenido = Shader.PropertyToID("_Tenido");
         static readonly int Escuadra = Shader.PropertyToID("_Escuadra");
         static readonly int Sombra = Shader.PropertyToID("_Sombra");
         static readonly int Aparece = Shader.PropertyToID("_Aparece");
@@ -41,24 +53,35 @@ namespace LightWars.Mapas
         [SerializeField] Transform cabeza;
         [SerializeField] Transform[] brazoDerecho;
         [SerializeField] Transform[] brazoIzquierdo;
-        // Dónde va cada mano respecto al arma, con las manos separadas y juntas.
-        [SerializeField] Pose derechaLarga;
-        [SerializeField] Pose izquierdaLarga;
-        [SerializeField] Pose derechaCorta;
-        [SerializeField] Pose izquierdaCorta;
+        // El casco, la máscara y la armadura de los míticos.
+        [SerializeField] SkinnedMeshRenderer piezas;
         // Postura de la cabeza y altura del torso con el cuerpo quieto, para medir lo que añade la animación.
         [SerializeField] Quaternion reposoCabeza = Quaternion.identity;
         [SerializeField] Vector3 reposoTorso;
+        // El mismo cuerpo con menos triángulos, para cuando está lejos. No todos lo tienen.
+        [SerializeField] Mesh ligera;
+        Mesh completa;
 
         static readonly RaycastHit[] pisado = new RaycastHit[1];
 
+        /// <summary>La cámara de la partida, para saber quién está lejos. Null en el menú.</summary>
+        public static Camera Vista { get; set; }
+
         string personaje;
-        Color color;
+        bool enElMenu;
+        bool lejano;
+        Aura aura;
+        Color? color;
         Color escuadra;
         bool propio;
         Transform mancha;
         Animator animador;
-        Material material;
+        Material[] materiales;
+        Dedos dedosDerechos, dedosIzquierdos;
+        Quaternion reposoDerecho, reposoIzquierdo;
+        Vector3 hombroDerecho, hombroIzquierdo;
+        Vector3 empunadura;
+        bool larga;
         Transform soporte;
         ModeloArma arma;
         DatosArma datos;
@@ -131,21 +154,17 @@ namespace LightWars.Mapas
             }
         }
 
-        public void Configurar(SkinnedMeshRenderer piel, Transform torso, Transform cabeza, Transform[] derecho, Transform[] izquierdo,
-            Pose derechaLarga, Pose izquierdaLarga, Pose derechaCorta, Pose izquierdaCorta) =>
-            (this.piel, this.torso, this.cabeza, brazoDerecho, brazoIzquierdo, this.derechaLarga, this.izquierdaLarga, this.derechaCorta, this.izquierdaCorta) =
-            (piel, torso, cabeza, derecho, izquierdo, derechaLarga, izquierdaLarga, derechaCorta, izquierdaCorta);
+        /// <param name="piezas">Lo que lleva encima un mítico. Null en los soldados.</param>
+        public void Configurar(SkinnedMeshRenderer piel, SkinnedMeshRenderer piezas, Transform torso, Transform cabeza, Transform[] derecho, Transform[] izquierdo) =>
+            (this.piel, this.piezas, this.torso, this.cabeza, brazoDerecho, brazoIzquierdo) = (piel, piezas, torso, cabeza, derecho, izquierdo);
 
         /// <summary>Lo que hace falta para enseñar solo sus brazos.</summary>
-        public void Partes(string postura, out SkinnedMeshRenderer piel, out Transform[] derecho, out Transform[] izquierdo, out Pose manoDerecha, out Pose manoIzquierda)
-        {
-            var larga = postura == "larga";
-            (piel, derecho, izquierdo) = (this.piel, brazoDerecho, brazoIzquierdo);
-            (manoDerecha, manoIzquierda) = larga ? (derechaLarga, izquierdaLarga) : (derechaCorta, izquierdaCorta);
-        }
+        public void Partes(out SkinnedMeshRenderer piel, out SkinnedMeshRenderer piezas, out Transform[] derecho, out Transform[] izquierdo) =>
+            (piel, piezas, derecho, izquierdo) = (this.piel, this.piezas, brazoDerecho, brazoIzquierdo);
 
         /// <param name="propio">El de quien juega suena por el arma en primera persona, no por el muñeco.</param>
-        public static Muneco Crear(string personaje, DatosArma arma, DatosCamuflaje camuflaje, Color color, bool propio)
+        /// <param name="color">El de la partida. Null para llevar su uniforme.</param>
+        public static Muneco Crear(string personaje, DatosArma arma, DatosCamuflaje camuflaje, Color? color, bool propio)
         {
             var muneco = Instantiate(Resources.Load<GameObject>("Munecos/" + personaje)).GetComponent<Muneco>();
             muneco.personaje = personaje;
@@ -167,9 +186,22 @@ namespace LightWars.Mapas
             set
             {
                 piel.enabled = value;
+                if (piezas != null)
+                    piezas.enabled = value;
+                if (aura != null)
+                    aura.Visible = value;
                 mancha.gameObject.SetActive(value);
                 soporte.gameObject.SetActive(value);
             }
+        }
+
+        /// <summary>Para el menú: de pie, con el arma baja y mirando a quien lo mira. Ni sombra en el suelo ni pasos.</summary>
+        public void Posar()
+        {
+            enElMenu = true;
+            descanso = 1f;
+            mancha.gameObject.SetActive(false);
+            animador.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         }
 
         /// <summary>De 0, al sol, a 1.</summary>
@@ -178,12 +210,22 @@ namespace LightWars.Mapas
         /// <summary>Punta del cañón, de donde sale el trazo de cada bala.</summary>
         public Vector3 Boca => arma.Boca;
 
-        void Preparar(DatosArma datos, DatosCamuflaje camuflaje, Color color, bool propio)
+        void Preparar(DatosArma datos, DatosCamuflaje camuflaje, Color? color, bool propio)
         {
             (this.datos, this.camuflaje, this.color, this.propio) = (datos, camuflaje, color, propio);
             animador = GetComponent<Animator>();
-            material = piel.material;
-            material.SetColor(Jugador, color);
+            materiales = piezas == null ? new[] { piel.material } : new[] { piel.material, piezas.material };
+            foreach (var material in materiales)
+            {
+                if (color is { } suyo)
+                    material.SetColor(Jugador, suyo);
+                else
+                    material.SetFloat(Tenido, 0f);
+            }
+            aura = Aura.Poner(transform, CatalogoEfectos.DePersonaje(personaje), Vector2.zero, true);
+            (dedosDerechos, dedosIzquierdos) = (new Dedos(brazoDerecho[2]), new Dedos(brazoIzquierdo[2]));
+            (reposoDerecho, reposoIzquierdo) = (brazoDerecho[2].localRotation, brazoIzquierdo[2].localRotation);
+            (hombroDerecho, hombroIzquierdo) = (brazoDerecho[0].localPosition, brazoIzquierdo[0].localPosition);
             var huesos = GetComponentsInChildren<Transform>();
             cadera = System.Array.Find(huesos, h => h.name == "Body");
             (reposoCadera, giroTorso) = (cadera.localPosition, torso.localRotation);
@@ -191,6 +233,8 @@ namespace LightWars.Mapas
             soporte = new GameObject("Arma").transform;
             soporte.SetParent(transform, false);
             arma = new ModeloArma(soporte, datos.Clave, camuflaje);
+            larga = datos.Postura == "larga";
+            empunadura = larga ? CulataEnElHombro + Vector3.forward * arma.Culata : Empunadura;
             mancha = new GameObject("Sombra", typeof(MeshFilter), typeof(MeshRenderer)).transform;
             mancha.GetComponent<MeshFilter>().sharedMesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
             mancha.GetComponent<Renderer>().sharedMaterial = sombraRedonda != null ? sombraRedonda
@@ -252,6 +296,7 @@ namespace LightWars.Mapas
             caido = true;
             animador.CrossFade("caer", 0.08f);
             soporte.gameObject.SetActive(false);
+            Mapa.Dejar(transform);
             Destroy(gameObject, 2.6f);
         }
 
@@ -259,11 +304,16 @@ namespace LightWars.Mapas
         public void DeEscuadra(Color color)
         {
             escuadra = color;
-            material.SetColor(Escuadra, color);
+            foreach (var material in materiales)
+                material.SetColor(Escuadra, color);
         }
 
         /// <summary>De 0 a 1: parpadeo mientras nadie puede herirlo.</summary>
-        public void Proteger(bool protegido) => material.SetFloat(Aparece, protegido ? 1f : 0f);
+        public void Proteger(bool protegido)
+        {
+            foreach (var material in materiales)
+                material.SetFloat(Aparece, protegido ? 1f : 0f);
+        }
 
         void Update()
         {
@@ -278,14 +328,17 @@ namespace LightWars.Mapas
             animador.SetFloat(X, pasoVisto.x);
             animador.SetFloat(Z, pasoVisto.y);
 
-            // Unas pocas veces por segundo se mira si le da el sol.
-            if (Time.time >= proximaSombra)
+            // Unas pocas veces por segundo se mira si le da el sol y si está lejos.
+            if (Time.time >= proximaSombra && !enElMenu)
             {
                 proximaSombra = Time.time + 0.2f;
+                if (Vista != null)
+                    VerDeLejos((Vista.transform.position - transform.position).magnitude * Vista.fieldOfView / 60f > (lejano ? Lejos - MargenDeLejos : Lejos));
                 sombra = Physics.Raycast(transform.position + Vector3.up * 1.2f, Shader.GetGlobalVector("_MapaSol"), 40f, Capas.Mapa) ? 1f : 0f;
             }
             sombraVista = Mathf.MoveTowards(sombraVista, sombra, Time.deltaTime * 4f);
-            material.SetFloat(Sombra, sombraVista);
+            foreach (var material in materiales)
+                material.SetFloat(Sombra, sombraVista);
         }
 
         // Las piernas van hacia donde camina; el pecho y el arma, hacia donde apunta.
@@ -352,7 +405,7 @@ namespace LightWars.Mapas
             var tranquilo = !apuntando && !agachado && !Recargando && Time.time > ultimoDisparo + SegundosEnGuardia;
             // Quieto también baja algo el arma, pero menos y más tarde.
             var baja = !tranquilo ? 0f : andando && rapidez > 2.2f && propia.z > -0.5f ? 1f : Time.time > ultimoDisparo + 5f ? 0.4f : 0f;
-            descanso = Mathf.MoveTowards(descanso, baja, t * (baja > descanso ? 2.6f : 9f));
+            descanso = enElMenu ? 1f : Mathf.MoveTowards(descanso, baja, t * (baja > descanso ? 2.6f : 9f));
 
             if (enElAire)
                 tiempoEnElAire += t;
@@ -378,7 +431,8 @@ namespace LightWars.Mapas
         // Después de que la animación coloca el cuerpo.
         void LateUpdate()
         {
-            PosarSombra();
+            if (!enElMenu)
+                PosarSombra();
             // El arma sigue el vaivén del cuerpo al correr. Se mide antes de agacharlo.
             var vaiven = Vector3.Scale(transform.InverseTransformPoint(torso.position) - reposoTorso, new Vector3(0.6f, 0.7f, 0.3f));
             DoblarPiernas();
@@ -387,8 +441,8 @@ namespace LightWars.Mapas
             var golpe = Mathf.Clamp01(1f - (Time.time - ultimoGolpe) / SegundosDeGolpe);
             golpe *= golpe;
             torso.rotation = Quaternion.AngleAxis(-15f * golpe, transform.right) * Quaternion.AngleAxis(11f * golpe, transform.up) * torso.rotation;
-            torso.rotation = Quaternion.AngleAxis(-altura * 0.45f, transform.right) * torso.rotation;
-            cabeza.rotation = Quaternion.Slerp(cabeza.rotation, transform.rotation * Quaternion.Euler(-altura * 0.7f + 5f * enMira - 12f * golpe, 0f, -7f * enMira) * reposoCabeza, 0.8f);
+            torso.rotation = Quaternion.AngleAxis(-altura * 0.45f, transform.right) * Quaternion.AngleAxis(larga ? PechoDeLado : 0f, transform.up) * torso.rotation;
+            cabeza.rotation = Quaternion.Slerp(cabeza.rotation, transform.rotation * Quaternion.Euler(-altura * 0.7f + 5f * enMira - 12f * golpe, enElMenu ? GiroDeCabezaEnElMenu : 0f, -7f * enMira) * reposoCabeza, 0.8f);
 
             var disparo = Time.time - ultimoDisparo;
             float? recarga = Recargando ? (Time.time - inicioRecarga) / datos.SegundosDeRecarga : null;
@@ -402,13 +456,13 @@ namespace LightWars.Mapas
             hombros += Quaternion.Euler(inclinado.x, 0f, inclinado.y) * Hombros - Hombros + new Vector3(0f, 0.006f * respira, -0.05f * golpe);
             // Con el arma baja ya no sigue la vista arriba y abajo.
             var mira = Quaternion.Euler(-altura * (1f - 0.8f * baja) - 2.5f * retroceso + 16f * ladeo + 0.7f * respira - 6f * inercia.y, -inercia.x, -0.5f * inercia.x);
-            var agarre = Empunadura + EnLaCara * alza + AlDescansar * baja;
+            var agarre = empunadura + EnLaCara * alza + AlDescansar * baja;
             soporte.SetLocalPositionAndRotation(hombros + mira * (agarre + Vector3.back * (0.035f * retroceso) + Vector3.down * (0.08f * ladeo)),
                 mira * Quaternion.Euler(GiroAlDescansar * baja) * Quaternion.Euler(0f, 0f, -22f * ladeo));
 
-            var larga = datos.Postura == "larga";
-            Agarrar(brazoDerecho, larga ? derechaLarga : derechaCorta, new Vector3(0.75f, -0.7f, -0.2f));
-            Agarrar(brazoIzquierdo, arma.ManoIzquierda(larga ? izquierdaLarga : izquierdaCorta, disparo, recarga), new Vector3(-0.6f, -0.8f, 0.1f));
+            (brazoDerecho[0].localPosition, brazoIzquierdo[0].localPosition) = (hombroDerecho, hombroIzquierdo);
+            Agarrar(brazoDerecho, reposoDerecho, arma.ManoDerecha(dedosDerechos), new Vector3(0.75f, -0.7f, -0.2f));
+            Agarrar(brazoIzquierdo, reposoIzquierdo, arma.ManoIzquierda(disparo, recarga, dedosIzquierdos), new Vector3(-0.6f, -0.8f, 0.1f));
         }
 
         static float Suave(float x) => x * x * (3f - 2f * x);
@@ -445,13 +499,43 @@ namespace LightWars.Mapas
             derecha.Alcanzar(piernas * transform.TransformDirection(0.35f, 0.1f, 1f), fija);
         }
 
+        public void DeLejos(Mesh ligera) => this.ligera = ligera;
+
+        /// <summary>De lejos se dibuja con menos triángulos: no se nota y el teléfono lo agradece.</summary>
+        public void VerDeLejos(bool lejos)
+        {
+            lejano = lejos;
+            if (ligera == null)
+                return;
+            completa ??= piel.sharedMesh;
+            var toca = lejos ? ligera : completa;
+            if (piel.sharedMesh != toca)
+                piel.sharedMesh = toca;
+        }
+
         public void Reposo(Quaternion cabeza, Vector3 torso) => (reposoCabeza, reposoTorso) = (cabeza, torso);
 
-        void Agarrar(Transform[] brazo, Pose mano, Vector3 codo)
+        void Agarrar(Transform[] brazo, Quaternion reposo, Pose mano, Vector3 codo)
         {
-            var (hombro, antebrazo, muneca) = (brazo[0], brazo[1], brazo[2]);
-            Doblar(hombro, antebrazo, muneca, soporte.TransformPoint(mano.position), transform.TransformDirection(codo));
-            muneca.rotation = soporte.rotation * mano.rotation;
+            var destino = soporte.TransformPoint(mano.position);
+            var hacia = destino - brazo[0].position;
+            var alcance = (Vector3.Distance(brazo[0].position, brazo[1].position) + Vector3.Distance(brazo[1].position, brazo[2].position)) * 0.97f;
+            brazo[0].position += hacia.normalized * Mathf.Clamp(hacia.magnitude - alcance, 0f, AdelantaHombro);
+            Doblar(brazo[0], brazo[1], brazo[2], destino, transform.TransformDirection(codo));
+            Torcer(brazo[1], brazo[2], reposo, soporte.rotation * mano.rotation);
+        }
+
+        /// <summary>Gira la muñeca y reparte lo que se tuerce sobre sí misma con el antebrazo, como en un brazo de verdad.</summary>
+        /// <param name="reposo">El giro de la muñeca con el brazo caído.</param>
+        /// <param name="mano">Cómo tiene que quedar, en el mundo.</param>
+        public static void Torcer(Transform antebrazo, Transform muneca, Quaternion reposo, Quaternion mano)
+        {
+            muneca.rotation = mano;
+            var eje = muneca.localPosition.normalized;
+            var q = muneca.localRotation * Quaternion.Inverse(reposo);
+            var grados = Mathf.DeltaAngle(0f, 2f * Mathf.Rad2Deg * Mathf.Atan2(q.x * eje.x + q.y * eje.y + q.z * eje.z, q.w));
+            antebrazo.rotation *= Quaternion.AngleAxis(grados * 0.55f, eje);
+            muneca.rotation = mano;
         }
 
         /// <summary>Dobla un brazo o una pierna para que su punta llegue a un sitio.</summary>
@@ -472,7 +556,14 @@ namespace LightWars.Mapas
         static void Girar(Transform hueso, Vector3 desde, Vector3 hasta) =>
             hueso.rotation = Quaternion.FromToRotation(desde, hasta) * hueso.rotation;
 
-        void OnDestroy() => Destroy(material);
+        void OnDestroy()
+        {
+            // Los brazos en primera persona parten de un muñeco que no llega a prepararse.
+            if (materiales == null)
+                return;
+            foreach (var material in materiales)
+                Destroy(material);
+        }
     }
 
     /// <summary>Capas de física: lo construido por un lado y los jugadores por otro.</summary>

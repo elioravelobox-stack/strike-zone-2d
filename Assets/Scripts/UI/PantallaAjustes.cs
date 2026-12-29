@@ -52,7 +52,8 @@ namespace LightWars.UI
             var perfil = ui.Boton(menu.transform, "Perfil", Secundario, () => Mostrar(0), alto: 130);
             var sonido = ui.Boton(menu.transform, "Sonido y gráficos", Secundario, () => Mostrar(1), alto: 130);
             ui.Boton(menu.transform, "Controles", Secundario, () => mandos.AbrirAsync(), alto: 130);
-            pestanas = new[] { perfil, sonido }.Select(t => t.transform.parent.GetComponent<Image>()).ToArray();
+            var creditos = ui.Boton(menu.transform, "Créditos", Secundario, () => Mostrar(2), alto: 130);
+            pestanas = new[] { perfil, sonido, creditos }.Select(t => t.transform.parent.GetComponent<Image>()).ToArray();
             var hueco = Contenedor(menu.transform, "Hueco", vertical: true);
             hueco.GetComponent<LayoutElement>().flexibleHeight = 1;
             ui.Boton(menu.transform, "Listo", Acento, () =>
@@ -91,13 +92,13 @@ namespace LightWars.UI
             aviso.text = "";
             for (var i = 0; i < pestanas.Length; i++)
                 pestanas[i].color = i == cual ? Elegida : Secundario;
-            if (cual == 1)
-            {
-                Vaciar();
-                Sonido();
-                return;
-            }
             Vaciar();
+            if (cual == 1)
+                Sonido();
+            if (cual == 2)
+                Creditos();
+            if (cual != 0)
+                return;
             Perfil();
             if (!backend.HaySesion)
                 return;
@@ -158,6 +159,28 @@ namespace LightWars.UI
                 (raya.rectTransform.offsetMin, raya.rectTransform.offsetMax) = (Vector2.zero, new Vector2(0f, 8f));
                 (raya.color, raya.raycastTarget) = (color, false);
             }
+        }
+
+        // --- Créditos -------------------------------------------------------------
+
+        // Quienes dejaron sus modelos, fotos y grabaciones para que cualquiera los use. Con más detalle, en los LEEME.txt de cada carpeta.
+        void Creditos()
+        {
+            Titulo("Hecho con el trabajo de");
+            foreach (var (que, quien) in new[]
+            {
+                ("Soldados", "Microsoft Rocketbox, © 2020 Microsoft. Licencia MIT"),
+                ("Escorpión", "Kutejnikov, en OpenGameArt. Licencia CC BY 4.0, con cambios"),
+                ("AK-47", "loafbrr, en OpenGameArt"),
+                ("M4", "3dmodelscc0.com, en OpenGameArt"),
+                ("Las demás armas", "Dominio público (CC0), en OpenGameArt"),
+                ("Movimientos", "Quaternius. Dominio público (CC0)"),
+                ("Texturas y fondos", "Poly Haven. Dominio público (CC0)"),
+                ("Disparos", "B. Jaszczak, B. Nelson, K. Heras y M. Nanney (CC0)"),
+                ("Recargas", "SpringySpringo y zer0_sol, en OpenGameArt (CC0)"),
+                ("Detector de personas", "YOLOX, © 2021-2022 Megvii Inc. Licencia Apache 2.0")
+            })
+                ui.Fila(contenido, que, quien, Apagado);
         }
 
         // --- Sonido y gráficos ----------------------------------------------------

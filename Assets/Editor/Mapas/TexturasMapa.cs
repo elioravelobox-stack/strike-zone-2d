@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using UnityEditor;
 using UnityEngine;
@@ -42,7 +43,10 @@ namespace LightWars.EditorTools
             Foto("texturas-templo/tree_bark_03", "corteza", 1.0f, new Vector3(0.6f, 0.2f, 0.77f), new Color(1f, 1f, 0.95f));
             AssetDatabase.Refresh();
             foreach (var nombre in new[] { "muro", "arenisca", "losa", "roca", "suelo", "corteza" })
+            {
                 Ajustar(nombre + ".jpg", 1024, true, false);
+                AjustarRelieve(nombre);
+            }
             Dibujos();
         }
 
@@ -60,6 +64,8 @@ namespace LightWars.EditorTools
             AssetDatabase.Refresh();
             foreach (var nombre in new[] { "asfalto", "hormigon", "chapa", "oxido", "ladrillo", "tablas", "pintura" })
                 Ajustar(nombre + ".jpg", nombre is "oxido" or "pintura" ? 512 : 1024, true, false);
+            foreach (var nombre in new[] { "asfalto", "hormigon", "chapa", "ladrillo", "tablas" })
+                AjustarRelieve(nombre);
             Ajustar(CieloDelPuerto, 4096, true, false);
         }
 
@@ -72,7 +78,10 @@ namespace LightWars.EditorTools
             CieloDeArena();
             AssetDatabase.Refresh();
             foreach (var nombre in new[] { "arena", "adobe", "cal" })
+            {
                 Ajustar(nombre + ".jpg", 1024, true, false);
+                AjustarRelieve(nombre);
+            }
             Ajustar(CieloDelDesierto, 4096, true, false);
         }
 
@@ -97,7 +106,8 @@ namespace LightWars.EditorTools
             importador.alphaIsTransparency = transparente;
             importador.alphaSource = transparente ? TextureImporterAlphaSource.FromInput : TextureImporterAlphaSource.None;
             importador.wrapMode = repetir ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
-            importador.mipmapEnabled = true;
+            // El cielo nunca se ve más pequeño que su foto.
+            importador.mipmapEnabled = !archivo.StartsWith("cielo");
             // Al alejarse, las hojas conservan su bulto en vez de deshacerse.
             importador.mipMapsPreserveCoverage = transparente;
             importador.alphaTestReferenceValue = 0.45f;
@@ -132,6 +142,73 @@ namespace LightWars.EditorTools
                 salida[i] = new Color(c.r * tinte.r, c.g * tinte.g, c.b * tinte.b).gamma;
             });
             Guardar(destino + ".jpg", salida, ancho, alto);
+            Relieve(origen, destino);
+        }
+
+        /// <summary>El relieve de una textura, a la mitad de su tamaño. En el azul va cuánto brilla: más en lo alto y liso que en las grietas.</summary>
+        static void Relieve(string origen, string destino)
+        {
+            var (hueco, ancho, alto) = Leer(origen + "_ao_1k.jpg");
+            var (relieve, _, _) = Leer(origen + "_nor_gl_1k.jpg");
+            var (w, h) = (ancho / 2, alto / 2);
+            var salida = new Color[w * h];
+            for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+            {
+                var (n, liso) = (Color.clear, 0f);
+                for (var k = 0; k < 4; k++)
+                {
+                    var i = (y * 2 + k / 2) * ancho + x * 2 + k % 2;
+                    n += relieve[i] / 4f;
+                    liso += hueco[i].r * relieve[i].b / 4f;
+                }
+                salida[y * w + x] = new Color(n.r, n.g, Mathf.Clamp01(liso * liso * 1.15f));
+            }
+            // De media tiene que mirar de frente: si no, la pared entera se vería torcida.
+            var (torcidoX, torcidoY) = (salida.Average(c => c.r) - 0.5f, salida.Average(c => c.g) - 0.5f);
+            for (var i = 0; i < salida.Length; i++)
+                (salida[i].r, salida[i].g) = (Mathf.Clamp01(salida[i].r - torcidoX), Mathf.Clamp01(salida[i].g - torcidoY));
+            Guardar(destino + "_relieve.jpg", salida, w, h);
+        }
+
+        static void AjustarRelieve(string nombre)
+        {
+            Ajustar(nombre + "_relieve.jpg", 512, true, false);
+            var importador = (TextureImporter)AssetImporter.GetAtPath(Destino + nombre + "_relieve.jpg");
+            importador.sRGBTexture = false;
+            importador.SaveAndReimport();
+        }
+
+        /// <summary>Solo los relieves, sin volver a hacer las demás texturas.</summary>
+        [MenuItem("LightWars/Mapas/Relieves")]
+        public static void Relieves()
+        {
+            var todos = new[]
+            {
+                ("texturas-templo/japanese_stone_wall", "muro"), ("texturas-templo/sandstone_blocks_05", "arenisca"), ("texturas-templo/stone_tiles_02", "losa"),
+                ("texturas-templo/mossy_rock", "roca"), ("texturas-templo/brown_mud_leaves_01", "suelo"), ("texturas-templo/tree_bark_03", "corteza"),
+                ("texturas-puerto/asphalt_02", "asfalto"), ("texturas-puerto/concrete_wall_003", "hormigon"), ("texturas-puerto/corrugated_iron_02", "chapa"),
+                ("texturas-puerto/factory_brick", "ladrillo"), ("texturas-puerto/weathered_planks", "tablas"),
+                ("texturas-desierto/sand_01", "arena"), ("texturas-desierto/rough_plasterbrick_05", "adobe"), ("texturas-desierto/white_rough_plaster", "cal")
+            };
+            foreach (var (origen, destino) in todos)
+                Relieve(origen, destino);
+            AssetDatabase.Refresh();
+            foreach (var (_, destino) in todos)
+                AjustarRelieve(destino);
+        }
+
+        /// <summary>Los tres mapas desde cero, con sus fotos.</summary>
+        public static void TodosLosMapas()
+        {
+            Relieves();
+            var cuales = (Environment.GetEnvironmentVariable("MAPAS") ?? "templo,puerto,desierto").Split(',');
+            if (cuales.Contains("templo"))
+                EditorTools.Templo.ConstruirYFotos();
+            if (cuales.Contains("puerto"))
+                EditorTools.Puerto.ConstruirYFotos();
+            if (cuales.Contains("desierto"))
+                EditorTools.Desierto.ConstruirYFotos();
         }
 
         static (Color[], int, int) Leer(string archivo)

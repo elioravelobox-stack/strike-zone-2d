@@ -21,11 +21,15 @@ namespace LightWars.UI
 
         ConstructorUI ui;
         GameObject panel;
+        RectTransform lista;
         Transform tarjetas;
         Transform ficha;
         Text titulo;
         Text aviso;
         float anchoTarjeta;
+        int porFila;
+        // Cuántas tarjetas hay, y cuál es la de lo que lleva puesto.
+        int cuantas, puesta;
         string visto;
 
         protected ControlProgreso Progreso { get; private set; }
@@ -45,6 +49,7 @@ namespace LightWars.UI
         protected void Montar(Transform lienzo, ControlProgreso progreso, ControlSala sala, string nombre, int porFila, float altoFigura, Vector2 lugarFigura)
         {
             Progreso = progreso;
+            this.porFila = porFila;
             anchoTarjeta = (AnchoLista - Hueco * (porFila - 1)) / porFila;
 
             panel = new GameObject(nombre, typeof(Image), typeof(CanvasGroup));
@@ -66,9 +71,10 @@ namespace LightWars.UI
             titulo = ui.Texto(raiz.transform, "", 60, Color.white, 80, FontStyle.Bold);
             aviso = ui.Texto(raiz.transform, "", 34, new Color(1f, 0.8f, 0.4f), 44);
 
-            var cuadricula = new GameObject("Tarjetas", typeof(RectTransform), typeof(GridLayoutGroup), typeof(LayoutElement));
-            cuadricula.transform.SetParent(raiz.transform, false);
-            cuadricula.GetComponent<LayoutElement>().flexibleHeight = 1;
+            // Si no caben todas a lo alto, se deslizan: el título, la ficha y el botón se quedan en su sitio.
+            lista = (RectTransform)ListaDesplazable(raiz.transform);
+            var cuadricula = new GameObject("Tarjetas", typeof(RectTransform), typeof(GridLayoutGroup));
+            cuadricula.transform.SetParent(lista, false);
             var grupo = cuadricula.GetComponent<GridLayoutGroup>();
             grupo.cellSize = new Vector2(anchoTarjeta, AltoTarjeta);
             grupo.spacing = Vector2.one * Hueco;
@@ -99,6 +105,8 @@ namespace LightWars.UI
             aviso.text = Aviso;
             Pintar();
             panel.SetActive(true);
+            // Se abre por donde está lo que lleva puesto, y asoma la fila de antes.
+            lista.anchoredPosition = Vector2.up * Mathf.Max(0f, (puesta / porFila - 0.5f) * (AltoTarjeta + Hueco));
         }
 
         void Pintar()
@@ -108,6 +116,7 @@ namespace LightWars.UI
             foreach (Transform hijo in ficha)
                 Destroy(hijo.gameObject);
             titulo.text = Titulo;
+            (cuantas, puesta) = (0, 0);
             Pintar(visto);
         }
 
@@ -115,6 +124,9 @@ namespace LightWars.UI
         /// <param name="dibujar">Pone la imagen de la tarjeta.</param>
         protected void Tarjeta(string clave, string nombre, Logro logro, Action<RawImage> dibujar)
         {
+            if (clave == Puesto)
+                puesta = cuantas;
+            cuantas++;
             var tarjeta = new GameObject(nombre, typeof(Image), typeof(Button));
             tarjeta.transform.SetParent(tarjetas, false);
             var fondo = tarjeta.GetComponent<Image>();

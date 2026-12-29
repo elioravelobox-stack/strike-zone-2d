@@ -119,6 +119,7 @@ namespace LightWars.Combate
             var (armasAntes, personajesAntes, camuflajesAntes) = (Armas, Personajes, Camuflajes);
             progreso = nuevo;
             // El servidor puede tener ya cosas que llegarán en otra versión del juego.
+            progreso.armas = Conocidos(progreso.armas, clave => CatalogoArmas.Buscar(clave).Clave == clave);
             progreso.personajes = Conocidos(progreso.personajes, clave => CatalogoPersonajes.Buscar(clave).Clave == clave);
             progreso.camuflajes = Conocidos(progreso.camuflajes, clave => CatalogoCamuflajes.Buscar(clave) != null);
             AlCambiar?.Invoke();

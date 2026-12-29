@@ -17,6 +17,8 @@ De Poly Haven (https://polyhaven.com), con licencia CC0: se pueden usar y cambia
   adobe.jpg      rough_plasterbrick_05
   cal.jpg        white_rough_plaster
 
+Los *_relieve.jpg salen de las mismas texturas (LightWars > Mapas > Relieves).
+
 Dibujadas por el propio proyecto (Assets/Editor/Mapas/TexturasMapa.cs):
   musgo.jpg, hojas.png, cielo.jpg, fuego.png, cielo_puerto.jpg, cielo_desierto.jpg, pintura.jpg
 

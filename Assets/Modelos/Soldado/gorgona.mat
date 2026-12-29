@@ -40,6 +40,7 @@ Material:
     - _Chaleco: {r: 0.2, g: 0.15, b: 0.08, a: 1}
     - _Clara: {r: 0.3, g: 0.45, b: 0.2, a: 1}
     - _Correaje: {r: 0.16, g: 0.1, b: 0.05, a: 1}
+    - _Escuadra: {r: 0, g: 0, b: 0, a: 0}
     - _Guantes: {r: 0.07, g: 0.12, b: 0.08, a: 1}
     - _Jugador: {r: 1, g: 1, b: 1, a: 1}
     - _Oscura: {r: 0.04, g: 0.1, b: 0.07, a: 1}

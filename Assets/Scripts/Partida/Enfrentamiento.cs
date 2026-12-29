@@ -106,7 +106,7 @@ namespace LightWars.Partida
 
             var camara = vista.CamaraPartida;
             arma = Arma.Crear(camara.transform, CatalogoArmas.Buscar(sala.Yo.arma), CatalogoCamuflajes.Buscar(sala.Yo.camuflaje),
-                CatalogoPersonajes.Buscar(sala.Yo.personaje), ColorRopa.Buscar(sala.Yo.color).Muestra);
+                CatalogoPersonajes.Buscar(sala.Yo.personaje));
             hudArma = new GameObject("HudCombate").AddComponent<HudCombate>();
             hudArma.MostrarArma(arma.Datos.Nombre);
             hudArma.AlRecargar = arma.Recargar;

@@ -87,10 +87,11 @@ namespace LightWars.EditorTools
             mapa.enabled = false;
             mapa.runInEditMode = true;
             mapa.enabled = true;
+            Mapa.ConRelieve = true;
             var camara = new GameObject("Camara").AddComponent<Camera>();
             camara.fieldOfView = 60f;
             camara.nearClipPlane = 0.05f;
-            camara.farClipPlane = 90f;
+            camara.farClipPlane = 130f;
             camara.allowHDR = false;
             camara.clearFlags = CameraClearFlags.SolidColor;
             var carpeta = $"{Environment.GetEnvironmentVariable("SS")}/{clave}/";
@@ -98,18 +99,25 @@ namespace LightWars.EditorTools
             foreach (var (nombre, desde, hacia) in vistas)
             {
                 camara.transform.SetPositionAndRotation(desde, Quaternion.LookRotation(hacia - desde));
+                mapa.Encender(desde);
                 Fotografiar(camara, carpeta + nombre + ".jpg", 1280, 576);
             }
+            // Desde arriba, para ver el plano entero.
+            (camara.orthographic, camara.orthographicSize) = (true, mapa.Medio + 2f);
+            camara.transform.SetPositionAndRotation(Vector3.up * 60f, Quaternion.Euler(90f, 0f, 0f));
+            Fotografiar(camara, carpeta + "plano.jpg", 1000, 1000);
+            camara.orthographic = false;
             var tarjeta = $"Assets/Resources/Fondos/mapa_{clave}.jpg";
             camara.fieldOfView = campo;
             camara.transform.SetPositionAndRotation(mirador, Quaternion.LookRotation(mira - mirador));
+            mapa.Encender(mirador);
             Fotografiar(camara, tarjeta, 1600, 900);
             File.Copy(tarjeta, carpeta + "tarjeta.jpg", true);
             AssetDatabase.ImportAsset(tarjeta);
             var importador = (TextureImporter)AssetImporter.GetAtPath(tarjeta);
             importador.mipmapEnabled = false;
             importador.npotScale = TextureImporterNPOTScale.None;
-            importador.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = 2048, format = TextureImporterFormat.ASTC_6x6 });
+            importador.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = 1024, format = TextureImporterFormat.ASTC_6x6, compressionQuality = 100 });
             importador.SaveAndReimport();
             Debug.Log("MAPA fotos listas");
         }

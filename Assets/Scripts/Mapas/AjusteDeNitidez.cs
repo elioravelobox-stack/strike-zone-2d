@@ -52,7 +52,11 @@ namespace LightWars.Mapas
             Medir();
         }
 
-        void OnDisable() => (dibujo.renderScale, dibujo.msaaSampleCount) = (puntosNormales, bordesNormales);
+        void OnDisable()
+        {
+            (dibujo.renderScale, dibujo.msaaSampleCount) = (puntosNormales, bordesNormales);
+            Combate.Aura.Cantidad = 1f;
+        }
 
         void OnApplicationPause(bool pausado) => Medir();
 
@@ -62,6 +66,8 @@ namespace LightWars.Mapas
             var (puntos, bordes) = Niveles[nivel];
             dibujo.renderScale = puntos * Mathf.Min(1f, LineasComoMucho / Mathf.Max(1, Mathf.Min(Screen.width, Screen.height)));
             dibujo.msaaSampleCount = bordes;
+            Combate.Aura.Cantidad = nivel < NivelMedio ? 1f : nivel < NivelBajo ? 0.6f : 0.35f;
+            Mapa.ConRelieve = nivel < NivelBajo - 1;
         }
 
         void Recordar(int nivel)

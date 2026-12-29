@@ -13,11 +13,10 @@ namespace LightWars.EditorTools
     /// Monta los modelos de Assets/Modelos/Armas en prefabs listos para el juego (Assets/Resources/Armas).
     /// Solo hay que repetirlo desde el menú si cambia un modelo, una textura o una medida de aquí.
     /// </summary>
-    public static class PrepararArmas
+    public static partial class PrepararArmas
     {
         const string Origen = "Assets/Modelos/Armas/";
         const string Destino = "Assets/Resources/Armas/";
-        const float AltoSobreLaMano = 0.1f;
 
         [MenuItem("LightWars/Preparar armas")]
         public static void Preparar()
@@ -31,11 +30,15 @@ namespace LightWars.EditorTools
             // Largo en metros, como las armas de verdad, y cuánto queda la culata por detrás de la mano.
             Montar("rifle", "rifle.obj", 0f, 1.02f, 0.38f, fuego, "Cargador", _ => "rifle");
             Montar("uzi", "uzi.obj", 0f, 0.36f, 0.1f, fuego, "Cargador", _ => "uzi");
-            Montar("escopeta", "escopeta.obj", 0f, 1.1f, 0.4f, fuego, "Corredera", _ => "escopeta");
+            Montar("escopeta", "escopeta.obj", 0f, 1.1f, 0.325f, fuego, "Corredera", _ => "escopeta", null, 0.05f);
             Montar("ak47", "ak47.fbx", 90f, 0.88f, 0.3f, fuego, "Magazine",
                 material => material.StartsWith("Ammunition") ? "ak47_cargador" : "ak47");
             Montar("m4", "m4.fbx", 180f, 0.84f, 0.3f, fuego, "Magazine", _ => "m4");
+            Montar("escorpion", "escorpion.obj", 0f, 0.36f, 0.09f, fuego, "Cargador", _ => "escorpion");
+            Montar("aguila", "aguila.fbx", 0f, 0.3f, 0.06f, fuego, "Magazine", _ => "aguila", AguilaEnSuFoto);
+            Montar("francotirador", "francotirador.obj", 0f, 1.22f, 0.42f, fuego, "Cargador", _ => "francotirador", null, 0.19f);
             AssetDatabase.SaveAssets();
+            PrepararAgarres.Preparar();
         }
 
         static void AjustarTextura(string ruta)
@@ -45,21 +48,40 @@ namespace LightWars.EditorTools
             importador.textureType = esRelieve ? TextureImporterType.NormalMap : TextureImporterType.Default;
             importador.sRGBTexture = !esRelieve && !ruta.EndsWith("_metal.png");
             importador.maxTextureSize = 1024;
-            // El color es lo que más se mira; el brillo y el relieve aguantan la mitad de datos.
-            var formato = ruta.EndsWith("_color.png") ? TextureImporterFormat.ASTC_6x6 : TextureImporterFormat.ASTC_8x8;
-            importador.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = 1024, format = formato });
-            importador.SaveAndReimport();
+            // El color es lo que más se mira, y el relieve lo que da el detalle; el brillo aguanta la mitad de lado.
+            // Medido: con 8x8, estos colores pierden mucho más que los demás.
+            var delicado = new[] { "ak47_color", "uzi_color", "escorpion_color", "francotirador_color" }.Contains(Path.GetFileNameWithoutExtension(ruta));
+            var formato = delicado ? TextureImporterFormat.ASTC_6x6 : TextureImporterFormat.ASTC_8x8;
+            var lado = ruta.EndsWith("_metal.png") ? 512 : 1024;
+            var suyo = importador.GetPlatformTextureSettings("Android");
+            var lista = suyo.overridden && suyo.format == formato && suyo.maxTextureSize == lado;
+            importador.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = lado, format = formato, compressionQuality = 100 });
+            if (!lista)
+                importador.SaveAndReimport();
         }
 
+        /// <param name="alto">Lo que sube por encima de la mano, con su mira.</param>
+        /// <param name="enSuFoto">Dónde cae cada material dentro de la foto común, cuando el modelo traía una por pieza.</param>
         static void Montar(string clave, string archivo, float giro, float largo, float culata, Material fuego,
-            string parteMovil, Func<string, string> texturas)
+            string parteMovil, Func<string, string> texturas, Func<string, Rect> enSuFoto = null, float alto = 0.1f)
         {
+            var elegidas = Environment.GetEnvironmentVariable("ARMAS")?.Split(',');
+            if (elegidas != null && !elegidas.Contains(clave))
+                return;
+            if (enSuFoto != null && AssetImporter.GetAtPath(Origen + archivo) is ModelImporter { isReadable: false } cerrado)
+            {
+                // Para juntar sus piezas hay que poder leerlas. Al juego solo van las mallas ya juntas.
+                cerrado.isReadable = true;
+                cerrado.SaveAndReimport();
+            }
             var raiz = new GameObject(clave);
             var modelo = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Origen + archivo), raiz.transform);
             modelo.name = "Modelo";
             modelo.transform.localRotation = Quaternion.Euler(0f, giro, 0f) * modelo.transform.localRotation;
 
             var materiales = new Dictionary<string, Material>();
+            if (enSuFoto != null)
+                Fundir(modelo.transform, clave, enSuFoto);
             var piezas = modelo.GetComponentsInChildren<MeshRenderer>();
             foreach (var pieza in piezas)
             {
@@ -77,10 +99,13 @@ namespace LightWars.EditorTools
             modelo.transform.localScale *= largo / caja.size.z;
             // El origen queda en la empuñadura, para que el arma gire en la mano. La mira, a la misma altura en todas.
             caja = Medir(piezas);
-            modelo.transform.position -= new Vector3(caja.center.x, caja.max.y - AltoSobreLaMano, caja.min.z + culata);
+            modelo.transform.position -= new Vector3(caja.center.x, caja.max.y - alto, caja.min.z + culata);
 
             var movil = piezas.First(p => p.name.StartsWith(parteMovil)).transform;
             Agrupar(raiz.transform, movil, parteMovil == "Corredera" ? "Corredera" : "Cargador");
+            // La parte de arriba de la pistola, que va y viene con cada disparo.
+            if (piezas.FirstOrDefault(p => p.name == "Carro") is { } carro)
+                Agrupar(raiz.transform, carro.transform, "Carro");
 
             var destello = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.DestroyImmediate(destello.GetComponent<Collider>());
@@ -91,7 +116,10 @@ namespace LightWars.EditorTools
             destello.GetComponent<MeshRenderer>().sharedMaterial = fuego;
             destello.SetActive(false);
 
-            PonerVisor(raiz.transform, piezas, clave == "uzi" ? 0.02f : 0.06f);
+            if (clave == "francotirador")
+                PonerCatalejo(raiz.transform, piezas);
+            else
+                PonerVisor(raiz.transform, piezas, clave is "uzi" or "escorpion" ? 0.02f : clave == "aguila" ? 0.09f : 0.06f);
 
             Debug.Log($"ARMA {clave} caja {Medir(piezas).min:F3} a {Medir(piezas).max:F3} boca {Boca(piezas):F3} " +
                 $"piezas {string.Join(",", piezas.Select(p => p.name))} " +
@@ -135,6 +163,130 @@ namespace LightWars.EditorTools
             var lente = Pieza(visor, "Lente", Resources.GetBuiltinResource<Mesh>("Quad.fbx"), MaterialVisor("visor_lente", true));
             lente.localScale = new Vector3(MedioAnchoVisor * 2f, MedioAltoVisor * 2f, 1f);
             Debug.Log($"VISOR {raiz.name} apoyo {apoyo:F3} estorba {estorba:F3} centro {centro:F3}");
+        }
+
+        /// <summary>Este fusil ya trae su mira telescópica: solo se apunta dónde queda el ojo.</summary>
+        static void PonerCatalejo(Transform raiz, MeshRenderer[] piezas)
+        {
+            var caja = Medir(piezas);
+            // El tubo es lo más alto del arma; su lente trasera, lo que queda más atrás a esa altura.
+            var tubo = Vertices(piezas).Where(v => v.y > caja.max.y - 0.05f).ToList();
+            var visor = new GameObject("Visor").transform;
+            visor.SetParent(raiz, false);
+            visor.localPosition = new Vector3(0f, (tubo.Max(v => v.y) + tubo.Min(v => v.y)) / 2f, tubo.Min(v => v.z));
+            Debug.Log($"VISOR {raiz.name} centro {visor.localPosition:F3}");
+        }
+
+        // --- Pistola ----------------------------------------------------------------------
+
+        // Las siete fotos de la pistola van juntas en una: arriba el carro y el armazón; abajo las cachas y, en cuartos, lo demás.
+        static Rect AguilaEnSuFoto(string material)
+        {
+            var m = material.ToLowerInvariant();
+            return m.Contains("slide") ? new Rect(0f, 0.5f, 0.5f, 0.5f) : m.Contains("frame") ? new Rect(0.5f, 0.5f, 0.5f, 0.5f)
+                : m.Contains("grip") ? new Rect(0f, 0f, 0.5f, 0.5f) : m.Contains("magazine") ? new Rect(0.5f, 0.25f, 0.25f, 0.25f)
+                : m.Contains("barrel") ? new Rect(0.75f, 0.25f, 0.25f, 0.25f) : m.Contains("accessor") ? new Rect(0.5f, 0f, 0.25f, 0.25f)
+                : new Rect(0.75f, 0f, 0.25f, 0.25f);
+        }
+
+        /// <summary>Junta las piezas sueltas en tres mallas, Cuerpo, Carro y Magazine, con un solo material.</summary>
+        static void Fundir(Transform modelo, string clave, Func<string, Rect> enSuFoto)
+        {
+            var piezas = modelo.GetComponentsInChildren<Renderer>();
+            var grupos = new Dictionary<string, List<CombineInstance>>();
+            foreach (var pieza in piezas)
+            {
+                var materiales = pieza.sharedMaterials;
+                Debug.Log($"ARMA {clave} trozo {pieza.name}: {string.Join(", ", materiales.Select(m => m == null ? "-" : m.name))} caja {pieza.bounds.min:F3} {pieza.bounds.max:F3}");
+                var entera = pieza is SkinnedMeshRenderer conHuesos ? Quieta(conHuesos) : pieza.GetComponent<MeshFilter>().sharedMesh;
+                for (var s = 0; s < entera.subMeshCount; s++)
+                {
+                    var nombre = materiales[Mathf.Min(s, materiales.Length - 1)] == null ? "" : materiales[Mathf.Min(s, materiales.Length - 1)].name;
+                    var (n, sitio) = (nombre.ToLowerInvariant(), enSuFoto(nombre));
+                    // Las balas van dentro del cargador: no se ven.
+                    if (n.Contains("bullet"))
+                        continue;
+                    var malla = Object.Instantiate(entera);
+                    malla.uv = malla.uv.Select(uv => new Vector2(sitio.x + Mathf.Repeat(uv.x, 1.0001f) * sitio.width, sitio.y + Mathf.Repeat(uv.y, 1.0001f) * sitio.height)).ToArray();
+                    var grupo = n.Contains("slide") ? "Carro" : n.Contains("magazine") ? "Magazine" : "Cuerpo";
+                    if (!grupos.TryGetValue(grupo, out var lista))
+                        grupos[grupo] = lista = new List<CombineInstance>();
+                    lista.Add(new CombineInstance
+                    {
+                        mesh = malla, subMeshIndex = s,
+                        transform = modelo.worldToLocalMatrix * (pieza is SkinnedMeshRenderer { sharedMesh: { bindposeCount: > 0 } } ? Matrix4x4.identity : pieza.transform.localToWorldMatrix)
+                    });
+                }
+            }
+            foreach (Transform hijo in modelo.Cast<Transform>().ToArray())
+                Object.DestroyImmediate(hijo.gameObject);
+            foreach (var propio in modelo.GetComponents<Component>().Where(c => c is not Transform).OrderBy(c => c is MeshFilter).ToArray())
+                Object.DestroyImmediate(propio);
+            foreach (var (grupo, lista) in grupos)
+            {
+                var malla = Juntar(lista);
+                malla.name = $"{clave}_{grupo}";
+                Debug.Log($"ARMA {malla.name}: {malla.vertexCount} puntos, {malla.triangles.Length / 3} triángulos");
+                MeshUtility.Optimize(malla);
+                MeshUtility.SetMeshCompression(malla, ModelImporterMeshCompression.Medium);
+                var ruta = $"{Origen}{malla.name}.asset";
+                AssetDatabase.DeleteAsset(ruta);
+                AssetDatabase.CreateAsset(malla, ruta);
+                var pieza = new GameObject(grupo, typeof(MeshFilter), typeof(MeshRenderer));
+                pieza.transform.SetParent(modelo, false);
+                pieza.GetComponent<MeshFilter>().sharedMesh = malla;
+            }
+        }
+
+        static Mesh Juntar(List<CombineInstance> trozos)
+        {
+            var (puntos, normales, tangentes, dibujo, triangulos) = (new List<Vector3>(), new List<Vector3>(), new List<Vector4>(), new List<Vector2>(), new List<int>());
+            foreach (var trozo in trozos)
+            {
+                var (p, n, t, uv) = (trozo.mesh.vertices, trozo.mesh.normals, trozo.mesh.tangents, trozo.mesh.uv);
+                var nuevo = new Dictionary<int, int>();
+                foreach (var v in trozo.mesh.GetTriangles(trozo.subMeshIndex))
+                {
+                    if (!nuevo.TryGetValue(v, out var i))
+                    {
+                        nuevo[v] = i = puntos.Count;
+                        puntos.Add(trozo.transform.MultiplyPoint3x4(p[v]));
+                        normales.Add(trozo.transform.MultiplyVector(n[v]).normalized);
+                        var g = trozo.transform.MultiplyVector(t[v]).normalized;
+                        tangentes.Add(new Vector4(g.x, g.y, g.z, t[v].w));
+                        dibujo.Add(uv[v]);
+                    }
+                    triangulos.Add(i);
+                }
+            }
+            var malla = new Mesh();
+            malla.SetVertices(puntos);
+            malla.SetNormals(normales);
+            malla.SetTangents(tangentes);
+            malla.SetUVs(0, dibujo);
+            malla.SetTriangles(triangulos, 0);
+            return malla;
+        }
+
+        /// <summary>Una malla con huesos, tal como está ahora y medida en el mundo. Sin huesos, la misma que trae.</summary>
+        static Mesh Quieta(SkinnedMeshRenderer piel)
+        {
+            var malla = piel.sharedMesh;
+            if (malla.bindposeCount == 0)
+                return malla;
+            var huesos = piel.bones.Select((b, i) => b.localToWorldMatrix * malla.bindposes[i]).ToArray();
+            var pesos = malla.boneWeights;
+            Vector3 Mover(int v, Func<Matrix4x4, Vector3> con) => con(huesos[pesos[v].boneIndex0]) * pesos[v].weight0 + con(huesos[pesos[v].boneIndex1]) * pesos[v].weight1
+                + con(huesos[pesos[v].boneIndex2]) * pesos[v].weight2 + con(huesos[pesos[v].boneIndex3]) * pesos[v].weight3;
+            var (puntos, normales, tangentes) = (malla.vertices, malla.normals, malla.tangents);
+            var copia = Object.Instantiate(malla);
+            copia.vertices = puntos.Select((p, v) => Mover(v, m => m.MultiplyPoint3x4(p))).ToArray();
+            copia.normals = normales.Select((n, v) => Mover(v, m => m.MultiplyVector(n)).normalized).ToArray();
+            copia.tangents = tangentes.Select((t, v) => { var g = Mover(v, m => m.MultiplyVector(t)).normalized; return new Vector4(g.x, g.y, g.z, t.w); }).ToArray();
+            copia.boneWeights = null;
+            copia.bindposes = null;
+            copia.RecalculateBounds();
+            return copia;
         }
 
         static Transform Pieza(Transform padre, string nombre, Mesh malla, Material material)

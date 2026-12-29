@@ -68,7 +68,7 @@ namespace LightWars.EditorTools
 
         List<Bloqueo>[,] Cercanos()
         {
-            var cerca = new List<Bloqueo>[54, 54];
+            var cerca = new List<Bloqueo>[Celdas, Celdas];
             foreach (var s in solidos)
             {
                 var radio = s.medio.magnitude;
@@ -96,19 +96,41 @@ namespace LightWars.EditorTools
             {
                 var ancho = Mathf.Max(Vector3.Distance(cara.esquinas[0], cara.esquinas[1]), Vector3.Distance(cara.esquinas[3], cara.esquinas[2]));
                 var alto = Mathf.Max(Vector3.Distance(cara.esquinas[0], cara.esquinas[3]), Vector3.Distance(cara.esquinas[1], cara.esquinas[2]));
-                cara.sitio = new RectInt(0, 0, Mathf.Clamp(Mathf.CeilToInt(ancho * detalle) + 1, 2, 900), Mathf.Clamp(Mathf.CeilToInt(alto * detalle) + 1, 2, 900));
+                cara.sitio = new RectInt(0, 0, Mathf.Clamp(Mathf.CeilToInt(ancho * detalle) + 1, 2, 1250), Mathf.Clamp(Mathf.CeilToInt(alto * detalle) + 1, 2, 1250));
             }
-            var (x, y, fila) = (4, 0, 4);
-            foreach (var cara in caras.OrderByDescending(c => c.sitio.height))
-            {
-                if (x + cara.sitio.width + 2 > LadoDeLuz)
-                    (x, y, fila) = (0, y + fila, 0);
-                cara.sitio.position = new Vector2Int(x + 1, y + 1);
-                x += cara.sitio.width + 2;
-                fila = Mathf.Max(fila, cara.sitio.height + 2);
-            }
-            filas = y + fila;
+            var orden = caras.OrderByDescending(c => c.sitio.height).ToArray();
+            var puestas = 0;
+            // La esquina de abajo queda libre.
+            filas = Llenar(new RectInt(0, 0, LadoDeLuz, int.MaxValue / 2), 4);
             return filas <= LadoDeLuz;
+
+            // Por filas, de la más alta a la más baja. Si lo que sigue es mucho más bajo, lo que queda de la fila se llena con filas más pequeñas.
+            int Llenar(RectInt hueco, int margen)
+            {
+                var y = 0;
+                while (puestas < orden.Length)
+                {
+                    var alto = orden[puestas].sitio.height + 2;
+                    var (x, antes) = (y == 0 ? margen : 0, puestas);
+                    if (y + alto > hueco.height)
+                        break;
+                    while (puestas < orden.Length && x + orden[puestas].sitio.width + 2 <= hueco.width)
+                    {
+                        var sitio = orden[puestas].sitio;
+                        if (sitio.height + 2 < alto * 0.7f)
+                        {
+                            Llenar(new RectInt(hueco.x + x, hueco.y + y, hueco.width - x, alto), 0);
+                            break;
+                        }
+                        orden[puestas++].sitio.position = new Vector2Int(hueco.x + x + 1, hueco.y + y + 1);
+                        x += sitio.width + 2;
+                    }
+                    if (puestas == antes)
+                        break;
+                    y += alto;
+                }
+                return y;
+            }
         }
 
         // Todo lo que da sombra, en una sola malla para los rayos.
@@ -297,7 +319,9 @@ namespace LightWars.EditorTools
             return false;
         }
 
-        static int Celda(float x) => Mathf.Clamp(Mathf.FloorToInt((x + 40f) / 1.5f), 0, 53);
+        const int Celdas = 80;
+
+        static int Celda(float x) => Mathf.Clamp(Mathf.FloorToInt(x / 1.5f) + Celdas / 2, 0, Celdas - 1);
 
         float Musgo(Vector3 p, Vector3 n, float extra, float sombra)
         {
@@ -352,13 +376,18 @@ namespace LightWars.EditorTools
             importador.sRGBTexture = false;
             importador.mipmapEnabled = false;
             importador.wrapMode = TextureWrapMode.Clamp;
-            importador.maxTextureSize = LadoDeLuz;
+            importador.npotScale = TextureImporterNPOTScale.None;
+            importador.maxTextureSize = 4096;
             importador.textureCompression = TextureImporterCompression.CompressedHQ;
             importador.SetPlatformTextureSettings(new TextureImporterPlatformSettings
-                { name = "Android", overridden = true, maxTextureSize = LadoDeLuz, format = TextureImporterFormat.ASTC_6x6 });
+                { name = "Android", overridden = true, maxTextureSize = 4096, format = TextureImporterFormat.ASTC_8x8, compressionQuality = 100 });
             importador.SaveAndReimport();
             return AssetDatabase.LoadAssetAtPath<Texture2D>(ruta);
         }
+
+        // Al comprimir, los dos dibujos de una malla se miden con la misma regla, y el de la textura es muy largo.
+        // Agrandado, el de la luz no se corre ni la décima parte de un punto. Mapa.shader lo vuelve a su tamaño.
+        const float EscalaLuz = 16f;
 
         static Vector3[] Alisar(Vector3[] luz, int inicio, int w, int h, bool[] valido, int radio, float ancho)
         {
@@ -396,9 +425,10 @@ namespace LightWars.EditorTools
         void Guardar(string clave, Mapa plantilla, Texture2D luces, Vector3[] puntos, Vector3[] normales, Vector3[] directa, Vector3[] resto)
         {
             var montones = new Dictionary<(string, int), Monton>();
-            // Por cuadrantes, para no dibujar lo que queda a la espalda.
-            Monton En(string material, Vector3 p) => montones.TryGetValue((material, (p.x > 0f ? 1 : 0) + (p.z > 0f ? 2 : 0)), out var m)
-                ? m : montones[(material, (p.x > 0f ? 1 : 0) + (p.z > 0f ? 2 : 0))] = new Monton();
+            // En nueve zonas, para no dibujar lo que queda a la espalda.
+            int Tercio(float x) => Mathf.Clamp(Mathf.FloorToInt((x / plantilla.Medio + 1f) * 1.5f), 0, 2);
+            Monton En(string material, Vector3 p) => montones.TryGetValue((material, Tercio(p.x) + Tercio(p.z) * 3), out var m)
+                ? m : montones[(material, Tercio(p.x) + Tercio(p.z) * 3)] = new Monton();
 
             var n = 0;
             foreach (var cara in caras)
@@ -448,16 +478,17 @@ namespace LightWars.EditorTools
             var raiz = new GameObject(clave);
             var mapa = raiz.AddComponent<Mapa>();
             EditorUtility.CopySerialized(plantilla, mapa);
+            mapa.Adornar(reflejos.ToArray(), aire);
             foreach (Transform hijo in plantilla.transform.Cast<Transform>().ToArray())
                 hijo.SetParent(raiz.transform, false);
 
             var ruta = $"{TexturasMapa.Destino}{clave}.asset";
             AssetDatabase.DeleteAsset(ruta);
             var primera = true;
-            void Archivar(Mesh malla)
+            void Archivar(Mesh malla, bool deMontones = false)
             {
-                // En la app ocupa la mitad y no se nota: quedan pasos de un milímetro.
-                MeshUtility.SetMeshCompression(malla, ModelImporterMeshCompression.Low);
+                // En la app ocupa mucho menos y no se nota: quedan pasos de un milímetro.
+                MeshUtility.SetMeshCompression(malla, deMontones ? ModelImporterMeshCompression.Medium : ModelImporterMeshCompression.Low);
                 if (primera)
                     AssetDatabase.CreateAsset(malla, ruta);
                 else
@@ -473,12 +504,12 @@ namespace LightWars.EditorTools
                 malla.SetColors(m.colores.Select(c => (Color32)c).ToArray());
                 malla.SetUVs(0, m.uv);
                 if (material != "hojas")
-                    malla.SetUVs(1, m.uvLuz);
+                    malla.SetUVs(1, m.uvLuz.Select(x => x * EscalaLuz).ToList());
                 malla.SetTriangles(m.triangulos, 0);
                 malla.RecalculateBounds();
                 MeshUtility.Optimize(malla);
                 malla.UploadMeshData(false);
-                Archivar(malla);
+                Archivar(malla, true);
                 var pieza = new GameObject(malla.name, typeof(MeshFilter), typeof(MeshRenderer));
                 pieza.transform.SetParent(raiz.transform, false);
                 pieza.GetComponent<MeshFilter>().sharedMesh = malla;
@@ -575,6 +606,12 @@ namespace LightWars.EditorTools
             if (nombre != "hojas")
             {
                 material.SetTexture("_Luces", luces);
+                var relieve = AssetDatabase.LoadAssetAtPath<Texture2D>(TexturasMapa.Destino + nombre + "_relieve.jpg");
+                var (hondo, brillo, mojado) = acabado(nombre);
+                material.SetTexture("_Relieve", relieve);
+                material.SetFloat("_Hondo", relieve == null ? 0f : hondo);
+                material.SetFloat("_Brillo", brillo);
+                material.SetFloat("_Mojado", mojado);
                 var (textura, escala) = encima(nombre);
                 material.SetTexture("_Encima", AssetDatabase.LoadAssetAtPath<Texture2D>(TexturasMapa.Destino + textura + ".jpg"));
                 material.SetFloat("_EscalaEncima", escala);

@@ -4,6 +4,7 @@ Los mezcla Herramientas/sonidos-armas.js.
 Disparos: The Free Firearm Sound Library, de Ben Jaszczak, Brian Nelson, Kevin Heras y Matthew Nanney.
   https://opengameart.org/content/the-free-firearm-sound-library
   ak47: AK-47.  m4: AR-15.  uzi: subfusil de 9 mm Carl Gustav M45.  escopeta: Benelli Nova.  rifle: Tikka T3.
+  escorpion: PPSh-41.  aguila: Colt 1911.  francotirador: Mosin-Nagant.
 
 Recargas:
   https://opengameart.org/content/gun-reload-sounds            (SpringySpringo)

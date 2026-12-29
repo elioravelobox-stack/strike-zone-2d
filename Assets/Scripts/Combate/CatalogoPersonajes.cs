@@ -33,7 +33,13 @@ namespace LightWars.Combate
             new("parca", "Parca", "Llega al final de todas las partidas."),
             new("gorgona", "Gorgona", "Reina de las serpientes. No la mires a los ojos."),
             new("golem", "Gólem", "Montaña despierta. Las balas le hacen cosquillas."),
-            new("fenix", "Fénix", "Cae, arde y vuelve a levantarse.")
+            new("fenix", "Fénix", "Cae, arde y vuelve a levantarse."),
+            new("comando", "Comando", "Barro en las botas y polvo en la cara. Abre el camino."),
+            new("sargento", "Sargento", "Gorra calada y veinte campañas. No deja a nadie atrás."),
+            new("ranger", "Ranger", "Hijo del desierto. Conoce cada duna."),
+            new("artica", "Ártica", "Se crió en la nieve. El frío es suyo."),
+            new("cazadora", "Cazadora", "Un disparo, una presa. No falla dos veces."),
+            new("espectro", "Espectro", "De negro y sin nombre. Oficialmente no existe.")
         };
 
         /// <summary>Si la clave no existe, devuelve el personaje inicial.</summary>

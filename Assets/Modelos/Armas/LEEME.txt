@@ -1,12 +1,19 @@
-Modelos de las armas. Todos los originales son de dominio público (CC0) y se descargaron de OpenGameArt:
+Modelos de las armas. Los originales se descargaron de OpenGameArt. Todos son de dominio público (CC0) menos el escorpión:
 
 ak47      "AK", de loafbrr:                          https://opengameart.org/content/ak
 m4        "M4A1 Assault Rifle", de 3dmodelscc0.com:  https://opengameart.org/content/m4a1-assault-rifle
 uzi       "Micro Uzi - Untextured":                  https://opengameart.org/content/micro-uzi-untextured
 escopeta  "Shotgun" (Remington 870):                 https://opengameart.org/content/shotgun-1
 rifle     "Various Small Arms" (G3A3):               https://opengameart.org/content/various-small-arms-assault-rifles-sniper-pistol
+aguila    "Desert Eagle":                            https://opengameart.org/content/desert-eagle-0
+francotirador "Sniper Rifle KSR-29":                 https://opengameart.org/content/sniper-rifle-ksr-29
+escorpion "Submachine gun Scorpion-inspired", de Kutejnikov, con licencia CC BY 4.0
+          (https://creativecommons.org/licenses/by/4.0/): https://opengameart.org/content/submachine-gun-scorpion-inspired
+          Se le cambiaron la escala y los colores y se separó el cargador.
 
 Cambios: la uzi, la escopeta y el rifle no traían pintura; se les hizo aquí, con sombras y desgaste.
+Al rifle se le dibujaron además, en el color y en el relieve, las piezas que su modelo no trae: nervios, pasadores,
+selector, ventana de expulsión, ranuras y empuñadura rugosa.
 Cada arma está pintada de un color para distinguirla de un vistazo: rifle verde militar, uzi plateada,
 escopeta de madera clara, ak47 negra con madera rojiza y m4 color arena. fogonazo.png se creó para el juego.
 

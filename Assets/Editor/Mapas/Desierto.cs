@@ -15,7 +15,7 @@ namespace LightWars.EditorTools
     /// </summary>
     public static class Desierto
     {
-        const float Mitad = 23f;
+        const float Mitad = 34f;
         // El piso de las azoteas.
         const float Azotea = 3.45f;
         const float Losa = 0.25f;
@@ -57,7 +57,10 @@ namespace LightWars.EditorTools
             {
                 sol = Sol, colorSol = new Color(2.35f, 1.72f, 1.02f), cieloAlto = new Color(0.44f, 0.6f, 0.8f),
                 cieloBajo = new Color(0.66f, 0.52f, 0.36f), suelo = new Color(0.56f, 0.42f, 0.26f), limite = Mitad, encima = Encima,
-                tinteEncima = false, copas = PasaElSol
+                tinteEncima = false, copas = PasaElSol,
+                acabado = material => material switch { "arena" => (0.9f, 0.22f, 0f), "cal" => (1.1f, 0.2f, 0f), "arenisca" => (1.1f, 0.35f, 0f), _ => (1.1f, 0.25f, 0f) },
+                // Arena que se lleva el viento.
+                aire = new AireDelMapa { cuantas = 320, color = new Color(1f, 0.82f, 0.52f, 0.3f), caja = new Vector3(18f, 5f, 18f), viento = new Vector3(3.4f, -0.12f, 1.3f), forma = new Vector4(0.008f, 0.075f, 0.2f, 0.4f), bajoTecho = 0.2f }
             };
             brillos.Clear();
             palmas.Clear();
@@ -75,6 +78,10 @@ namespace LightWars.EditorTools
                 Mercado(obra, g);
                 Oasis(obra, g);
                 Afueras(obra, g);
+                CasaChica(obra, g, new Vector3(-6.4f, 0f, 17.6f));
+                CasaChica(obra, g * Quaternion.Euler(0f, 90f, 0f), new Vector3(-2.2f, 0f, 17.8f));
+                Barrio(obra, g);
+                Campamento(obra, g);
             });
             Muralla(obra);
             Horizonte(obra);
@@ -84,6 +91,8 @@ namespace LightWars.EditorTools
                 m.SetColor("_Fondo", new Color(0.03f, 0.3f, 0.31f));
                 m.SetColor("_Reflejo", new Color(0.5f, 0.8f, 0.84f));
             });
+            obra.Extra(Templo.Laminas("fuego", llamas, 1f), "LightWars/MapaFuego", m => m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(TexturasMapa.Destino + "fuego.png")));
+            llamas.Clear();
             obra.Luces(brillos, Array.Empty<(Vector3, Vector3, Vector3, Color)>());
             obra.Terminar("desierto", Plantilla, calidad);
         }
@@ -100,7 +109,7 @@ namespace LightWars.EditorTools
         {
             var mapa = new GameObject("plantilla").AddComponent<Mapa>();
             // Dónde empieza cada uno y hacia dónde mira. Los que van seguidos salen en lados contrarios.
-            var sitios = new[] { (21.1f, 0.9f, 270f), (-20.2f, 17.4f, 135f), (1.6f, 20.9f, 180f) };
+            var sitios = new[] { (31.8f, 31.2f, 240f), (31.8f, 1.2f, 270f), (-29.4f, 31.2f, 120f), (-18.6f, 16.8f, 225f), (0.6f, 30f, 180f) };
             mapa.Configurar(sitios.SelectMany(s => new[] { 0f, 180f }.Select(vuelta =>
                 {
                     var inicio = new GameObject("Inicio").transform;
@@ -108,7 +117,7 @@ namespace LightWars.EditorTools
                     inicio.SetPositionAndRotation(Quaternion.Euler(0f, vuelta, 0f) * new Vector3(s.Item1, 0f, s.Item2), Quaternion.Euler(0f, s.Item3 + vuelta, 0f));
                     return inicio;
                 })).ToArray(), Sol, new Color(1.6f, 1.2f, 0.74f), new Color(0.44f, 0.52f, 0.62f), new Color(0.4f, 0.31f, 0.2f),
-                new Color(0.93f, 0.8f, 0.62f), new Color(1f, 0.86f, 0.6f), 0.009f);
+                new Color(0.93f, 0.8f, 0.62f), new Color(1f, 0.86f, 0.6f), 0.0078f, Mitad);
             return mapa;
         }
 
@@ -261,14 +270,16 @@ namespace LightWars.EditorTools
             {
                 // La plaza, la calle del mercado y los pasos hacia las puertas, medio tapados por la arena.
                 var plaza = new Vector2(p.x, p.z).magnitude - 6.4f;
-                var calle = Mathf.Max(Mathf.Abs(p.z) - 2.2f, Mathf.Abs(p.x) - 21f);
+                var calle = Mathf.Max(Mathf.Abs(p.z) - 2.2f, Mathf.Abs(p.x) - 32f);
+                // La calle que da la vuelta por fuera del barrio viejo.
+                var vuelta = Mathf.Abs(Mathf.Max(Mathf.Abs(p.x), Mathf.Abs(p.z)) - 22.2f) - 0.6f;
                 var cruce = Mathf.Max(Mathf.Abs(p.x + Mathf.Sign(p.z) * 1.2f) - 1.6f, Mathf.Abs(p.z) - 15f);
-                var d = Mathf.Min(plaza, Mathf.Min(calle, cruce));
+                var d = Mathf.Min(Mathf.Min(plaza, vuelta), Mathf.Min(calle, cruce));
                 var roto = (Ruido(p * 0.38f + Vector3.one * 5f) - 0.5f) * 1.9f + (Ruido(p * 1.2f) - 0.5f) * 0.6f + (Ruido(p * 3.7f) - 0.5f) * 0.3f;
                 return Mathf.Clamp01(0.5f - d * 0.5f + roto);
             }
-            obra.Lamina("arena", Vector3.zero, Vector3.right * 62f, Vector3.forward * 62f, Color.white, nu: 22, nv: 22, capa: Losas);
-            obra.Choque(new Vector3(0f, -0.5f, 0f), new Vector3(62f, 1f, 62f), Quaternion.identity);
+            obra.Lamina("arena", Vector3.zero, Vector3.right * 86f, Vector3.forward * 86f, Color.white, nu: 30, nv: 30, capa: Losas);
+            obra.Choque(new Vector3(0f, -0.5f, 0f), new Vector3(86f, 1f, 86f), Quaternion.identity);
         }
 
         // --- Plaza ------------------------------------------------------------------
@@ -452,10 +463,11 @@ namespace LightWars.EditorTools
             Alfombra(obra, P(12.75f, 1.6f, 4.81f), g * Vector3.back, Vector3.up, 1.1f, 1.8f, Ocre, Granate * 0.8f);
         }
 
-        static void CasaChica(Obra obra, Quaternion g)
+        /// <param name="corrida">Cuánto se aparta de su sitio, para poner otra igual.</param>
+        static void CasaChica(Obra obra, Quaternion g, Vector3 corrida = default)
         {
             const float muro = Azotea - Losa;
-            Vector3 P(float x, float y, float z) => g * new Vector3(x, y, z);
+            Vector3 P(float x, float y, float z) => g * (corrida + new Vector3(x, y, z));
             // Al revés que la grande, para que cada calle tenga de las dos.
             var pared = Pared(g == Quaternion.identity ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity);
             var marco = g == Quaternion.identity ? Indigo * 0.8f : Turquesa * 0.75f;
@@ -685,6 +697,113 @@ namespace LightWars.EditorTools
                 Palmera(obra, P(x, 0f, z), alta, g * Quaternion.Euler(0f, cae, 0f));
         }
 
+        // Las calles nuevas entre las casas y la muralla: soportales, puestos, telas y muretes.
+        static void Barrio(Obra obra, Quaternion g)
+        {
+            Vector3 P(float x, float y, float z) => g * new Vector3(x, y, z);
+            var pared = Pared(g);
+            var otra = Pared(g == Quaternion.identity ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity);
+            var piedra = new Color(1.12f, 1.02f, 0.88f);
+
+            // Soportal de cuatro arcos, con azotea a la que se llega por unas cajas.
+            foreach (var x in new[] { 6f, 9.4f, 12.8f, 16.2f, 19.6f })
+            {
+                obra.Bloque("arenisca", P(x, 1.35f, 25.4f), new Vector3(0.62f, 2.7f, 0.62f), g, 0.06f, 0f, piedra, corrida: false);
+                obra.Bloque("arenisca", P(x, 2.52f, 25.4f), new Vector3(0.95f, 0.26f, 0.95f), g, 0.05f, 0.05f, piedra, choca: false, conBase: true);
+            }
+            obra.Bloque(pared.material, P(12.8f, 2.98f, 25.4f), new Vector3(14.6f, 0.66f, 0.7f), g, 0.05f, 0.05f, pared.tono, conBase: true, corrida: false);
+            Muro(obra, P(19.6f, 0f, 30.2f), P(6f, 0f, 30.2f), Azotea - Losa, pared, Turquesa * 0.75f, false, (2.4f, 3.9f, 0f, 2.3f), (6f, 7.4f, 1.05f, 2.1f), (9.6f, 11.1f, 0f, 2.3f));
+            obra.Bloque(pared.material, P(12.8f, Azotea - Losa / 2f, 27.8f), new Vector3(14.6f, Losa, 5.5f), g, 0.04f, 0.1f, pared.tono, conBase: true, corrida: false);
+            Vigas(obra, P(6f, 0f, 25.1f), P(19.6f, 0f, 25.1f), Azotea - 0.5f);
+            Pretil(obra, P(5.6f, Azotea, 25.2f), P(11f, Azotea, 25.2f), 0.74f, pared);
+            Pretil(obra, P(13.4f, Azotea, 25.2f), P(20f, Azotea, 25.2f), 0.74f, pared);
+            Pretil(obra, P(20f, Azotea, 30.4f), P(5.6f, Azotea, 30.4f), 0.74f, pared);
+            Escalera(obra, P(-0.4f, 0f, 27.6f), g * Vector3.right, 1.6f, Azotea, 5.9f, pared);
+            Puerto.Caja(obra, P(12.2f, Azotea, 28.4f), 1f, g * Quaternion.Euler(0f, 11f, 0f), Madera * 1.2f);
+            Sacos(obra, P(16.8f, Azotea, 26.4f), g, 6);
+            foreach (var x in new[] { 7.7f, 14.5f })
+                Farol(obra, P(x, 2.35f, 27.6f), 12f, 8f);
+            Puesto(obra, P(11.1f, 0f, 28.8f), g, Ocre, Crema);
+            Alfombra(obra, P(16.4f, 0.01f, 27.8f), Vector3.up, g * Vector3.right, 1.8f, 3f, Granate, Crema * 0.7f);
+            foreach (var (x, z, t) in new[] { (18.9f, 29.4f, 1f), (18.1f, 29.6f, 0.8f), (6.7f, 29.4f, 0.9f), (21.2f, 25.6f, 1f) })
+                Poner(obra, tinaja, P(x, 0f, z), t, Barro);
+
+            // Muretes y torre entre la calle de fuera y la muralla.
+            TorreDeViento(obra, P(-26.4f, 0f, 25.6f), g, 2.6f, 7.8f, otra);
+            Murete(obra, P(-26.6f, 0f, 30.2f), P(-23.6f, 0f, 31f), 1.2f, pared);
+            Murete(obra, P(-31.4f, 0f, 24.4f), P(-28.8f, 0f, 23.8f), 2.1f, pared);
+            Murete(obra, P(-23.6f, 0f, 24.2f), P(-23.6f, 0f, 27f), 1.2f, otra);
+            Murete(obra, P(23.6f, 0f, 30.4f), P(26.4f, 0f, 29.4f), 1.2f, otra);
+            Murete(obra, P(28.8f, 0f, 27f), P(31.6f, 0f, 27.6f), 2.1f, otra);
+            Murete(obra, P(24.4f, 0f, 21.6f), P(24.4f, 0f, 24.4f), 1.2f, pared);
+            Carro(obra, P(25.6f, 0f, 26.4f), g * Quaternion.Euler(0f, 208f, 0f));
+            // Telas de lado a lado de la calle de la puerta.
+            var telas = new[] { Turquesa, Crema * 0.9f, Granate, Ocre };
+            for (var k = 0; k < 4; k++)
+                Lona(obra, P(23.9f + k * 1.9f, 4.1f, 5.4f), P(24f + k * 1.85f, 4.05f, -5.8f), 1.4f, 0.8f + k % 2 * 0.15f, telas[k], 7);
+            foreach (var x in new[] { 23.4f, 31.4f })
+                obra.Bloque("tablas", P(x, 2.05f, 5.5f), new Vector3(0.16f, 4.1f, 0.16f), g, 0.02f, -0.3f, Madera);
+            foreach (var x in new[] { 23.4f, 31.4f })
+                obra.Bloque("tablas", P(x, 2.05f, -5.9f), new Vector3(0.16f, 4.1f, 0.16f), g, 0.02f, -0.3f, Madera);
+            foreach (var z in new[] { 5.5f, -5.9f })
+                obra.Bloque("tablas", P(27.4f, 4.12f, z), new Vector3(8.4f, 0.12f, 0.12f), g, 0.02f, -0.3f, Madera, choca: false, conBase: true);
+            Puesto(obra, P(27.6f, 0f, 4f), g * Quaternion.Euler(0f, 180f, 0f), Granate, Crema);
+            foreach (var (x, y, z, lado, giro) in new[] { (24.4f, 0f, -1.6f, 1.2f, 14f), (25.6f, 0f, -1.9f, 1f, -8f), (24.6f, 1.2f, -1.7f, 0.8f, 30f), (3f, 0f, 24.2f, 1.1f, 7f), (22.4f, 0f, 32.4f, 1.2f, -5f), (-10.4f, 0f, 31.2f, 1.1f, 12f), (-3.4f, 0f, 24.6f, 1.1f, -11f) })
+                Puerto.Caja(obra, P(x, y, z), lado, g * Quaternion.Euler(0f, giro, 0f), Madera * 1.2f);
+            foreach (var (x, z, alta, cae) in new[] { (-24.4f, 32.4f, 6.2f, 170f), (-3f, 32.6f, 5.8f, 190f), (32.4f, 24.6f, 6.4f, 230f), (22.4f, 18.8f, 5.6f, 80f) })
+                Palmera(obra, P(x, 0f, z), alta, g * Quaternion.Euler(0f, cae, 0f));
+        }
+
+        // Tiendas de una caravana al abrigo de la muralla, con su hoguera.
+        static void Campamento(Obra obra, Quaternion g)
+        {
+            Vector3 P(float x, float y, float z) => g * new Vector3(x, y, z);
+            var pared = Pared(g);
+            foreach (var (x, z, gira, tela, raya) in new[] { (28.4f, -10.6f, 4f, Granate, Crema * 0.95f), (27.8f, -17.4f, -10f, Indigo, Ocre), (28.6f, -24.4f, 7f, Ocre, Granate) })
+            {
+                var giro = g * Quaternion.Euler(0f, gira, 0f);
+                Vector3 T(float a, float b, float c) => P(x, 0f, z) + giro * new Vector3(a, b, c);
+                foreach (var a in new[] { -1.9f, 1.9f })
+                {
+                    obra.Bloque("tablas", T(a, 1.35f, 0f), new Vector3(0.12f, 2.7f, 0.12f), giro, 0.015f, -0.3f, Madera);
+                    foreach (var c in new[] { -2f, 2f })
+                        obra.Bloque("tablas", T(a, 0.75f, c), new Vector3(0.09f, 1.5f, 0.09f), giro, 0.01f, -0.3f, Madera, choca: false);
+                }
+                for (var k = 0; k < 5; k++)
+                foreach (var lado in new[] { -1f, 1f })
+                    Lona(obra, T(-1.76f + k * 0.88f, 2.72f, 0f), T(-1.76f + k * 0.88f, 1.46f, lado * 2.15f), 0.89f, 0.1f, k % 2 == 0 ? tela : raya, 3);
+                // La parte de atrás, cerrada: para las balas.
+                obra.Bloque("pintura", T(1.95f, 1.05f, 0f), new Vector3(0.05f, 2.1f, 3.4f), giro, 0f, -0.35f, tela * 0.9f, corrida: false);
+                Alfombra(obra, T(0f, 0.01f, 0f), Vector3.up, giro * Vector3.right, 2.4f, 3.2f, raya * 0.8f, tela * 0.7f);
+                Sacos(obra, T(1.2f, 0f, -1.1f), giro, 4);
+                Farol(obra, T(-0.4f, 1.9f, 0f), 9f, 7f);
+            }
+            // Hoguera entre las tiendas.
+            var fuego = P(24.4f, 0f, -14f);
+            for (var k = 0; k < 9; k++)
+            {
+                var giro = Quaternion.Euler(0f, k * 40f, 0f);
+                obra.Bloque("arenisca", fuego + giro * new Vector3(0f, 0.12f, 0.62f), new Vector3(0.36f, 0.26f, 0.26f), giro, 0.06f, 0f, new Color(0.8f, 0.72f, 0.62f), choca: false);
+            }
+            for (var k = 0; k < 4; k++)
+                obra.Bloque("tablas", fuego + Vector3.up * 0.2f, new Vector3(0.13f, 0.13f, 0.95f), Quaternion.Euler(14f, k * 47f, 0f), 0.02f, -0.3f, new Color(0.4f, 0.28f, 0.2f), choca: false, conBase: true);
+            llamas.Add(fuego + Vector3.up * 0.24f);
+            obra.Antorcha(fuego + Vector3.up * 0.8f, new Color(2.6f, 1.15f, 0.36f), 9f);
+
+            Murete(obra, P(23.4f, 0f, -20.6f), P(23.4f, 0f, -23.6f), 1.2f, pared);
+            Murete(obra, P(23.2f, 0f, -8.2f), P(25.2f, 0f, -7.4f), 1.2f, pared);
+            Murete(obra, P(31f, 0f, -14.2f), P(32.8f, 0f, -14.2f), 1.9f, pared);
+            Carro(obra, P(25f, 0f, -28.4f), g * Quaternion.Euler(0f, 100f, 0f));
+            foreach (var (x, y, z, lado, giro) in new[] { (31.6f, 0f, -20.6f, 1.2f, 8f), (31.4f, 1.2f, -20.7f, 0.9f, -16f), (30.4f, 0f, -20.8f, 1f, 24f), (24.6f, 0f, -11f, 1f, 33f), (31.8f, 0f, -7f, 1.1f, 4f) })
+                Puerto.Caja(obra, P(x, y, z), lado, g * Quaternion.Euler(0f, giro, 0f), Madera * 1.2f);
+            foreach (var (x, z, t) in new[] { (25.4f, -19.6f, 1f), (26f, -20.4f, 0.8f), (32.2f, -27.4f, 1f) })
+                Poner(obra, tinaja, P(x, 0f, z), t, Barro);
+            foreach (var (x, z, alta, cae) in new[] { (32.2f, -17.6f, 6.4f, 270f), (22.6f, -26.2f, 5.7f, 40f) })
+                Palmera(obra, P(x, 0f, z), alta, g * Quaternion.Euler(0f, cae, 0f));
+        }
+
+        static readonly List<Vector3> llamas = new();
+
         static void Murete(Obra obra, Vector3 a, Vector3 b, float alto, (string material, Color tono) pared)
         {
             var largo = Vector3.Distance(a, b);
@@ -703,35 +822,35 @@ namespace LightWars.EditorTools
             {
                 var g = Quaternion.Euler(0f, lado * 90f, 0f);
                 Vector3 P(float x, float y, float z) => g * new Vector3(x, y, z);
-                obra.Bloque("adobe", P(0f, alto / 2f, Mitad), new Vector3(47f, alto, 1f), g, 0.04f, -0.08f, tono, corrida: false);
-                obra.Bloque("arenisca", P(0f, 0.45f, Mitad), new Vector3(47f, 0.9f, 1.2f), g, 0.05f, 0.08f, new Color(1.05f, 0.96f, 0.84f), corrida: false);
-                obra.Bloque("adobe", P(0f, alto - 0.35f, Mitad), new Vector3(47f, 0.2f, 1.16f), g, 0.03f, 0f, tono * 1.05f, choca: false, conBase: true, corrida: false);
-                for (var x = -21.6f; x < 22f; x += 1.44f)
+                obra.Bloque("adobe", P(0f, alto / 2f, Mitad), new Vector3(Mitad * 2f + 1f, alto, 1f), g, 0.04f, -0.08f, tono, corrida: false);
+                obra.Bloque("arenisca", P(0f, 0.45f, Mitad), new Vector3(Mitad * 2f + 1f, 0.9f, 1.2f), g, 0.05f, 0.08f, new Color(1.05f, 0.96f, 0.84f), corrida: false);
+                obra.Bloque("adobe", P(0f, alto - 0.35f, Mitad), new Vector3(Mitad * 2f + 1f, 0.2f, 1.16f), g, 0.03f, 0f, tono * 1.05f, choca: false, conBase: true, corrida: false);
+                for (var x = 1.4f - Mitad; x < Mitad - 1f; x += 1.446f)
                     obra.Bloque("adobe", P(x, alto + 0.34f, Mitad), new Vector3(0.8f, 0.7f, 0.6f), g, 0.09f, 0.05f, tono, choca: false);
-                for (var k = 0; k < 8; k++)
-                    if (Mathf.Abs(-20.3f + k * 5.8f) > 3f || lado % 2 == 0)
-                        obra.Bloque("adobe", P(-20.3f + k * 5.8f, alto / 2f, 22.42f), new Vector3(1f, alto, 0.36f), g, 0.07f, -0.05f, tono * 0.97f, corrida: false);
-                obra.Limite(P(0f, 9f, Mitad), new Vector3(48f, 9f, 1f));
+                for (var k = 0; k < 12; k++)
+                    if (Mathf.Abs(-31.9f + k * 5.8f) > 3f || lado % 2 == 0)
+                        obra.Bloque("adobe", P(-31.9f + k * 5.8f, alto / 2f, Mitad - 0.58f), new Vector3(1f, alto, 0.36f), g, 0.07f, -0.05f, tono * 0.97f, corrida: false);
+                obra.Limite(P(0f, 9f, Mitad), new Vector3(Mitad * 2f + 2f, 9f, 1f));
                 if (lado % 2 == 0)
                     continue;
 
                 // Puerta de la ciudad, cerrada, al final de la calle del mercado.
                 foreach (var x in new[] { -2.35f, 2.35f })
-                    obra.Bloque("arenisca", P(x, 2.9f, 22.3f), new Vector3(1.3f, 5.8f, 0.9f), g, 0.06f, 0f, new Color(1.12f, 1.02f, 0.88f), corrida: false);
-                obra.Bloque("arenisca", P(0f, 5.35f, 22.3f), new Vector3(3.5f, 1f, 0.9f), g, 0.05f, 0.05f, new Color(1.12f, 1.02f, 0.88f), conBase: true, corrida: false);
-                obra.Bloque("arenisca", P(0f, 6.05f, 22.3f), new Vector3(6.4f, 0.36f, 1.2f), g, 0.06f, 0.1f, new Color(1.12f, 1.02f, 0.88f), choca: false, conBase: true, corrida: false);
-                Pegada(obra, "cal", P(0f, 5.35f, 21.835f), g * Vector3.back, 3f, 0.6f, Turquesa, -0.4f);
+                    obra.Bloque("arenisca", P(x, 2.9f, Mitad - 0.7f), new Vector3(1.3f, 5.8f, 0.9f), g, 0.06f, 0f, new Color(1.12f, 1.02f, 0.88f), corrida: false);
+                obra.Bloque("arenisca", P(0f, 5.35f, Mitad - 0.7f), new Vector3(3.5f, 1f, 0.9f), g, 0.05f, 0.05f, new Color(1.12f, 1.02f, 0.88f), conBase: true, corrida: false);
+                obra.Bloque("arenisca", P(0f, 6.05f, Mitad - 0.7f), new Vector3(6.4f, 0.36f, 1.2f), g, 0.06f, 0.1f, new Color(1.12f, 1.02f, 0.88f), choca: false, conBase: true, corrida: false);
+                Pegada(obra, "cal", P(0f, 5.35f, Mitad - 1.165f), g * Vector3.back, 3f, 0.6f, Turquesa, -0.4f);
                 foreach (var x in new[] { -0.86f, 0.86f })
                 {
-                    obra.Bloque("tablas", P(x, 2.42f, 22.42f), new Vector3(1.7f, 4.84f, 0.14f), g, 0f, -0.35f, Madera * 0.85f, corrida: false);
+                    obra.Bloque("tablas", P(x, 2.42f, Mitad - 0.58f), new Vector3(1.7f, 4.84f, 0.14f), g, 0f, -0.35f, Madera * 0.85f, corrida: false);
                     foreach (var y in new[] { 0.7f, 2.3f, 3.9f })
-                        obra.Bloque("pintura", P(x, y, 22.33f), new Vector3(1.6f, 0.14f, 0.05f), g, 0f, -0.4f, Oro * 0.45f, choca: false, conBase: true);
+                        obra.Bloque("pintura", P(x, y, Mitad - 0.67f), new Vector3(1.6f, 0.14f, 0.05f), g, 0f, -0.4f, Oro * 0.45f, choca: false, conBase: true);
                 }
             }
             foreach (var x in new[] { -1f, 1f })
             foreach (var z in new[] { -1f, 1f })
             {
-                var pie = new Vector3(x * 22.6f, 0f, z * 22.6f);
+                var pie = new Vector3(x * (Mitad - 0.4f), 0f, z * (Mitad - 0.4f));
                 obra.Bloque("adobe", pie + Vector3.up * 3.3f, new Vector3(2.6f, 6.6f, 2.6f), Quaternion.identity, 0.08f, -0.05f, tono * 1.03f, corrida: false);
                 obra.Bloque("adobe", pie + Vector3.up * 6.7f, new Vector3(3f, 0.3f, 3f), Quaternion.identity, 0.05f, 0.05f, tono * 1.05f, choca: false, conBase: true);
                 for (var k = 0; k < 8; k++)
@@ -746,10 +865,10 @@ namespace LightWars.EditorTools
             for (var lado = 0; lado < 4; lado++)
             {
                 var g = Quaternion.Euler(0f, lado * 90f, 0f);
-                for (var x = -23f; x < 23f;)
+                for (var x = -Mitad; x < Mitad;)
                 {
                     var ancho = obra.Azar(3.6f, 6.4f);
-                    var (alto, z) = (obra.Azar(5.4f, 8.8f), obra.Azar(26.2f, 28.4f));
+                    var (alto, z) = (obra.Azar(5.4f, 8.8f), Mitad + obra.Azar(3.2f, 5.4f));
                     var centro = g * new Vector3(x + ancho / 2f, 0f, z);
                     var pared = obra.Azar(0f, 1f) < 0.62f ? ("adobe", new Color(1.1f, 0.98f, 0.84f) * obra.Azar(0.88f, 1.1f)) : ("cal", new Color(1.12f, 1.06f, 0.96f));
                     obra.Bloque(pared.Item1, centro + Vector3.up * (alto / 2f), new Vector3(ancho - 0.1f, alto, 3.4f), g, 0.06f, -0.05f, pared.Item2, choca: false, corrida: false);
@@ -845,7 +964,13 @@ namespace LightWars.EditorTools
             ("6_plaza", new Vector3(-6.2f, 1.6f, -3.4f), new Vector3(6f, 2.4f, 6f)),
             ("7_oasis", new Vector3(12.6f, 1.6f, 14.8f), new Vector3(19f, 1.8f, 18.6f)),
             ("8_puente", new Vector3(-1f, 1.6f, 4.6f), new Vector3(-1.4f, 2.4f, 12f)),
-            ("9_arriba", new Vector3(24f, 27f, -26f), new Vector3(0f, 0f, 0f))
+            ("9_arriba", new Vector3(36f, 36f, -36f), new Vector3(0f, 0f, 0f)),
+            ("a_soportal", new Vector3(3.4f, 1.6f, 23.2f), new Vector3(13f, 1.8f, 28f)),
+            ("b_puerta", new Vector3(21f, 1.6f, 0.6f), new Vector3(33f, 2.6f, 0f)),
+            ("c_campamento", new Vector3(22.4f, 1.6f, -18.4f), new Vector3(28f, 1.3f, -12f)),
+            ("d_barrio", new Vector3(-22.4f, 1.6f, 22.2f), new Vector3(-16f, 2f, 27f)),
+            ("e_azotea", new Vector3(18.6f, 5.05f, 27f), new Vector3(-8f, 3f, 8f)),
+            ("f_salida", new Vector3(31.4f, 1.6f, 31.6f), new Vector3(20f, 1.6f, 22f))
         }, new Vector3(1.2f, 2.3f, -7.2f), new Vector3(5.6f, 2.9f, 5f), 62f);
     }
 }

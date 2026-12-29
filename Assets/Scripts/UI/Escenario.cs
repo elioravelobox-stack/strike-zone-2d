@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using LightWars.Combate;
@@ -38,6 +39,32 @@ namespace LightWars.UI
         const float Zoom = 0.03f;
         // Algo más oscuro que la foto, para que resalten los textos y los soldados.
         static readonly Color Luz = new(0.8f, 0.8f, 0.8f);
+        static readonly List<Escenario> abiertos = new();
+
+        void OnEnable() => abiertos.Add(this);
+
+        void OnDisable() => abiertos.Remove(this);
+
+        /// <summary>Si hay otra pantalla abierta encima de donde está algo.</summary>
+        public static bool Tapa(Transform algo)
+        {
+            foreach (var otro in abiertos)
+            {
+                // Se sube desde las dos hasta donde se separan: allí manda el orden en que se dibujan.
+                for (var pantalla = otro.transform.parent; pantalla.parent != null; pantalla = pantalla.parent)
+                {
+                    var suya = algo;
+                    while (suya != null && suya.parent != pantalla.parent)
+                        suya = suya.parent;
+                    if (suya == null)
+                        continue;
+                    if (suya.GetSiblingIndex() < pantalla.GetSiblingIndex())
+                        return true;
+                    break;
+                }
+            }
+            return false;
+        }
 
         public static void Crear(Transform padre, string fondo)
         {
@@ -56,24 +83,27 @@ namespace LightWars.UI
             transform.localScale = Vector3.one * (1f + Zoom * (1f - Mathf.Cos(Time.unscaledTime * 0.12f)));
     }
 
-    /// <summary>Personaje de pie con su arma y la camiseta del color que se pida. Las imágenes las crea PrepararSoldado.</summary>
+    /// <summary>Personaje en 3D, de pie y con su arma, del color que se pida (<see cref="Maniqui"/>).</summary>
     public sealed class FiguraSoldado : MonoBehaviour
     {
-        // Ancho entre alto de las fotos originales: al importarlas se estiran para poder comprimirlas.
-        const float Proporcion = 860f / 1500f;
-        // Las fotos abarcan más que el cuerpo, para que quepan los cuernos, las orejas y las plumas.
-        const float Margen = 2.26f / 2.02f;
+        // La imagen abarca más que el cuerpo, para que quepan los cuernos, las alas y los efectos.
+        const float Margen = Maniqui.Alto / 2.02f;
+        // De los retratos de Resources/Caras: ancho entre alto.
+        const float ProporcionDeCara = 176f / 256f;
+        // Lo que mide el dibujo de los camuflajes lo pone FotoCamuflada.shader.
+        const float ProporcionDeFoto = 860f / 1500f;
+        const int LineasComoMucho = 1300;
         static readonly Color Estatua = new(0.05f, 0.06f, 0.06f, 0.42f);
         static readonly Color Caido = new(0.36f, 0.34f, 0.34f);
 
         static readonly Dictionary<DatosCamuflaje, Material> camuflados = new();
+        static Material pintura;
 
         RawImage cuerpo;
-        RawImage camiseta;
-        RawImage arma;
+        Maniqui maniqui;
+        Action sacar;
         Text rotulo;
         readonly List<RectTransform> delante = new();
-        float fase;
 
         /// <summary>Queda apoyado en el centro del borde de abajo de su padre.</summary>
         /// <param name="alto">Lo que mide el cuerpo; los adornos de la cabeza pueden sobresalir.</param>
@@ -88,14 +118,13 @@ namespace LightWars.UI
             var sombra = figura.Capa("Sombra");
             sombra.texture = Imagenes.Buscar("Iconos/sombra").texture;
             sombra.color = new Color(0f, 0f, 0f, 0.75f);
-            sombra.rectTransform.anchorMin = new Vector2(0f, -0.02f);
-            sombra.rectTransform.anchorMax = new Vector2(1f, 0.12f);
+            sombra.rectTransform.anchorMin = new Vector2(0.2f, -0.02f);
+            sombra.rectTransform.anchorMax = new Vector2(0.8f, 0.12f);
             figura.cuerpo = figura.Capa("Cuerpo");
-            figura.camiseta = figura.Capa("Camiseta");
-            figura.arma = figura.Capa("Arma");
-            figura.fase = posicion.x + padre.GetSiblingIndex() * 1.7f;
+            figura.cuerpo.material = pintura != null ? pintura : pintura = new Material(Resources.Load<Shader>("Efectos/Figura"));
+            figura.cuerpo.enabled = false;
 
-            rect.sizeDelta = new Vector2(alto * Proporcion, alto) * Margen;
+            rect.sizeDelta = new Vector2(alto * Maniqui.Ancho / Maniqui.Alto, alto) * Margen;
             return figura;
         }
 
@@ -141,19 +170,37 @@ namespace LightWars.UI
         /// <summary>Sin camuflaje, el arma va con su aspecto original; sin color, el personaje lleva su uniforme.</summary>
         public void Vestir(DatosPersonaje personaje, DatosArma arma, DatosCamuflaje camuflaje, Color? color, bool vivo = true)
         {
-            var foto = $"Soldado/{personaje.Clave}_{arma.Postura}";
-            cuerpo.texture = Resources.Load<Texture2D>(foto);
-            this.arma.texture = Resources.Load<Texture2D>("Soldado/arma_" + arma.Clave);
-            this.arma.material = Camuflado(camuflaje);
-            this.arma.enabled = true;
-            cuerpo.color = this.arma.color = vivo ? Color.white : Caido;
+            cuerpo.color = vivo ? Color.white : Caido;
             if (rotulo != null)
                 rotulo.text = $"<b><size=76>{personaje.Nombre.ToUpperInvariant()}</size></b>\n{arma.Nombre}";
-            camiseta.enabled = color != null;
-            if (color == null)
-                return;
-            camiseta.texture = Resources.Load<Texture2D>(foto + "_camiseta");
-            camiseta.color = vivo ? color.Value : color.Value * Caido;
+            sacar = () =>
+            {
+                var antes = maniqui;
+                var lineas = Mathf.RoundToInt(((RectTransform)transform).sizeDelta.y * Mathf.Min(Screen.width, Screen.height) / 1080f);
+                maniqui = Maniqui.Tomar(personaje, arma, camuflaje, color, Mathf.Clamp(lineas, 256, LineasComoMucho));
+                if (antes != null)
+                    antes.Soltar();
+                cuerpo.texture = maniqui.Imagen;
+                cuerpo.enabled = true;
+            };
+            if (isActiveAndEnabled)
+                sacar();
+        }
+
+        void OnEnable() => sacar?.Invoke();
+
+        // Debajo de otra pantalla no se ve: que el teléfono no lo dibuje.
+        void LateUpdate()
+        {
+            if (maniqui != null)
+                maniqui.Tapado = Escenario.Tapa(transform);
+        }
+
+        void OnDisable()
+        {
+            if (maniqui != null)
+                maniqui.Soltar();
+            maniqui = null;
         }
 
         /// <summary>Silueta oscura para un sitio libre.</summary>
@@ -161,17 +208,15 @@ namespace LightWars.UI
         {
             Vestir(CatalogoPersonajes.Todos[0], CatalogoArmas.Todas[0], null, null);
             cuerpo.color = Estatua;
-            arma.enabled = false;
         }
 
         /// <summary>Encuadra solo la cabeza y los hombros.</summary>
         /// <param name="proporcion">Ancho entre alto del hueco donde va.</param>
         public static void Retratar(RawImage imagen, DatosPersonaje personaje, float proporcion)
         {
-            const float alto = 0.31f;
-            var ancho = alto * proporcion / Proporcion;
-            imagen.texture = Resources.Load<Texture2D>($"Soldado/{personaje.Clave}_larga");
-            imagen.uvRect = new Rect(0.5f - ancho / 2f, 0.66f, ancho, alto);
+            var (ancho, alto) = (Mathf.Min(1f, proporcion / ProporcionDeCara), Mathf.Min(1f, ProporcionDeCara / proporcion));
+            imagen.texture = Resources.Load<Texture2D>("Caras/" + personaje.Clave);
+            imagen.uvRect = new Rect(0.5f - ancho / 2f, 0.5f - alto / 2f, ancho, alto);
         }
 
         /// <summary>Un trozo del dibujo de un camuflaje.</summary>
@@ -179,7 +224,7 @@ namespace LightWars.UI
         public static void Muestra(RawImage imagen, DatosCamuflaje camuflaje, float proporcion)
         {
             const float alto = 0.105f;
-            var ancho = alto * proporcion / Proporcion;
+            var ancho = alto * proporcion / ProporcionDeFoto;
             imagen.material = Camuflado(camuflaje);
             imagen.uvRect = new Rect(0.5f - ancho / 2f, 0.5f - alto / 2f, ancho, alto);
             // El material aclara el dibujo según lo claro que sea lo que hay debajo.
@@ -208,10 +253,6 @@ namespace LightWars.UI
             capa.raycastTarget = false;
             return capa;
         }
-
-        // Respira.
-        void Update() =>
-            transform.localScale = new Vector3(1f, 1f + 0.005f * Mathf.Sin(Time.unscaledTime * 1.9f + fase), 1f);
     }
 
     /// <summary>Botones circulares y transparentes para la partida: dejan ver la cámara que hay detrás.</summary>

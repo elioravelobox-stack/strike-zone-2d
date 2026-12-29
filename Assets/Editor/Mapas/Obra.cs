@@ -19,7 +19,7 @@ namespace LightWars.EditorTools
     public sealed partial class Obra
     {
         const float PuntosPorMetro = 16.4f;
-        const int LadoDeLuz = 2048;
+        const int LadoDeLuz = 2560;
         // La luz se guarda como raíz cuadrada y hasta este tope, para que las sombras no salgan a escalones.
         const float TopeDeLuz = 3f;
         const int RayosDeCielo = 28;
@@ -87,6 +87,11 @@ namespace LightWars.EditorTools
         public float limite = 100f;
         /// <summary>Si el color de cada pieza tiñe también la segunda textura. El óxido es del mismo color en cualquier chapa.</summary>
         public bool tinteEncima = true;
+        /// <summary>Cuánto se marca el relieve de cada material, cuánto brilla y cuántos charcos lleva.</summary>
+        public Func<string, (float hondo, float brillo, float mojado)> acabado = _ => (1f, 0.3f, 0f);
+        public AireDelMapa aire;
+        /// <summary>Las que se reflejan en lo que brilla.</summary>
+        public List<(Vector3 lugar, Color color)> reflejos = new();
         /// <summary>Segunda textura de cada material y cuántas veces se repite por cada vez de la primera.</summary>
         public Func<string, (string textura, float escala)> encima = material => material == "suelo" ? ("losa", 0.95f) : ("musgo", 1.5f);
 

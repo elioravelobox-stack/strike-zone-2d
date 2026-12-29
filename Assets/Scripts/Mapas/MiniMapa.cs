@@ -12,9 +12,9 @@ namespace LightWars.Mapas
     /// </summary>
     public sealed class MiniMapa : MonoBehaviour
     {
-        // Metros del centro al borde. Los mapas miden 46 de lado.
-        const float Medio = 23.5f;
-        const int Cuadros = 94;
+        const int Cuadros = 136;
+        // Lo que asoma del muro que cierra el mapa.
+        const float Orla = 0.5f;
         const int PuntosDeMarca = 64;
         // Lo que se ve a un rival desde su último disparo, y en cuánto se apaga al final.
         const float SegundosALaVista = 2.5f;
@@ -30,6 +30,8 @@ namespace LightWars.Mapas
         JugadorMapa jugador;
         RectTransform yo;
         Texture2D plano;
+        // Metros del centro al borde.
+        float medio;
 
         public static MiniMapa Crear(Transform padre, PiezaMando sitio, JugadorMapa jugador, Color color)
         {
@@ -38,7 +40,8 @@ namespace LightWars.Mapas
             rect.SetParent(padre, false);
             sitio.Colocar(rect);
             mini.jugador = jugador;
-            mini.plano = Dibujar();
+            mini.medio = jugador.Mapa.Medio + Orla;
+            mini.plano = Dibujar(mini.medio);
             var fondo = mini.GetComponent<RawImage>();
             (fondo.texture, fondo.raycastTarget) = (mini.plano, false);
             punto ??= Marca((x, y) => 1f - Mathf.Sqrt(x * x + y * y));
@@ -88,8 +91,8 @@ namespace LightWars.Mapas
 
         static float Latido(float hace) => 1f + 0.45f * Mathf.Clamp01(1f - hace / SegundosDeLatido);
 
-        static void Colocar(RectTransform marca, Vector3 lugar) =>
-            marca.anchorMin = marca.anchorMax = new Vector2(Mathf.InverseLerp(-Medio, Medio, lugar.x), Mathf.InverseLerp(-Medio, Medio, lugar.z));
+        void Colocar(RectTransform marca, Vector3 lugar) =>
+            marca.anchorMin = marca.anchorMax = new Vector2(Mathf.InverseLerp(-medio, medio, lugar.x), Mathf.InverseLerp(-medio, medio, lugar.z));
 
         RectTransform Marcar(string nombre, Sprite[] forma, Color color, float tamano)
         {
@@ -108,12 +111,12 @@ namespace LightWars.Mapas
         }
 
         // Es pared lo que no deja pasar a alguien de pie.
-        static Texture2D Dibujar()
+        static Texture2D Dibujar(float medio)
         {
             var colores = new Color32[Cuadros * Cuadros];
             for (var i = 0; i < colores.Length; i++)
             {
-                var pie = new Vector3((i % Cuadros + 0.5f) / Cuadros * 2f - 1f, 0f, (i / Cuadros + 0.5f) / Cuadros * 2f - 1f) * Medio;
+                var pie = new Vector3((i % Cuadros + 0.5f) / Cuadros * 2f - 1f, 0f, (i / Cuadros + 0.5f) / Cuadros * 2f - 1f) * medio;
                 colores[i] = Physics.CheckCapsule(pie + Vector3.up * 0.6f, pie + Vector3.up * 1.5f, 0.2f, Capas.Mapa | Capas.Limite) ? Pared : Libre;
             }
             var textura = new Texture2D(Cuadros, Cuadros, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };

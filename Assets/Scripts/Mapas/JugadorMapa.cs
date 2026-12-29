@@ -22,6 +22,8 @@ namespace LightWars.Mapas
         // Con el ojo en la mira, la vista gira más despacio y el arma sube menos: es para afinar.
         const float GiroAlApuntar = 0.55f;
         const float SubidaAlApuntar = 0.6f;
+        const float AnguloCorriente = 40f;
+        const float EnElCristal = 0.86f;
 
         // Lo que se apaga mientras se está en el mapa.
         readonly List<Behaviour> apagados = new();
@@ -35,6 +37,7 @@ namespace LightWars.Mapas
         Transform inicio;
         float finEspera;
         bool espectador;
+        bool telescopio;
         byte disparos;
 
         public Mapa Mapa => mapa;
@@ -45,6 +48,7 @@ namespace LightWars.Mapas
         public BalasMapa Balas => balas;
         /// <summary>Le dio a un rival.</summary>
         public event Action<Rival> AlImpactar;
+        public event Action AlDisparar;
 
         /// <summary>Carga el mapa sin congelar la pantalla y deja al jugador en su sitio.</summary>
         /// <param name="puesto">Dónde empieza: ver <see cref="Mapa.Inicio"/>.</param>
@@ -56,6 +60,8 @@ namespace LightWars.Mapas
             try
             {
                 Pasos.Suelo = datos.Suelo;
+                // Los del menú ya no se ven: que dejen sitio en la memoria.
+                Maniqui.Vaciar();
                 var carga = Resources.LoadAsync<GameObject>("Mapas/" + datos.Clave);
                 await carga;
                 jugador = new GameObject("JugadorMapa").AddComponent<JugadorMapa>();
@@ -94,7 +100,8 @@ namespace LightWars.Mapas
             camara = new GameObject("CamaraMapa", typeof(AudioListener)).AddComponent<Camera>();
             camara.transform.SetParent(transform, false);
             camara.nearClipPlane = 0.04f;
-            camara.farClipPlane = 90f;
+            camara.farClipPlane = 130f;
+            Muneco.Vista = camara;
             camara.clearFlags = CameraClearFlags.SolidColor;
             // Los bordes suaves los pone o los quita AjusteDeNitidez.
             camara.allowMSAA = true;
@@ -113,8 +120,9 @@ namespace LightWars.Mapas
             var mano = new GameObject("Mano").transform;
             mano.SetParent(camara.transform, false);
             mano.localScale = Vector3.one * EscalaDeArma;
-            arma = Arma.Crear(mano, datos, camuflaje, personaje, color);
+            arma = Arma.Crear(mano, datos, camuflaje, personaje);
             muneco = Muneco.Crear(personaje.Clave, datos, camuflaje, color, true);
+            caminante.AnguloDeMira = datos.AnguloDeMira;
 
             Hud = new GameObject("HudCombate").AddComponent<HudCombate>();
             Hud.MostrarArma(datos.Nombre);
@@ -136,9 +144,15 @@ namespace LightWars.Mapas
         void Ver(bool tercera)
         {
             caminante.TerceraPersona = tercera;
-            arma.Visible = !tercera;
-            muneco.Visible = tercera;
+            Mostrarse();
             PlayerPrefs.SetInt(PrefTercera, tercera ? 1 : 0);
+        }
+
+        // Con el ojo en el telescopio no se ve ni el arma ni a sí mismo.
+        void Mostrarse()
+        {
+            arma.Visible = !caminante.TerceraPersona && !telescopio;
+            muneco.Visible = caminante.TerceraPersona && !telescopio;
         }
 
         /// <summary>El contorno de su personaje, el que se ve en tercera persona, del color de su escuadra.</summary>
@@ -147,11 +161,11 @@ namespace LightWars.Mapas
         /// <summary>Dónde se ve un punto del mapa, en píxeles. Con la z negativa, queda a la espalda.</summary>
         public Vector3 EnPantalla(Vector3 punto) => camara.WorldToScreenPoint(punto);
 
-        /// <summary>Lo eliminaron y le quedan vidas: vuelve a su sitio con el arma llena.</summary>
-        public void Reaparecer()
+        /// <summary>Lo eliminaron y le quedan vidas: vuelve a su sitio, o a otro, con el arma llena.</summary>
+        public void Reaparecer(Transform otro = null)
         {
             Muneco.Crear(muneco).Caer();
-            caminante.Colocar(inicio);
+            caminante.Colocar(otro != null ? otro : inicio);
             arma.Rellenar();
             // Un instante sin disparar, para que nadie gaste balas sin darse cuenta de que ha vuelto.
             finEspera = Time.time + 0.35f;
@@ -184,19 +198,27 @@ namespace LightWars.Mapas
             if (espectador)
             {
                 // Una vuelta lenta por encima del mapa.
-                var lugar = Quaternion.Euler(0f, Time.time * 5f, 0f) * new Vector3(0f, 13f, -17f);
+                var lugar = Quaternion.Euler(0f, Time.time * 5f, 0f) * new Vector3(0f, 0.55f, -0.74f) * Mapa.Medio;
                 camara.transform.SetPositionAndRotation(lugar, Quaternion.LookRotation(new Vector3(0f, 2f, 0f) - lugar));
                 return;
             }
 
-            var giro = mandos.TomarGiro() * Mathf.Lerp(1f, GiroAlApuntar, caminante.Enfoque);
+            // Cuanto más aumento, más despacio gira.
+            var giro = mandos.TomarGiro() * Mathf.Lerp(1f, GiroAlApuntar * Mathf.Min(1f, arma.Datos.AnguloDeMira * 1.4f / AnguloCorriente), caminante.Enfoque);
+            caminante.SinMira = arma.Datos.Telescopica && arma.Recargando;
+            var mira = arma.Datos.Telescopica && caminante.Enfoque > EnElCristal;
+            if (mira != telescopio)
+            {
+                caminante.Telescopio = telescopio = mira;
+                Mostrarse();
+            }
             caminante.Mover(mandos.Paso, giro);
             arma.Acompanar(giro, caminante.Marcha.magnitude, caminante.EnElAire, caminante.Enfoque);
             muneco.transform.SetPositionAndRotation(caminante.transform.position, caminante.transform.rotation);
             muneco.Mover(caminante.Marcha, caminante.Altura);
             muneco.Postura(caminante.Agachado, caminante.EnElAire, caminante.Apuntando);
             Hud.MostrarAgachado(caminante.Agachado);
-            Hud.MostrarEnfoque(caminante.Apuntando, caminante.Enfoque);
+            Hud.MostrarEnfoque(caminante.Apuntando, caminante.Enfoque, telescopio);
             arma.PonerSombra(muneco.EnSombra);
             if (arma.Recargando)
                 muneco.Recargar();
@@ -207,6 +229,7 @@ namespace LightWars.Mapas
         void Disparar()
         {
             disparos++;
+            AlDisparar?.Invoke();
             muneco.Disparar();
             var rival = EnLaMira(out var punto, out var normal);
             balas.Trazar(caminante.TerceraPersona ? muneco.Boca : arma.Boca, punto, normal, rival != null);

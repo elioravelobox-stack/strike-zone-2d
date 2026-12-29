@@ -36,6 +36,7 @@ namespace LightWars.Partida
         long ultimaBaja;
         int vidaAnterior = 100;
         int vidasAnteriores;
+        int caidasVistas;
         float finCartel;
         float finGolpe;
         // Por debajo del botón de salir.
@@ -66,13 +67,31 @@ namespace LightWars.Partida
         /// <summary>Los nombres de los compañeros de escuadra, sobre sus cabezas.</summary>
         public Mapas.NombresEscuadra PonerNombres(Mapas.JugadorMapa jugador) => Mapas.NombresEscuadra.Crear(zona, jugador);
 
-        /// <summary>Quien practica solo no pierde vida ni tiene contra quién contarse.</summary>
+        /// <summary>Quien practica no tiene vidas que contar: vuelve a aparecer siempre.</summary>
         public void MostrarPractica()
         {
-            panelVida.SetActive(false);
-            textoVivos.transform.parent.gameObject.SetActive(false);
-            cartel.text = "Camina con la palanca de la izquierda.\nArrastra el dedo por la derecha para mirar.";
+            foreach (var corazon in corazones)
+                corazon.gameObject.SetActive(false);
+            cartel.text = "Todos contra todos: elimina a los que te encuentres.\nCamina con la palanca de la izquierda y arrastra el dedo por la derecha para mirar.";
             finCartel = Time.time + 7f;
+        }
+
+        /// <summary>En la práctica: la vida que le queda y las veces que ha caído.</summary>
+        public void MostrarVida(int vida, int caidas)
+        {
+            textoVivos.text = $"Caídas: {caidas}";
+            PintarVida(vida, caidas > caidasVistas);
+            caidasVistas = caidas;
+        }
+
+        void PintarVida(int vida, bool cayo)
+        {
+            if (vida < vidaAnterior || cayo)
+                finGolpe = Time.time + SegundosDeGolpe;
+            vidaAnterior = vida;
+            textoVida.text = $"Vida {vida}";
+            barraVida.rectTransform.anchorMax = new Vector2(vida / 100f, 1f);
+            barraVida.color = vida > 30 ? ConstructorUI.Conectado : Color.red;
         }
 
         /// <summary>Lo acaban de eliminar, pero le quedan vidas.</summary>
@@ -99,16 +118,12 @@ namespace LightWars.Partida
                     : $"{Nombre(baja.asesino)} eliminó a {Nombre(baja.victima)}");
             }
 
-            if (yo.vida < vidaAnterior || yo.vidas < vidasAnteriores)
-                finGolpe = Time.time + SegundosDeGolpe;
-            (vidaAnterior, vidasAnteriores) = (yo.vida, yo.vidas);
+            PintarVida(yo.vida, yo.vidas < vidasAnteriores);
+            vidasAnteriores = yo.vidas;
             for (var i = 0; i < corazones.Length; i++)
                 corazones[i].color = i < yo.vidas ? new Color(1f, 0.25f, 0.22f) : new Color(0f, 0f, 0f, 0.5f);
 
             textoVivos.text = sala.PorEscuadras ? EnPie(sala) : $"En pie: {sala.Vivos}";
-            textoVida.text = $"Vida {yo.vida}";
-            barraVida.rectTransform.anchorMax = new Vector2(yo.vida / 100f, 1f);
-            barraVida.color = yo.vida > 30 ? ConstructorUI.Conectado : Color.red;
 
             if (!yo.Vivo)
                 MostrarEspectador(sala, yo);
