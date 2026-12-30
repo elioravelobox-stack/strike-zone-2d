@@ -73,7 +73,10 @@ namespace LightWars.UI
             new("saltar", "SALTAR", "saltar", true, true, true, false, 690f, 280f, 135f),
             new("agachar", "AGACHAR", "agacharse", true, true, true, false, 690f, 120f, 135f),
             new("palanca", "CAMINAR", null, false, false, false, false, 290f, 270f, 300f),
-            new("mapa", "MAPA", null, false, true, false, true, 365f, 195f, 330f)
+            new("mapa", "MAPA", null, false, true, false, true, 365f, 195f, 330f),
+            // Solo salen en las partidas con más gente.
+            new("microfono", "HABLAR", "microfono", false, true, true, true, 110f, 106f, 130f),
+            new("altavoz", "VOCES", "altavoz", false, true, true, true, 255f, 106f, 130f)
         };
 
         [Serializable]

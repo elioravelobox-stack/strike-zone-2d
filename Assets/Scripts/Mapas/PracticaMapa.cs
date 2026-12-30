@@ -134,7 +134,7 @@ namespace LightWars.Mapas
         void Seguir()
         {
             var caminante = jugador.Caminante;
-            (yo.Lugar, yo.Velocidad, yo.Agachado) = (caminante.transform.position, caminante.Marcha, caminante.Agachado);
+            (yo.Lugar, yo.Velocidad, yo.Postura, yo.Giro) = (caminante.transform.position, caminante.Marcha, caminante.Postura, caminante.Giro);
         }
 
         void Update()
@@ -180,7 +180,7 @@ namespace LightWars.Mapas
         // Se mueven con los mismos mensajes que llegarían de otro teléfono.
         static void Mover(Contrincante c, int puesto) => c.rival.Recibir(new Movimiento
         {
-            puesto = (byte)puesto, posicion = c.bot.Lugar, giro = c.bot.Giro, altura = c.bot.Altura, agachado = c.bot.Agachado, enElAire = c.bot.EnElAire,
+            puesto = (byte)puesto, posicion = c.bot.Lugar, giro = c.bot.Giro, altura = c.bot.Altura, postura = c.bot.Postura, corriendo = c.bot.Corriendo, enElAire = c.bot.EnElAire,
             apuntando = c.bot.Apuntando, recargando = c.bot.Recargando, reapariciones = (byte)c.bot.Caidas, disparos = c.bot.Disparos,
             reloj = (ushort)((long)(Time.realtimeSinceStartupAsDouble * 1000.0) & 0xFFFF)
         });

@@ -126,6 +126,8 @@ namespace LightWars.EditorTools
             importador.alphaIsTransparency = true;
             importador.npotScale = esFondo ? TextureImporterNPOTScale.None : TextureImporterNPOTScale.ToLarger;
             importador.mipmapEnabled = !esFondo;
+            // Con los gráficos en Baja se recortan las texturas de los mapas, pero los botones no.
+            importador.ignoreMipmapLimit = true;
             importador.wrapMode = TextureWrapMode.Clamp;
             importador.maxTextureSize = 2048;
             importador.SetPlatformTextureSettings(new TextureImporterPlatformSettings

@@ -173,10 +173,13 @@ namespace LightWars.UI
             var fondo = Raya("Fondo", recorrido, new Color(1f, 1f, 1f, 0.22f));
             (fondo.anchorMin, fondo.anchorMax, fondo.sizeDelta) = (new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, 14f));
             var lleno = Raya("Lleno", fondo, Acento);
-            var bola = Raya("Bola", recorrido, Color.white);
+            // El sitio de la bola se estira con la fila; ella no, para que siga siendo redonda.
+            var sitio = Estirar(new GameObject("Sitio", typeof(RectTransform)), recorrido);
+            sitio.sizeDelta = new Vector2(Bola, 0f);
+            var bola = Raya("Bola", sitio, Color.white);
             bola.GetComponent<Image>().sprite = Imagenes.Buscar("Iconos/circulo");
-            bola.sizeDelta = new Vector2(Bola, Bola - 100f);
-            (barra.fillRect, barra.handleRect) = (lleno, bola);
+            (bola.anchorMin, bola.anchorMax, bola.sizeDelta) = (Vector2.one / 2f, Vector2.one / 2f, Vector2.one * Bola);
+            (barra.fillRect, barra.handleRect) = (lleno, sitio);
             barra.targetGraphic = bola.GetComponent<Image>();
             barra.value = valor;
             barra.onValueChanged.AddListener(nuevo => alCambiar(nuevo));

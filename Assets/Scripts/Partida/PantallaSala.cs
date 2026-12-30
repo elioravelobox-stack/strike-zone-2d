@@ -65,11 +65,12 @@ namespace LightWars.Partida
             margen.padding = new RectOffset(50, 50, 36, 36);
             margen.spacing = 14;
 
-            var barra = Contenedor(raiz.transform, "Barra", vertical: false, alto: 90);
+            var barra = Contenedor(raiz.transform, "Barra", vertical: false, alto: 104);
             titulo = ui.Texto(barra.transform, "", 60, Color.white, 90, FontStyle.Bold);
             titulo.GetComponent<LayoutElement>().flexibleWidth = 1;
             Encoger(titulo, 34);
             modos = Contenedor(barra.transform, "Modos", vertical: false, alto: 90).transform;
+            Voz.BotonesVoz.Poner(barra, BotonDeVoz(barra.transform, "HABLAR", "microfono_no"), BotonDeVoz(barra.transform, "VOCES", "altavoz"), Avisar);
             ui.Boton(barra.transform, "Ajustes", Secundario, abrirAjustes, ancho: 250, alto: 90);
             aviso = ui.Texto(raiz.transform, "", 38, Color.white, 50, FontStyle.Bold);
 
@@ -86,6 +87,15 @@ namespace LightWars.Partida
             sala.AlCambiar += Pintar;
             gameObject.AddComponent<Enfrentamiento>().Iniciar(sala, vista, () => new DetectorPersonas());
             gameObject.AddComponent<PartidaMapa>().Iniciar(sala);
+        }
+
+        static Image BotonDeVoz(Transform barra, string rotulo, string icono)
+        {
+            const float Lado = 104f;
+            var boton = BotonRedondo.Crear(barra, rotulo, icono, Lado);
+            var medidas = boton.gameObject.AddComponent<LayoutElement>();
+            (medidas.preferredWidth, medidas.minWidth, medidas.preferredHeight, medidas.flexibleWidth) = (Lado, Lado, Lado, 0);
+            return boton;
         }
 
         void Avisar(string mensaje) => Decir(mensaje, Aviso);
@@ -382,6 +392,7 @@ namespace LightWars.Partida
             figura.Vestir(CatalogoPersonajes.Buscar(jugador.personaje), CatalogoArmas.Buscar(jugador.arma), CatalogoCamuflajes.Buscar(jugador.camuflaje),
                 color.Muestra, !sala.Sala.Terminada || jugador.Vivo);
             Rotulo(placa, jugador.gamertag + (soyYo ? " (tú)" : ""), color, detalle, colorDetalle);
+            Voz.MarcaVoz.Poner(placa, jugador);
             if (listo)
                 Marca(placa, 64f);
         }

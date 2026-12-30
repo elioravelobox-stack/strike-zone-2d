@@ -11,6 +11,11 @@ namespace LightWars.Mapas
     public sealed class Bot : Combatiente
     {
         const float VelocidadMaxima = 4.4f;
+        const float Carrera = 6.1f;
+        const float VelocidadTumbado = 1.4f;
+        // Deslizándose sale así de rápido y acaba así de lento.
+        const float DeslizaAlEmpezar = 8.4f, DeslizaAlAcabar = 3.4f;
+        const float SegundosDeslizando = 0.75f;
         const float Aceleracion = 26f;
         const float FrenoAgachado = 0.5f;
         const float FrenoAlApuntar = 0.62f;
@@ -21,6 +26,7 @@ namespace LightWars.Mapas
         const float VistaAlerta = 85f;
         const float SeOyenDisparos = 34f;
         const float SeOyenPasos = 9f;
+        const float SeOyeCorrer = 15f;
         const float SegundosDeMemoria = 9f;
         // Muy poca vida: antes de seguir, a cubierto.
         const int VidaBaja = 35;
@@ -53,6 +59,12 @@ namespace LightWars.Mapas
         float lado = 1f;
         float finLado;
         float finAgachado;
+        float finTumbado;
+        Vector3 rumboAlDeslizarse;
+        float finDeslizarse, proximoDeslizarse;
+        // Los pies en el suelo, y lo que lo levanta el salto.
+        Vector3 pie;
+        float salto;
         float giroPorSegundo;
         float alturaPorSegundo;
         // Lo que se va la puntería, en grados: el pulso.
@@ -63,6 +75,7 @@ namespace LightWars.Mapas
         float finRecarga;
         float subida;
         float atascado, finAtasco;
+        bool replanteado;
         // Hacia qué punto camina, cuánto se le ha acercado y por qué lado rodea lo que le estorba.
         Vector3 meta;
         float cerca, rodeo = 1f;
@@ -70,12 +83,12 @@ namespace LightWars.Mapas
         float proximoSalto;
 
         public DatosArma Arma { get; }
-        public float Giro { get; private set; }
         public float Altura { get; private set; }
         public int Balas { get; private set; }
         public bool Apuntando { get; private set; }
         public bool Recargando => Time.time < finRecarga;
         public bool EnElAire { get; private set; }
+        public bool Corriendo { get; private set; }
         /// <summary>Los que lleva dados: cuentan hasta 255 y vuelven a empezar.</summary>
         public byte Disparos { get; private set; }
         /// <summary>De 0, torpe, a 1, muy fino.</summary>
@@ -94,7 +107,9 @@ namespace LightWars.Mapas
         /// <summary>Empieza de cero en otro sitio, sin acordarse de nadie.</summary>
         public void Aparecer(Vector3 lugar, float giro)
         {
-            (Lugar, Giro, Altura, Velocidad, Agachado, EnElAire, subida) = (rejilla.AlCamino(lugar), giro, 0f, Vector3.zero, false, false, 0f);
+            Lugar = pie = rejilla.AlCamino(lugar);
+            (Giro, Altura, Velocidad, Postura, EnElAire, subida, salto) = (giro, 0f, Vector3.zero, Postura.DePie, false, 0f, 0f);
+            (finAgachado, finTumbado, finDeslizarse, Corriendo) = (0f, 0f, 0f, false);
             (Balas, finRecarga, plan, rival, pausa) = (Arma.Cargador, 0f, Plan.Rondar, null, 0f);
             (giroPorSegundo, alturaPorSegundo, temblor, retroceso) = (0f, 0f, Vector2.zero, Vector2.zero);
             Esperar(Random.Range(0.1f, 0.6f));
@@ -145,7 +160,8 @@ namespace LightWars.Mapas
             r.viendo = Mathf.Max(0f, r.viendo - t * 2f);
             // Lo que oye le dice más o menos dónde está: peor cuanto más lejos.
             var suena = Time.time < otro.UltimoDisparo + 0.15f && lejos < SeOyenDisparos
-                || lejos < SeOyenPasos && !otro.Agachado && otro.Velocidad.sqrMagnitude > 9f;
+                || otro.Postura is Postura.DePie or Postura.Deslizandose
+                    && (lejos < SeOyenPasos && otro.Velocidad.sqrMagnitude > 9f || lejos < SeOyeCorrer && otro.Velocidad.sqrMagnitude > 27f);
             var leDio = Agresor == otro && Time.time < UltimaHerida + 0.15f;
             if (!suena && !leDio || Time.time < r.hora + 0.5f)
                 return;
@@ -202,9 +218,9 @@ namespace LightWars.Mapas
             if ((apurado || sinBalas) && plan != Plan.Cubrirse)
             {
                 var peligro = rival ?? Agresor;
-                if (peligro != null && rejilla.Escondite(Lugar, peligro.Ojos) is { } sitio)
+                if (peligro != null && rejilla.Escondite(pie, peligro.Ojos) is { } sitio)
                 {
-                    (plan, ruta, finPlan) = (Plan.Cubrirse, rejilla.Camino(Lugar, sitio), Time.time + Random.Range(1.6f, 3.4f));
+                    (plan, ruta, finPlan) = (Plan.Cubrirse, rejilla.Camino(pie, sitio), Time.time + Random.Range(1.6f, 3.4f));
                     return;
                 }
             }
@@ -228,7 +244,7 @@ namespace LightWars.Mapas
             var rastro = Rastro();
             if (rastro != null && plan != Plan.Buscar)
             {
-                (plan, ruta) = (Plan.Buscar, rejilla.Camino(Lugar, rastro.lugar));
+                (plan, ruta) = (Plan.Buscar, rejilla.Camino(pie, rastro.lugar));
                 finPlan = Time.time + 7f;
             }
             else if (plan == Plan.Buscar && (ruta.Count == 0 || Time.time > finPlan))
@@ -244,7 +260,7 @@ namespace LightWars.Mapas
                 Recargar();
             if (plan != Plan.Rondar || ruta.Count > 0 || Time.time < finPausa)
                 return;
-            ruta = rejilla.Camino(Lugar, rejilla.LugarLibre());
+            ruta = rejilla.Camino(pie, rejilla.LugarLibre());
             // A veces, al llegar, se queda un momento mirando.
             pausa = Random.value < 0.3f ? Random.Range(0.4f, 1.6f) : 0f;
         }
@@ -276,31 +292,42 @@ namespace LightWars.Mapas
             }
             else if (rival != null && !Protegido)
                 quiere = Pelear();
-            Agachado = Time.time < finAgachado && !EnElAire;
-            Apuntando = rival != null && !Recargando && (rival.Lugar - Lugar).magnitude > Mathf.Lerp(13f, 7f, habilidad);
+            Postura = EnElAire ? Postura.DePie : Time.time < finDeslizarse ? Postura.Deslizandose : Time.time < finTumbado ? Postura.Tumbado
+                : Time.time < finAgachado ? Postura.Agachado : Postura.DePie;
+            Apuntando = rival != null && !Recargando && Postura != Postura.Deslizandose && (rival.Lugar - Lugar).magnitude > Mathf.Lerp(13f, 7f, habilidad);
 
-            // De espaldas y de lado se va más despacio, como quien juega.
+            // De espaldas y de lado se va más despacio, como quien juega. Yendo a un sitio lejano, corre.
             var frente = Quaternion.Euler(0f, Giro, 0f) * Vector3.forward;
-            var rapidez = VelocidadMaxima * Mathf.Lerp(0.8f, 1f, Mathf.InverseLerp(-0.2f, 0.7f, Vector3.Dot(quiere, frente)))
-                * (Agachado ? FrenoAgachado : 1f) * (Apuntando ? FrenoAlApuntar : 1f);
-            Velocidad = Vector3.MoveTowards(Velocidad, quiere * rapidez, Aceleracion * t * (EnElAire ? 0.4f : 1f));
-            var antes = Lugar;
-            var suelo = Vector3.ProjectOnPlane(Lugar, Vector3.up);
-            var paso = Velocidad * t;
-            var recto = suelo + paso;
-            suelo = rejilla.Paso(suelo, paso, ref rodeo);
-            if (suelo != recto)
-                finLado = 0f;
+            Corriendo = Postura == Postura.DePie && rival == null && ruta.Count > 0 && Vector3.Dot(quiere, frente) > 0.7f
+                && (plan != Plan.Rondar || ruta.Count > 1 || Llano(ruta[0] - pie).magnitude > 3f);
+            if (Corriendo && plan == Plan.Cubrirse && Velocidad.magnitude > 5f && Random.value < t * 1.6f)
+                Deslizarse(quiere);
+            var rapidez = Postura == Postura.Tumbado ? VelocidadTumbado : Corriendo ? Carrera
+                : VelocidadMaxima * Mathf.Lerp(0.8f, 1f, Mathf.InverseLerp(-0.2f, 0.7f, Vector3.Dot(quiere, frente))) * (Postura == Postura.Agachado ? FrenoAgachado : 1f);
+            Velocidad = Postura == Postura.Deslizandose
+                ? rumboAlDeslizarse * Mathf.Lerp(DeslizaAlAcabar, DeslizaAlEmpezar, (finDeslizarse - Time.time) / SegundosDeslizando)
+                : Vector3.MoveTowards(Velocidad, quiere * (rapidez * (Apuntando ? FrenoAlApuntar : 1f)), Aceleracion * t * (EnElAire ? 0.4f : 1f));
+            var antes = pie;
+            pie = rejilla.Paso(pie, Velocidad * t, ref rodeo);
+            if (Llano(pie - antes - Velocidad * t).sqrMagnitude > 1e-6f)
+                // Contra un muro no se sigue deslizando ni esquivando hacia él.
+                finLado = finDeslizarse = 0f;
+            if (antes.y - pie.y > 0.4f)
+            {
+                // Se ha bajado de algo: que caiga, en vez de aparecer abajo.
+                salto += antes.y - pie.y;
+                if (!EnElAire)
+                    (EnElAire, subida) = (true, 0f);
+            }
 
-            var alto = antes.y;
             if (EnElAire)
             {
                 subida -= Gravedad * t;
-                alto += subida * t;
-                if (alto <= 0f)
-                    (alto, EnElAire) = (0f, false);
+                salto += subida * t;
+                if (salto <= 0f)
+                    (salto, EnElAire) = (0f, false);
             }
-            Lugar = suelo + Vector3.up * alto;
+            Lugar = pie + Vector3.up * salto;
 
             // Si algo lo frena un rato, cambia de camino. Yendo a un sitio, lo que cuenta es acercarse.
             bool avanza;
@@ -314,16 +341,36 @@ namespace LightWars.Mapas
                     cerca = queda;
             }
             else
-                avanza = quiere == Vector3.zero || (suelo - Vector3.ProjectOnPlane(antes, Vector3.up)).magnitude >= 0.6f * t;
+                avanza = quiere == Vector3.zero || Llano(pie - antes).magnitude >= 0.6f * t;
             atascado = avanza ? 0f : atascado + t;
-            if (atascado < 0.7f)
+            if (avanza)
+                replanteado = false;
+            if (atascado >= 0.3f && !replanteado && ruta.Count > 0 && !EnElAire)
+            {
+                // Lo primero es volver a buscar por dónde se llega al mismo sitio desde donde está.
+                replanteado = true;
+                ruta = rejilla.Camino(pie, ruta[^1]);
+                if (ruta.Count > 0)
+                    (meta, cerca) = (ruta[0], Vector3.ProjectOnPlane(ruta[0] - Lugar, Vector3.up).magnitude);
                 return;
-            atascado = 0f;
+            }
+            if (atascado < 0.8f)
+                return;
+            (atascado, replanteado) = (0f, false);
             // Si acaba de pasarle, cambiar de camino no bastó: se aparta de lo que tenga al lado.
             if (!EnElAire)
-                Lugar = rejilla.AlCamino(Lugar, Time.time < finAtasco);
+                Lugar = pie = rejilla.AlCamino(pie, Time.time < finAtasco);
             finAtasco = Time.time + 4f;
-            ruta = rejilla.Camino(Lugar, rejilla.LugarLibre());
+            ruta = rejilla.Camino(pie, rejilla.LugarLibre());
+        }
+
+        static Vector3 Llano(Vector3 v) => new(v.x, 0f, v.z);
+
+        void Deslizarse(Vector3 rumbo)
+        {
+            if (EnElAire || Time.time < proximoDeslizarse || rumbo.sqrMagnitude < 0.1f)
+                return;
+            (rumboAlDeslizarse, finDeslizarse, proximoDeslizarse) = (rumbo.normalized, Time.time + SegundosDeslizando, Time.time + Random.Range(3f, 7f));
         }
 
         // Esquiva de lado sin perderlo de vista y busca la distancia a la que su arma rinde más.
@@ -336,11 +383,18 @@ namespace LightWars.Mapas
             {
                 lado = Random.value < 0.75f ? -lado : Random.value < 0.5f ? 0f : lado;
                 finLado = Time.time + Random.Range(0.35f, 1.1f);
-                if (lejos > 9f && Random.value < 0.22f)
+                if (lejos > 20f && Random.value < 0.16f)
+                    finTumbado = Time.time + Random.Range(1.4f, 3f);
+                else if (lejos > 9f && Random.value < 0.22f)
                     finAgachado = Time.time + Random.Range(0.6f, 1.6f);
+                else if (lejos < 13f && lado != 0f && Random.value < 0.1f + 0.16f * habilidad)
+                    Deslizarse(Vector3.Cross(Vector3.up, hacia) * lado + hacia * 0.4f);
                 else if (lejos < 18f && Random.value < 0.25f * habilidad + 0.06f)
                     Saltar();
             }
+            // Tumbado y con alguien encima se pone de pie.
+            if (lejos < 11f)
+                finTumbado = 0f;
             var cerca = Mathf.Clamp((lejos - Arma.Distancia) / 5f, -1f, 1f);
             // Uno osado se echa encima; otro guarda la distancia.
             if (cerca > 0f)
@@ -354,6 +408,7 @@ namespace LightWars.Mapas
             if (EnElAire || Time.time < proximoSalto)
                 return;
             (EnElAire, subida, proximoSalto) = (true, Impulso, Time.time + Random.Range(1.5f, 4f));
+            finTumbado = finDeslizarse = 0f;
         }
 
         void Apuntar(float t)
@@ -369,7 +424,7 @@ namespace LightWars.Mapas
                 // El pulso mejora cuanto más lo sigue y empeora si alguno de los dos se mueve.
                 var cruza = Vector3.ProjectOnPlane(rival.Velocidad - Velocidad, (punto - Ojos).normalized).magnitude;
                 var pulso = Mathf.Lerp(2.9f, 0.95f, habilidad) * (1f + 1.3f * Mathf.Exp(-r.viendo / 0.45f)) * (0.8f + 0.09f * cruza)
-                    * (Apuntando ? 0.6f : 1f) * (EnElAire ? 1.8f : 1f);
+                    * (Apuntando ? 0.6f : 1f) * (EnElAire ? 1.8f : Postura == Postura.Tumbado ? 0.75f : Postura == Postura.Deslizandose ? 1.4f : 1f);
                 temblor += (-temblor * 5f + Random.insideUnitCircle * (pulso * 11f)) * t;
                 temblor = Vector2.ClampMagnitude(temblor, pulso * 2.4f);
             }

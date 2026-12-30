@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using LightWars.Backend;
 using LightWars.Combate;
+using LightWars.Mapas;
 using LightWars.Partida;
 using UnityEngine;
 using UnityEngine.UI;
@@ -14,6 +15,7 @@ namespace LightWars.UI
     public sealed class PantallaAjustes : MonoBehaviour
     {
         const float AnchoMenu = 520f;
+        const float AltoMenu = 112f;
         const float AnchoOpcion = 270f;
 
         BackendJuego backend;
@@ -49,11 +51,12 @@ namespace LightWars.UI
             (columnas.childForceExpandHeight, columnas.spacing) = (true, 50);
             var menu = Contenedor(cuerpo.transform, "Opciones", vertical: true);
             FijarAncho(menu, AnchoMenu);
-            var perfil = ui.Boton(menu.transform, "Perfil", Secundario, () => Mostrar(0), alto: 130);
-            var sonido = ui.Boton(menu.transform, "Sonido y gráficos", Secundario, () => Mostrar(1), alto: 130);
-            ui.Boton(menu.transform, "Controles", Secundario, () => mandos.AbrirAsync(), alto: 130);
-            var creditos = ui.Boton(menu.transform, "Créditos", Secundario, () => Mostrar(2), alto: 130);
-            pestanas = new[] { perfil, sonido, creditos }.Select(t => t.transform.parent.GetComponent<Image>()).ToArray();
+            var perfil = ui.Boton(menu.transform, "Perfil", Secundario, () => Mostrar(0), alto: AltoMenu);
+            var sonido = ui.Boton(menu.transform, "Sonido y gráficos", Secundario, () => Mostrar(1), alto: AltoMenu);
+            var sensibilidad = ui.Boton(menu.transform, "Sensibilidad", Secundario, () => Mostrar(2), alto: AltoMenu);
+            ui.Boton(menu.transform, "Controles", Secundario, () => mandos.AbrirAsync(), alto: AltoMenu);
+            var creditos = ui.Boton(menu.transform, "Créditos", Secundario, () => Mostrar(3), alto: AltoMenu);
+            pestanas = new[] { perfil, sonido, sensibilidad, creditos }.Select(t => t.transform.parent.GetComponent<Image>()).ToArray();
             var hueco = Contenedor(menu.transform, "Hueco", vertical: true);
             hueco.GetComponent<LayoutElement>().flexibleHeight = 1;
             ui.Boton(menu.transform, "Listo", Acento, () =>
@@ -96,6 +99,8 @@ namespace LightWars.UI
             if (cual == 1)
                 Sonido();
             if (cual == 2)
+                Sensibilidad();
+            if (cual == 3)
                 Creditos();
             if (cual != 0)
                 return;
@@ -203,12 +208,92 @@ namespace LightWars.UI
             Titulo("Sonido");
             Volumen("Música", () => Preferencias.Musica, v => Preferencias.Musica = v);
             Volumen("Disparos", () => Preferencias.Efectos, v => Preferencias.Efectos = v);
+            Volumen("Voces", () => Preferencias.Voces, v => Preferencias.Voces = v);
             Titulo("Gráficos de los mapas");
-            Opciones("Calidad", "En automático baja sola si el teléfono va lento.",
+            Opciones("Calidad", () => Preferencias.Graficos switch
+                {
+                    Graficos.Altos => "Todo el detalle: imagen completa, relieve y bordes suaves.",
+                    Graficos.Medios => "Menos nítida y con menos partículas, pero más fluida.",
+                    Graficos.Bajos => "Sin relieve y mucho menos nítida: la más ligera.",
+                    _ => $"Baja sola si el teléfono va lento. Ahora va en {AjusteDeNitidez.Automatico}."
+                },
                 new[] { ("Automática", Graficos.Automaticos), ("Alta", Graficos.Altos), ("Media", Graficos.Medios), ("Baja", Graficos.Bajos) },
                 () => Preferencias.Graficos, v => Preferencias.Graficos = v);
-            Opciones("Movimiento", "El fluido gasta más batería.",
+            Opciones("Movimiento", () => Preferencias.Cuadros > 30 ? "60 imágenes por segundo. Gasta más batería." : "30 imágenes por segundo. Gasta menos y calienta menos.",
                 new[] { ("Fluido", 60), ("Ahorro", 30) }, () => Preferencias.Cuadros, v => Preferencias.Cuadros = v);
+        }
+
+        // --- Sensibilidad ---------------------------------------------------------
+
+        void Sensibilidad()
+        {
+            Titulo("Sensibilidad");
+            var barras = new[]
+            {
+                Barra("Mirar", () => Preferencias.Sensibilidad, v => Preferencias.Sensibilidad = v),
+                Barra("Con la mira", () => Preferencias.SensibilidadMira, v => Preferencias.SensibilidadMira = v),
+                Barra("Caminar", () => Preferencias.SensibilidadPalanca, v => Preferencias.SensibilidadPalanca = v)
+            };
+            Titulo("Arrastra el dedo aquí para probar cómo gira la vista");
+            Probador();
+            ui.Boton(contenido, "Dejar como al principio", Secundario, () =>
+            {
+                foreach (var barra in barras)
+                    barra.value = 0.5f;
+                return Task.CompletedTask;
+            }, alto: 100);
+        }
+
+        // De 1 a 100, que se entiende mejor que las veces que multiplica.
+        Slider Barra(string nombre, Func<float> leer, Action<float> guardar)
+        {
+            var fila = Tarjeta(nombre, 130);
+            FijarAncho(ui.Texto(fila, nombre, 38, Color.white, 100).gameObject, AnchoOpcion);
+            Text numero = null;
+            void Rotular() => numero.text = Mathf.RoundToInt(Mathf.Lerp(1f, 100f, leer())).ToString();
+            var barra = ui.Deslizador(fila, leer(), valor =>
+            {
+                guardar(valor);
+                Rotular();
+            });
+            numero = ui.Texto(fila, "", 44, Color.white, 100, FontStyle.Bold);
+            numero.alignment = TextAnchor.MiddleCenter;
+            FijarAncho(numero.gameObject, 120f);
+            Rotular();
+            return barra;
+        }
+
+        // Un trozo de paisaje al tamaño que tiene en la partida, que gira igual que allí.
+        void Probador()
+        {
+            const float Alto = 270f, AltoDePantalla = 1080f, GradosDeAlto = 60f;
+            var marco = new GameObject("Probador", typeof(RawImage), typeof(LayoutElement)).GetComponent<RawImage>();
+            marco.transform.SetParent(contenido, false);
+            marco.GetComponent<LayoutElement>().preferredHeight = Alto;
+            var paisaje = Resources.Load<Texture2D>("Fondos/mapa_templo");
+            // Al llegar al borde sigue con su reflejo, para poder girar sin fin.
+            paisaje.wrapModeU = TextureWrapMode.Mirror;
+            marco.texture = paisaje;
+            var aspecto = (float)paisaje.width / paisaje.height;
+            var lugar = new Vector2(0.5f, 0.55f);
+            void Pintar()
+            {
+                var medio = new Vector2(marco.rectTransform.rect.width / AltoDePantalla / aspecto, Alto / AltoDePantalla);
+                lugar.y = Mathf.Clamp(lugar.y, medio.y / 2f, 1f - medio.y / 2f);
+                marco.uvRect = new Rect(lugar - medio / 2f, medio);
+            }
+            marco.gameObject.AddComponent<ZonaTactil>().AlArrastrar = (_, movido) =>
+            {
+                var grados = MandosMapa.Grados(movido);
+                lugar += new Vector2(grados.x / (GradosDeAlto * aspecto), grados.y / GradosDeAlto);
+                Pintar();
+            };
+            var mira = new GameObject("Mira", typeof(Image)).GetComponent<Image>();
+            mira.rectTransform.SetParent(marco.transform, false);
+            mira.rectTransform.sizeDelta = Vector2.one * 14f;
+            (mira.sprite, mira.raycastTarget) = (Imagenes.Buscar("Iconos/circulo"), false);
+            Canvas.ForceUpdateCanvases();
+            Pintar();
         }
 
         Transform Tarjeta(string nombre, float alto)
@@ -224,7 +309,7 @@ namespace LightWars.UI
 
         void Volumen(string nombre, Func<float> leer, Action<float> guardar)
         {
-            var fila = Tarjeta(nombre, 130);
+            var fila = Tarjeta(nombre, 116);
             FijarAncho(ui.Texto(fila, nombre, 38, Color.white, 100).gameObject, AnchoOpcion);
             Text boton = null;
             // Al volver a ponerla queda como estaba.
@@ -241,18 +326,18 @@ namespace LightWars.UI
             {
                 barra.value = leer() > 0f ? 0f : anterior;
                 return Task.CompletedTask;
-            }, ancho: 210, alto: 100);
+            }, ancho: 210, alto: 86);
             Rotular();
         }
 
-        void Opciones<T>(string nombre, string detalle, (string nombre, T valor)[] opciones, Func<T> leer, Action<T> guardar)
+        void Opciones<T>(string nombre, Func<string> detalle, (string nombre, T valor)[] opciones, Func<T> leer, Action<T> guardar)
         {
             var fila = Tarjeta(nombre, 190);
             fila.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.MiddleLeft;
             var columna = Contenedor(fila, "Columna", vertical: true, alto: 160);
             columna.GetComponent<LayoutElement>().flexibleWidth = 1;
             columna.GetComponent<VerticalLayoutGroup>().spacing = 8;
-            var titulo = ui.Texto(columna.transform, $"{nombre}  <size=28><color=#C2C4BD>{detalle}</color></size>", 38, Color.white, 52);
+            var titulo = ui.Texto(columna.transform, "", 38, Color.white, 52);
             titulo.supportRichText = true;
             var botones = Contenedor(columna.transform, "Botones", vertical: false, alto: 96).transform;
             var fondos = new Image[opciones.Length];
@@ -260,6 +345,7 @@ namespace LightWars.UI
             {
                 for (var i = 0; i < fondos.Length; i++)
                     fondos[i].color = Equals(opciones[i].valor, leer()) ? Elegida : Secundario;
+                titulo.text = $"{nombre}  <size=28><color=#C2C4BD>{detalle()}</color></size>";
             }
             for (var i = 0; i < opciones.Length; i++)
             {

@@ -19,6 +19,8 @@ namespace LightWars.Mapas
         // El arma se dibuja pequeña y muy cerca del ojo: se ve igual y no se mete en las paredes.
         const float EscalaDeArma = 0.36f;
         const float SubeAlDisparar = 0.14f;
+        // Lo que tarda en poder volver a correr después de disparar.
+        const float SegundosSinCorrer = 0.35f;
         // Con el ojo en la mira, la vista gira más despacio y el arma sube menos: es para afinar.
         const float GiroAlApuntar = 0.55f;
         const float SubidaAlApuntar = 0.6f;
@@ -36,6 +38,7 @@ namespace LightWars.Mapas
         BalasMapa balas;
         Transform inicio;
         float finEspera;
+        float finSinCorrer;
         bool espectador;
         bool telescopio;
         byte disparos;
@@ -128,7 +131,7 @@ namespace LightWars.Mapas
             Hud.MostrarArma(datos.Nombre);
             Hud.AlRecargar = arma.Recargar;
             mandos = MandosMapa.Crear(Hud);
-            Hud.PonerBotonesDeCuerpo(caminante.Saltar, () => caminante.Agacharse(!caminante.Agachado), () => Ver(!caminante.TerceraPersona),
+            Hud.PonerBotonesDeCuerpo(caminante.Saltar, caminante.PulsarAgachar, () => Ver(!caminante.TerceraPersona),
                 () => caminante.Apuntando = !caminante.Apuntando);
             Ver(PlayerPrefs.GetInt(PrefTercera, 0) == 1);
         }
@@ -188,7 +191,7 @@ namespace LightWars.Mapas
         /// <summary>Lo que ven los demás de este jugador.</summary>
         public Movimiento Estado(int puesto, int caidas) => new()
         {
-            puesto = (byte)puesto, recargando = arma.Recargando, agachado = caminante.Agachado, enElAire = caminante.EnElAire, apuntando = caminante.Apuntando, posicion = caminante.transform.position, giro = caminante.Giro,
+            puesto = (byte)puesto, recargando = arma.Recargando, postura = caminante.Postura, corriendo = caminante.Corriendo, enElAire = caminante.EnElAire, apuntando = caminante.Apuntando, posicion = caminante.transform.position, giro = caminante.Giro,
             altura = caminante.Altura, disparos = disparos, reapariciones = (byte)caidas,
             reloj = (ushort)((long)(Time.realtimeSinceStartupAsDouble * 1000.0) & 0xFFFF)
         };
@@ -204,7 +207,8 @@ namespace LightWars.Mapas
             }
 
             // Cuanto más aumento, más despacio gira.
-            var giro = mandos.TomarGiro() * Mathf.Lerp(1f, GiroAlApuntar * Mathf.Min(1f, arma.Datos.AnguloDeMira * 1.4f / AnguloCorriente), caminante.Enfoque);
+            var alApuntar = GiroAlApuntar * Mathf.Min(1f, arma.Datos.AnguloDeMira * 1.4f / AnguloCorriente) * Preferencias.Veces(Preferencias.SensibilidadMira);
+            var giro = mandos.TomarGiro() * Mathf.Lerp(1f, alApuntar, caminante.Enfoque);
             caminante.SinMira = arma.Datos.Telescopica && arma.Recargando;
             var mira = arma.Datos.Telescopica && caminante.Enfoque > EnElCristal;
             if (mira != telescopio)
@@ -212,12 +216,16 @@ namespace LightWars.Mapas
                 caminante.Telescopio = telescopio = mira;
                 Mostrarse();
             }
-            caminante.Mover(mandos.Paso, giro);
-            arma.Acompanar(giro, caminante.Marcha.magnitude, caminante.EnElAire, caminante.Enfoque);
+            if (Hud.Disparando)
+                finSinCorrer = Time.time + SegundosSinCorrer;
+            caminante.Ocupado = Time.time < finSinCorrer;
+            caminante.MantenerAgachar(Hud.Agachando);
+            caminante.Mover(mandos.Paso, giro, mandos.Correr);
+            arma.Acompanar(giro, caminante.Marcha.magnitude, caminante.EnElAire, caminante.Enfoque, caminante.Corriendo, caminante.Postura);
             muneco.transform.SetPositionAndRotation(caminante.transform.position, caminante.transform.rotation);
             muneco.Mover(caminante.Marcha, caminante.Altura);
-            muneco.Postura(caminante.Agachado, caminante.EnElAire, caminante.Apuntando);
-            Hud.MostrarAgachado(caminante.Agachado);
+            muneco.Ponerse(caminante.Postura, caminante.EnElAire, caminante.Apuntando);
+            Hud.MostrarPostura(caminante.Postura);
             Hud.MostrarEnfoque(caminante.Apuntando, caminante.Enfoque, telescopio);
             arma.PonerSombra(muneco.EnSombra);
             if (arma.Recargando)

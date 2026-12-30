@@ -280,6 +280,7 @@ namespace LightWars.UI
             texto.fontSize = Mathf.Max(20, Mathf.RoundToInt(diametro * 0.11f));
             texto.fontStyle = FontStyle.Bold;
             texto.alignment = TextAnchor.MiddleCenter;
+            texto.verticalOverflow = VerticalWrapMode.Overflow;
             texto.color = Dibujo;
             texto.raycastTarget = false;
             return circulo;

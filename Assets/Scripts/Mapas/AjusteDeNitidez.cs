@@ -19,17 +19,38 @@ namespace LightWars.Mapas
         // Si bajar no lo hace al menos así de más rápido, el freno no está en los puntos y no vale la pena.
         const float MejoraMinima = 1.04f;
 
-        // Parte de los puntos de la pantalla y muestras por punto en los bordes, de más a menos.
-        static readonly (float puntos, int bordes)[] Niveles =
+        /// <summary>Todo lo que cambia de un nivel a otro.</summary>
+        readonly struct Nivel
         {
-            (1f, 4), (1f, 2), (0.85f, 2), (0.75f, 1), (0.65f, 1), (0.55f, 1), (0.45f, 1)
+            /// <summary>Parte de los puntos de la pantalla.</summary>
+            public readonly float Puntos;
+            /// <summary>Muestras por punto en los bordes.</summary>
+            public readonly int Bordes;
+            public readonly bool Relieve;
+            /// <summary>Parte de las partículas que se dibuja.</summary>
+            public readonly float Particulas;
+            /// <summary>Veces que se dejan las texturas a la mitad.</summary>
+            public readonly int Recorte;
+            /// <summary>Metros hasta los que un personaje se ve con todo su detalle.</summary>
+            public readonly float Detalle;
+
+            public Nivel(float puntos, int bordes, bool relieve, float particulas, int recorte, float detalle) =>
+                (Puntos, Bordes, Relieve, Particulas, Recorte, Detalle) = (puntos, bordes, relieve, particulas, recorte, detalle);
+        }
+
+        // De más a menos. Alta, Media y Baja tienen que distinguirse a simple vista: los de en medio son para el automático.
+        static readonly Nivel[] Niveles =
+        {
+            new(1f, 4, true, 1f, 0, 18f), new(1f, 2, true, 1f, 0, 14f), new(0.85f, 2, true, 0.7f, 0, 14f), new(0.72f, 2, true, 0.5f, 0, 11f),
+            new(0.65f, 1, false, 0.4f, 1, 9f), new(0.52f, 1, false, 0.2f, 1, 7f), new(0.45f, 1, false, 0.1f, 1, 5f)
         };
-        const int NivelMedio = 2;
+        const int NivelMedio = 3;
         const int NivelBajo = 5;
 
         UniversalRenderPipelineAsset dibujo;
         float puntosNormales;
         int bordesNormales;
+        int recorteNormal;
         int nivel;
         float inicio;
         float cuadrosAntes;
@@ -37,10 +58,20 @@ namespace LightWars.Mapas
         bool anteriorLenta;
         bool terminado;
 
+        /// <summary>En qué anda el modo automático en este teléfono, para contarlo en Ajustes.</summary>
+        public static string Automatico
+        {
+            get
+            {
+                var nivel = PlayerPrefs.GetInt(PrefNivel, 0);
+                return nivel < NivelMedio - 1 ? "Alta" : nivel < NivelBajo - 1 ? "Media" : "Baja";
+            }
+        }
+
         void OnEnable()
         {
             dibujo = (UniversalRenderPipelineAsset)GraphicsSettings.currentRenderPipeline;
-            (puntosNormales, bordesNormales) = (dibujo.renderScale, dibujo.msaaSampleCount);
+            (puntosNormales, bordesNormales, recorteNormal) = (dibujo.renderScale, dibujo.msaaSampleCount, QualitySettings.globalTextureMipmapLimit);
             terminado = Preferencias.Graficos != Graficos.Automaticos;
             Poner(Preferencias.Graficos switch
             {
@@ -55,6 +86,7 @@ namespace LightWars.Mapas
         void OnDisable()
         {
             (dibujo.renderScale, dibujo.msaaSampleCount) = (puntosNormales, bordesNormales);
+            QualitySettings.globalTextureMipmapLimit = recorteNormal;
             Combate.Aura.Cantidad = 1f;
         }
 
@@ -63,11 +95,15 @@ namespace LightWars.Mapas
         void Poner(int nivel)
         {
             this.nivel = nivel;
-            var (puntos, bordes) = Niveles[nivel];
-            dibujo.renderScale = puntos * Mathf.Min(1f, LineasComoMucho / Mathf.Max(1, Mathf.Min(Screen.width, Screen.height)));
-            dibujo.msaaSampleCount = bordes;
-            Combate.Aura.Cantidad = nivel < NivelMedio ? 1f : nivel < NivelBajo ? 0.6f : 0.35f;
-            Mapa.ConRelieve = nivel < NivelBajo - 1;
+            var datos = Niveles[nivel];
+            dibujo.renderScale = datos.Puntos * Mathf.Min(1f, LineasComoMucho / Mathf.Max(1, Mathf.Min(Screen.width, Screen.height)));
+            dibujo.msaaSampleCount = datos.Bordes;
+            Combate.Aura.Cantidad = datos.Particulas;
+            Mapa.ConRelieve = datos.Relieve;
+            Muneco.Lejos = datos.Detalle;
+            // Cambiarlo obliga a cargar otra vez las texturas: solo cuando toca.
+            if (QualitySettings.globalTextureMipmapLimit != datos.Recorte)
+                QualitySettings.globalTextureMipmapLimit = datos.Recorte;
         }
 
         void Recordar(int nivel)

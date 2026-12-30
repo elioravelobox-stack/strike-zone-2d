@@ -26,7 +26,7 @@ namespace LightWars.Combate
         Image[] mira;
         // Se puede tener más de uno de cada.
         readonly List<BotonMantener> gatillos = new();
-        readonly List<Image> agacharse = new();
+        readonly List<BotonMantener> agacharse = new();
         readonly List<Image> apuntar = new();
         Image resplandor;
         GameObject telescopio;
@@ -39,6 +39,7 @@ namespace LightWars.Combate
 
         public Action AlRecargar { get; set; }
         public bool Disparando => gatillos.Exists(g => g.Pulsado);
+        public bool Agachando => agacharse.Exists(b => b.Pulsado);
 
         public void MarcarImpacto() => finMarca = Time.time + SegundosDeMarca;
 
@@ -89,17 +90,20 @@ namespace LightWars.Combate
             foreach (var boton in Botones("agachar"))
             {
                 boton.AlPulsar = agachar;
-                agacharse.Add(boton.GetComponent<Image>());
+                agacharse.Add(boton);
             }
             foreach (var boton in Botones("vista"))
                 boton.AlPulsar = vista;
         }
 
-        /// <summary>El botón se queda encendido mientras se está agachado.</summary>
-        public void MostrarAgachado(bool agachado)
+        /// <summary>El botón de agacharse se queda encendido mientras no se está de pie, y tumbado cambia de dibujo.</summary>
+        public void MostrarPostura(Mapas.Postura postura)
         {
             foreach (var boton in agacharse)
-                boton.color = agachado ? Encendido : BotonRedondo.Relleno;
+            {
+                boton.GetComponent<Image>().color = postura == Mapas.Postura.DePie ? BotonRedondo.Relleno : Encendido;
+                boton.transform.Find("Icono").GetComponent<Image>().sprite = Imagenes.Buscar(postura == Mapas.Postura.Tumbado ? "Iconos/tumbarse" : "Iconos/agacharse");
+            }
         }
 
         /// <summary>Al acercar el ojo a la mira, la cruz deja paso al punto rojo.</summary>

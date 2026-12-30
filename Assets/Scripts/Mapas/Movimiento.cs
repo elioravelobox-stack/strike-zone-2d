@@ -17,10 +17,12 @@ namespace LightWars.Mapas
         /// <summary>Sitio de inicio en la sala, de 0 a 9. Dice de quién es el movimiento.</summary>
         public byte puesto;
         public bool recargando;
-        public bool agachado;
+        /// <summary>En versiones anteriores a la 0.20 solo se ve agachado a quien se desliza o está tumbado.</summary>
+        public Postura postura;
         public bool enElAire;
         /// <summary>Con el ojo en la mira.</summary>
         public bool apuntando;
+        public bool corriendo;
         public Vector3 posicion;
         /// <summary>Hacia dónde mira, en grados: girar a los lados y levantar la vista.</summary>
         public float giro;
@@ -34,7 +36,8 @@ namespace LightWars.Mapas
         public readonly void Escribir(byte[] destino)
         {
             destino[0] = puesto;
-            destino[1] = (byte)((recargando ? 1 : 0) | (agachado ? 2 : 0) | (enElAire ? 4 : 0) | (apuntando ? 8 : 0));
+            destino[1] = (byte)((recargando ? 1 : 0) | (postura != Postura.DePie ? 2 : 0) | (enElAire ? 4 : 0) | (apuntando ? 8 : 0)
+                | (corriendo ? 16 : 0) | (postura == Postura.Deslizandose ? 32 : 0) | (postura == Postura.Tumbado ? 64 : 0));
             Poner(destino, 2, Entero(posicion.x * PorMetro));
             Poner(destino, 4, Entero(posicion.y * PorMetro));
             Poner(destino, 6, Entero(posicion.z * PorMetro));
@@ -55,9 +58,11 @@ namespace LightWars.Mapas
             {
                 puesto = origen[0],
                 recargando = (origen[1] & 1) != 0,
-                agachado = (origen[1] & 2) != 0,
+                postura = (origen[1] & 32) != 0 ? Postura.Deslizandose : (origen[1] & 64) != 0 ? Postura.Tumbado
+                    : (origen[1] & 2) != 0 ? Postura.Agachado : Postura.DePie,
                 enElAire = (origen[1] & 4) != 0,
                 apuntando = (origen[1] & 8) != 0,
+                corriendo = (origen[1] & 16) != 0,
                 posicion = new Vector3(Corto(origen, 2), Corto(origen, 4), Corto(origen, 6)) / PorMetro,
                 giro = Corto(origen, 8) / PorGrado,
                 altura = Corto(origen, 10) / PorGrado,

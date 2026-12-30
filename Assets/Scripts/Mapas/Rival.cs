@@ -11,8 +11,8 @@ namespace LightWars.Mapas
     {
         const float SegundosProtegido = 2f;
         // Algo más que el cuerpo: en un teléfono apuntar fino cuesta.
-        const float Alto = 1.95f;
-        const float AltoAgachado = 1.4f;
+        const float Margen = 0.14f;
+        const float Grosor = 0.42f;
 
         readonly RastroRival rastro = new();
         string personaje;
@@ -28,13 +28,13 @@ namespace LightWars.Mapas
         int caidas;
         float finProteccion;
         float altura;
-        bool agachado;
+        Postura postura;
 
         public string Id { get; private set; }
         public Color Color => color;
         public bool Companero { get; private set; }
         /// <summary>Un punto algo por encima de la cabeza.</summary>
-        public Vector3 SobreLaCabeza => transform.position + Vector3.up * (agachado ? 1.65f : 2.2f);
+        public Vector3 SobreLaCabeza => transform.position + Vector3.up * (Medidas.Alto(postura) + 0.39f);
         public bool Vivo { get; private set; } = true;
         public bool Protegido => Time.time < finProteccion;
         /// <summary>Cuándo y dónde disparó por última vez: disparar lo delata en el plano de los demás.</summary>
@@ -49,8 +49,8 @@ namespace LightWars.Mapas
             (rival.Id, rival.personaje, rival.arma, rival.camuflaje, rival.color) = (id, personaje, arma, camuflaje, color);
             (rival.inicio, rival.caidas, rival.balas) = (inicio, caidas, balas);
             rival.cuerpo = rival.gameObject.AddComponent<CapsuleCollider>();
-            rival.cuerpo.radius = 0.42f;
-            rival.Agacharse(false);
+            rival.cuerpo.radius = Grosor;
+            rival.Ponerse(Postura.DePie);
             rival.transform.SetPositionAndRotation(inicio.position, inicio.rotation);
             rival.Aparecer();
             return rival;
@@ -109,16 +109,24 @@ namespace LightWars.Mapas
             cuerpo.enabled = false;
         }
 
-        void Agacharse(bool agachado)
+        void Ponerse(Postura postura)
         {
-            this.agachado = agachado;
-            cuerpo.height = agachado ? AltoAgachado : Alto;
+            this.postura = postura;
+            if (postura == Postura.Tumbado)
+            {
+                // Tendido hacia atrás, a lo largo del suelo.
+                (cuerpo.direction, cuerpo.radius) = (2, Medidas.Alto(postura) / 2f + 0.06f);
+                cuerpo.height = Medidas.CabezaTumbado - Medidas.PiesTumbado + 2f * Margen;
+                cuerpo.center = new Vector3(0f, cuerpo.radius, (Medidas.CabezaTumbado + Medidas.PiesTumbado) / 2f);
+                return;
+            }
+            (cuerpo.direction, cuerpo.radius, cuerpo.height) = (1, Grosor, Medidas.Alto(postura) + Margen);
             cuerpo.center = Vector3.up * (cuerpo.height / 2f);
         }
 
         void Aparecer()
         {
-            Agacharse(false);
+            Ponerse(Postura.DePie);
             muneco = Muneco.Crear(personaje, arma, camuflaje, color, false);
             muneco.transform.SetParent(transform, false);
             muneco.DeEscuadra(escuadra);
@@ -147,9 +155,9 @@ namespace LightWars.Mapas
             altura = visto.altura;
             transform.SetPositionAndRotation(visto.posicion, Quaternion.Euler(0f, visto.giro, 0f));
             muneco.Mover(velocidad, altura);
-            muneco.Postura(visto.agachado, visto.enElAire, visto.apuntando);
-            if (visto.agachado != agachado)
-                Agacharse(visto.agachado);
+            muneco.Ponerse(visto.postura, visto.enElAire, visto.apuntando);
+            if (visto.postura != postura)
+                Ponerse(visto.postura);
             if (visto.recargando)
                 muneco.Recargar();
             if (visto.disparos == disparos)
@@ -163,7 +171,7 @@ namespace LightWars.Mapas
         // Aproximado: el teléfono de quien dispara es el que sabe a qué le dio.
         void Trazar(Vector3 hacia)
         {
-            var ojos = transform.position + Vector3.up * (agachado ? Caminante.OjosAgachado : Caminante.OjosDePie);
+            var ojos = transform.position + Vector3.up * Medidas.Ojos(postura);
             var hay = Physics.Raycast(ojos + hacia * 0.6f, hacia, out var golpe, 90f, Capas.Mapa);
             balas.Trazar(muneco.Boca, hay ? golpe.point : ojos + hacia * 90f, hay ? golpe.normal : Vector3.zero, false);
         }

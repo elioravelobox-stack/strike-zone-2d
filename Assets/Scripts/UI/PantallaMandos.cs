@@ -134,7 +134,7 @@ namespace LightWars.UI
             var tipo = Mandos.Tipo(pieza.clave);
             RectTransform rect;
             if (pieza.clave == "palanca")
-                (rect, _) = MandosMapa.Dibujar(zona, pieza.tamano);
+                (rect, _, _) = MandosMapa.Dibujar(zona, pieza.tamano);
             else if (pieza.clave == "mapa")
                 rect = DibujarMapa();
             else

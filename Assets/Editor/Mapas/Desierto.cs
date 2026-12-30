@@ -343,6 +343,8 @@ namespace LightWars.EditorTools
             {
                 Palo(x, 1.24f, 0.5f, 0.09f, 2.48f, 0.09f);
                 Palo(x, 1.02f, -0.95f, 0.09f, 2.04f, 0.09f);
+                obra.Choque(pie + g * new Vector3(x, 1.24f, 0.5f), new Vector3(0.12f, 2.48f, 0.12f), g);
+                obra.Choque(pie + g * new Vector3(x, 1.02f, -0.95f), new Vector3(0.12f, 2.04f, 0.12f), g);
             }
             // Mostrador.
             Palo(0f, 0.92f, 0f, 2.6f, 0.07f, 0.86f);
@@ -387,7 +389,9 @@ namespace LightWars.EditorTools
             }
             Pieza(-1.13f, 0.95f, 0f, 0.05f, 0.42f, 1.2f);
             Sacos(obra, pie + g * new Vector3(-0.35f, 0.76f, 0f), g, 3);
-            obra.Choque(pie + Vector3.up * 0.58f, new Vector3(2.35f, 1.16f, 1.3f), g);
+            obra.Choque(pie + Vector3.up * 0.58f, new Vector3(2.35f, 1.16f, 1.5f), g);
+            // Las varas.
+            obra.Choque(pie + g * new Vector3(1.8f, 0.45f, 0f), new Vector3(1.4f, 0.6f, 1f), g);
         }
 
         // --- Casas ------------------------------------------------------------------
@@ -495,7 +499,10 @@ namespace LightWars.EditorTools
             var (lonaA, lonaB) = g == Quaternion.identity ? (Ocre, Crema) : (Turquesa, Crema);
             foreach (var x in new[] { -13.6f, -10.6f })
             foreach (var z in new[] { 7f, 9.6f })
+            {
                 obra.Bloque("tablas", P(x, Azotea + 1.15f, z), new Vector3(0.09f, 2.3f, 0.09f), g, 0.01f, -0.4f, Madera, choca: false);
+                obra.Choque(P(x, Azotea + 1.15f, z), new Vector3(0.12f, 2.3f, 0.12f), g);
+            }
             for (var k = 0; k < 4; k++)
                 Lona(obra, P(-13.7f, Azotea + 2.3f, 7.1f + k * 0.8f), P(-10.5f, Azotea + 2.3f, 7.1f + k * 0.8f), 0.8f, 0.24f, k % 2 == 0 ? lonaA : lonaB, 4);
             Alfombra(obra, P(-12.1f, Azotea + 0.005f, 8.3f), Vector3.up, g * Vector3.right, 1.6f, 2.5f, Indigo, Crema * 0.8f);
@@ -767,7 +774,16 @@ namespace LightWars.EditorTools
                 {
                     obra.Bloque("tablas", T(a, 1.35f, 0f), new Vector3(0.12f, 2.7f, 0.12f), giro, 0.015f, -0.3f, Madera);
                     foreach (var c in new[] { -2f, 2f })
+                    {
                         obra.Bloque("tablas", T(a, 0.75f, c), new Vector3(0.09f, 1.5f, 0.09f), giro, 0.01f, -0.3f, Madera, choca: false);
+                        obra.Choque(T(a, 0.75f, c), new Vector3(0.12f, 1.5f, 0.12f), giro);
+                    }
+                }
+                // Nadie atraviesa la tela: hacia los lados, donde baja, hay que agacharse.
+                foreach (var lado in new[] { -1f, 1f })
+                {
+                    var (cumbre, alero) = (T(0f, 2.72f, 0f), T(0f, 1.46f, lado * 2.15f));
+                    obra.Choque((cumbre + alero) / 2f, new Vector3(4.4f, 0.05f, Vector3.Distance(cumbre, alero)), Quaternion.LookRotation(alero - cumbre));
                 }
                 for (var k = 0; k < 5; k++)
                 foreach (var lado in new[] { -1f, 1f })
@@ -793,7 +809,8 @@ namespace LightWars.EditorTools
             Murete(obra, P(23.4f, 0f, -20.6f), P(23.4f, 0f, -23.6f), 1.2f, pared);
             Murete(obra, P(23.2f, 0f, -8.2f), P(25.2f, 0f, -7.4f), 1.2f, pared);
             Murete(obra, P(31f, 0f, -14.2f), P(32.8f, 0f, -14.2f), 1.9f, pared);
-            Carro(obra, P(25f, 0f, -28.4f), g * Quaternion.Euler(0f, 100f, 0f));
+            // Arrimado a la muralla: entre la torre y el murete, cierra el paso de una de las salidas.
+            Carro(obra, P(31.5f, 0f, -28.9f), g * Quaternion.Euler(0f, 95f, 0f));
             foreach (var (x, y, z, lado, giro) in new[] { (31.6f, 0f, -20.6f, 1.2f, 8f), (31.4f, 1.2f, -20.7f, 0.9f, -16f), (30.4f, 0f, -20.8f, 1f, 24f), (24.6f, 0f, -11f, 1f, 33f), (31.8f, 0f, -7f, 1.1f, 4f) })
                 Puerto.Caja(obra, P(x, y, z), lado, g * Quaternion.Euler(0f, giro, 0f), Madera * 1.2f);
             foreach (var (x, z, t) in new[] { (25.4f, -19.6f, 1f), (26f, -20.4f, 0.8f), (32.2f, -27.4f, 1f) })

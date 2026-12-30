@@ -72,6 +72,7 @@ namespace LightWars.UI
             camaraAR = FindAnyObjectByType<VistaAR>();
             sala = gameObject.AddComponent<ControlSala>();
             sala.Iniciar(backend);
+            gameObject.AddComponent<Voz.ControlVoz>().Iniciar(sala);
             progreso = gameObject.AddComponent<ControlProgreso>();
             progreso.Iniciar(backend);
             gameObject.AddComponent<MusicaLobby>().Iniciar(EnLobby);

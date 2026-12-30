@@ -253,6 +253,8 @@ namespace LightWars.EditorTools
                 obra.Bloque("pintura", medio + costado + Vector3.up * 1f, new Vector3(0.05f, 0.05f, largo), rampa, 0f, -0.3f, Amarillo, choca: false, conBase: true);
                 for (var k = 0; k < 4; k++)
                     obra.Bloque("pintura", pie + costado + giro * new Vector3(0f, alto * (k + 0.3f) / 4f + 0.5f, fondo * (k + 0.3f) / 4f), new Vector3(0.05f, 1f, 0.05f), giro, 0f, -0.3f, Amarillo, choca: false);
+                // Por fuera, para no estrechar el paso.
+                obra.Choque(medio + costado + giro * Vector3.right * (lado * 0.11f) + Vector3.up * 0.45f, new Vector3(0.06f, 1.2f, largo), rampa);
             }
             obra.Choque(medio - rampa * Vector3.up * 0.3f + Vector3.up * contra * 0.35f, new Vector3(ancho, 0.6f, largo + 0.1f), rampa);
         }
@@ -352,8 +354,8 @@ namespace LightWars.EditorTools
             Caja(obra, P(0.5f, 0f, 4.5f), 1.1f, g * Quaternion.Euler(0f, 4f, 0f));
             Caja(obra, P(1.75f, 0f, 4.46f), 1.1f, g * Quaternion.Euler(0f, -3f, 0f));
             Caja(obra, P(1.75f, 1.1f, 4.46f), 0.8f, g * Quaternion.Euler(0f, 11f, 0f));
-            // Algo con que cubrirse arriba.
-            Caja(obra, P(3.5f, Alto, 3.2f), 0.9f, g * Quaternion.Euler(0f, 8f, 0f));
+            // Algo con que cubrirse arriba, sin estorbar a quien llega por la escalera ni a quien sube saltando.
+            Caja(obra, P(3f, Alto, 1.95f), 0.9f, g * Quaternion.Euler(0f, 8f, 0f));
 
             // Mitad del puente entre los dos contenedores.
             obra.Bloque("tablas", P(0f, Alto - 0.05f, 0.74f), new Vector3(3f, 0.14f, 1.48f), g, 0f, -0.5f, conBase: true, corrida: false);

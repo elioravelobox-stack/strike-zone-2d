@@ -14,7 +14,9 @@ namespace LightWars.Mapas
         /// <summary>Los pies.</summary>
         public Vector3 Lugar { get; set; }
         public Vector3 Velocidad { get; set; }
-        public bool Agachado { get; set; }
+        public Postura Postura { get; set; }
+        /// <summary>Hacia dónde mira, en grados.</summary>
+        public float Giro { get; set; }
         public int Vida { get; private set; } = VidaCompleta;
         public int Bajas { get; private set; }
         public int Caidas { get; private set; }
@@ -24,8 +26,8 @@ namespace LightWars.Mapas
         public float UltimaHerida { get; private set; } = float.MinValue;
         float finProteccion;
 
-        float Alto => Agachado ? 1.25f : 1.82f;
-        public Vector3 Ojos => Lugar + Vector3.up * (Agachado ? Caminante.OjosAgachado : Caminante.OjosDePie);
+        float Alto => Medidas.Alto(Postura);
+        public Vector3 Ojos => Lugar + Vector3.up * Medidas.Ojos(Postura);
         public Vector3 Cabeza => Lugar + Vector3.up * (Alto - 0.14f);
         public Vector3 Pecho => Lugar + Vector3.up * (Alto * 0.7f);
         public bool Protegido => Time.time < finProteccion;
@@ -48,6 +50,12 @@ namespace LightWars.Mapas
         public float Alcanzado(Vector3 desde, Vector3 hacia)
         {
             var (abajo, arriba) = (Lugar + Vector3.up * Radio, Lugar + Vector3.up * (Alto - Radio));
+            if (Postura == Postura.Tumbado)
+            {
+                // Tendido en el suelo, a lo largo de hacia donde mira.
+                var (medio, frente) = (Lugar + Vector3.up * (Alto / 2f), Quaternion.Euler(0f, Giro, 0f) * Vector3.forward);
+                (abajo, arriba) = (medio + frente * (Medidas.PiesTumbado + Radio), medio + frente * (Medidas.CabezaTumbado - Radio));
+            }
             // El punto del eje más cercano a la bala.
             var (eje, w) = (arriba - abajo, desde - abajo);
             var (a, b, d, e) = (Vector3.Dot(hacia, eje), eje.sqrMagnitude, Vector3.Dot(hacia, w), Vector3.Dot(eje, w));

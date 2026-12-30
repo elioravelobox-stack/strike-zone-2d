@@ -1,9 +1,15 @@
-// Repite el movimiento de cada jugador a los demás de su sala. No guarda nada ni decide nada:
+// Repite el movimiento y la voz de cada jugador a los demás de su sala. No guarda nada ni decide nada:
 // las vidas, las bajas y el ganador los lleva Supabase.
 import { DurableObject } from "cloudflare:workers";
-import { esMovimiento, leerDestino, MAXIMO } from "./reglas.js";
+import { dejaPasar, esMovimiento, esVoz, leerDestino, MAXIMO } from "./reglas.js";
 
-export class Sala extends DurableObject {
+// El movimiento y la voz de una misma sala van en objetos distintos: si la voz se atasca, la partida sigue igual.
+class Repetidor extends DurableObject {
+  // Solo se repite lo que vale para este tipo de sala.
+  vale() {
+    return false;
+  }
+
   async fetch(request) {
     const { jugador } = leerDestino(request.url);
     // Si vuelve tras perder la conexión, la anterior sobra.
@@ -17,7 +23,7 @@ export class Sala extends DurableObject {
   }
 
   webSocketMessage(ws, mensaje) {
-    if (!esMovimiento(mensaje)) return;
+    if (!this.vale(mensaje, ws)) return;
     for (const otra of this.ctx.getWebSockets()) {
       if (otra === ws) continue;
       try {
@@ -33,11 +39,29 @@ export class Sala extends DurableObject {
   }
 }
 
+export class Sala extends Repetidor {
+  vale(mensaje) {
+    return esMovimiento(mensaje);
+  }
+}
+
+export class Voz extends Repetidor {
+  // Se pierde si la sala se duerme, y no importa: solo cuenta el segundo en curso.
+  cuentas = new WeakMap();
+
+  vale(mensaje, ws) {
+    if (!esVoz(mensaje)) return false;
+    if (!this.cuentas.has(ws)) this.cuentas.set(ws, {});
+    return dejaPasar(this.cuentas.get(ws), Date.now());
+  }
+}
+
 export default {
   async fetch(request, env) {
     const destino = leerDestino(request.url);
     if (!destino) return new Response("No existe", { status: 404 });
     if (request.headers.get("Upgrade") !== "websocket") return new Response("Falta WebSocket", { status: 426 });
-    return env.SALAS.get(env.SALAS.idFromName(destino.sala)).fetch(request);
+    const salas = destino.tipo === "voz" ? env.VOCES : env.SALAS;
+    return salas.get(salas.idFromName(destino.sala)).fetch(request);
   }
 };

@@ -26,6 +26,7 @@ namespace LightWars.Partida
         Image barraVida;
         Text textoVida;
         Text textoVivos;
+        Text textoHablan;
         Text cartel;
         Text verdugo;
         GameObject panelVida;
@@ -72,8 +73,8 @@ namespace LightWars.Partida
         {
             foreach (var corazon in corazones)
                 corazon.gameObject.SetActive(false);
-            cartel.text = "Todos contra todos: elimina a los que te encuentres.\nCamina con la palanca de la izquierda y arrastra el dedo por la derecha para mirar.";
-            finCartel = Time.time + 7f;
+            cartel.text = "Todos contra todos\nPalanca hasta arriba: correr\nCorriendo y AGACHAR: deslizarse\nMantener AGACHAR: tumbarse";
+            finCartel = Time.time + 9f;
         }
 
         /// <summary>En la práctica: la vida que le queda y las veces que ha caído.</summary>
@@ -187,6 +188,27 @@ namespace LightWars.Partida
             }
             for (var i = 0; i < avisos.Count; i++)
                 avisos[i].rect.anchoredPosition = new Vector2(40, -altoDeAvisos - i * AltoDeAviso);
+            if (textoHablan != null && Voz.ControlVoz.Actual != null)
+                textoHablan.text = string.Join("  ·  ", System.Linq.Enumerable.Select(Voz.ControlVoz.Actual.Hablan(), j => Escuadra.Pintar(j.gamertag, j)));
+        }
+
+        // Hablar, no oír a nadie y, arriba en el centro, quién está hablando.
+        void PonerVoz()
+        {
+            Image Boton(string clave)
+            {
+                var sitio = Mandos.Uno(clave);
+                if (sitio == null)
+                    return null;
+                var tipo = Mandos.Tipo(clave);
+                var boton = BotonRedondo.Crear(zona, tipo.Rotulo, tipo.Icono, sitio.tamano);
+                sitio.Colocar(boton.rectTransform);
+                return boton;
+            }
+            Voz.BotonesVoz.Poner(gameObject, Boton("microfono"), Boton("altavoz"), Avisar);
+            textoHablan = Rellenar(Rectangulo("Hablan", new Vector2(0.5f, 1f), new Vector2(0, -104), new Vector2(900, 50), Color.clear).transform, "", 32, TextAnchor.MiddleCenter);
+            textoHablan.supportRichText = true;
+            textoHablan.color = ConstructorUI.Conectado;
         }
 
         void Construir(Func<Task> salir)
@@ -231,6 +253,9 @@ namespace LightWars.Partida
                     corazon.raycastTarget = false;
                 }
             }
+
+            if (enMapa)
+                PonerVoz();
 
             cartel = Rellenar(Rectangulo("Cartel", new Vector2(0.5f, 0.5f), new Vector2(0, 120),
                 new Vector2(960, 420), Color.clear).transform, "", 44, TextAnchor.MiddleCenter);

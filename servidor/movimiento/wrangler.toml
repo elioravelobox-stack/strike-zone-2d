@@ -6,6 +6,14 @@ compatibility_date = "2026-12-01"
 name = "SALAS"
 class_name = "Sala"
 
+[[durable_objects.bindings]]
+name = "VOCES"
+class_name = "Voz"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Sala"] # las únicas que entran en el plan gratis
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Voz"]

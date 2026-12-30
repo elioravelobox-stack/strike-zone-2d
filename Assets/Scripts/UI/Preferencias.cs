@@ -15,8 +15,14 @@ namespace LightWars.UI
     {
         const string PrefMusica = "lightwars_volumen_musica";
         const string PrefEfectos = "lightwars_volumen_efectos";
+        const string PrefVoces = "lightwars_volumen_voces";
         const string PrefGraficos = "lightwars_graficos";
         const string PrefCuadros = "lightwars_cuadros";
+        const string PrefSensibilidad = "lightwars_sensibilidad";
+        const string PrefSensibilidadMira = "lightwars_sensibilidad_mira";
+        const string PrefSensibilidadPalanca = "lightwars_sensibilidad_palanca";
+        // De un extremo de la barra al centro, y del centro al otro, se multiplica por esto.
+        const float VecesDeSensibilidad = 3f;
         // Antes de la pantalla de ajustes solo se podía encender o apagar.
         const string PrefMusicaAntigua = "lightwars_musica";
 
@@ -32,6 +38,13 @@ namespace LightWars.UI
         {
             get => PlayerPrefs.GetFloat(PrefEfectos, 1f);
             set => Guardar(PrefEfectos, value);
+        }
+
+        /// <summary>Los compañeros que hablan por el micrófono, de 0 a 1.</summary>
+        public static float Voces
+        {
+            get => PlayerPrefs.GetFloat(PrefVoces, 1f);
+            set => Guardar(PrefVoces, value);
         }
 
         public static Graficos Graficos
@@ -51,6 +64,30 @@ namespace LightWars.UI
             get => PlayerPrefs.GetInt(PrefCuadros, 60);
             set => Guardar(PrefCuadros, value);
         }
+
+        /// <summary>Cuánto gira la vista al arrastrar el dedo, de 0 a 1. En 0.5 está como viene.</summary>
+        public static float Sensibilidad
+        {
+            get => PlayerPrefs.GetFloat(PrefSensibilidad, 0.5f);
+            set => Guardar(PrefSensibilidad, value);
+        }
+
+        /// <summary>Lo mismo con el ojo en la mira, además de lo que ya frena el arma.</summary>
+        public static float SensibilidadMira
+        {
+            get => PlayerPrefs.GetFloat(PrefSensibilidadMira, 0.5f);
+            set => Guardar(PrefSensibilidadMira, value);
+        }
+
+        /// <summary>Cuánto hay que mover la palanca para ir a tope, de 0, mucho, a 1, muy poco.</summary>
+        public static float SensibilidadPalanca
+        {
+            get => PlayerPrefs.GetFloat(PrefSensibilidadPalanca, 0.5f);
+            set => Guardar(PrefSensibilidadPalanca, value);
+        }
+
+        /// <summary>Por cuánto multiplica una barra de sensibilidad: de la tercera parte al triple.</summary>
+        public static float Veces(float sensibilidad) => Mathf.Pow(VecesDeSensibilidad, 2f * Mathf.Clamp01(sensibilidad) - 1f);
 
         static void Guardar(string clave, float valor)
         {

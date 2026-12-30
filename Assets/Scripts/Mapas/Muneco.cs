@@ -4,7 +4,8 @@ using UnityEngine;
 namespace LightWars.Mapas
 {
     /// <summary>
-    /// Personaje en 3D: camina según su velocidad, salta, se agacha y apunta con las dos manos en el arma hacia donde mira.
+    /// Personaje en 3D: camina o corre según su velocidad, salta, se agacha, se desliza, se arrastra por el suelo y apunta con las dos manos
+    /// en el arma hacia donde mira.
     /// Lo crea el menú LightWars > Preparar muñecos.
     /// </summary>
     public sealed class Muneco : MonoBehaviour
@@ -27,14 +28,29 @@ namespace LightWars.Mapas
         static readonly Vector3 EnLaCara = new(-0.045f, 0.05f, 0.02f);
         static readonly Vector3 AlDescansar = new(-0.02f, -0.15f, -0.03f);
         static readonly Vector3 GiroAlDescansar = new(24f, -42f, 10f);
+        // Deslizándose: la cadera casi en el suelo, el pecho echado atrás y una pierna por delante.
+        const float CaderaAlDeslizarse = 0.2f;
+        const float EchadoAlDeslizarse = -30f;
+        static readonly Vector3 HombrosAlDeslizarse = new(0f, 0.69f, -0.22f);
+        // Tumbado boca abajo: las piernas hacia atrás y el pecho algo levantado sobre los codos.
+        static readonly Vector3 CaderaTumbado = new(0f, 0.17f, -0.5f);
+        static readonly Vector3 HombrosTumbado = new(0f, 0.33f, -0.02f);
+        const float VueltaTumbado = 84f;
+        const float LevantaElPecho = 24f;
+        const float PiernasTumbado = 0.86f;
+        // Metros que avanza con cada empujón de una pierna, y lo que la recoge.
+        const float MetrosPorEmpujon = 0.75f;
+        const float RecogeLaPierna = 0.26f;
+        // Con una pared delante recoge el arma en vez de meterla dentro.
+        static readonly Vector3 AlArrimarse = new(-0.03f, -0.12f, -0.2f);
+        static readonly Vector3 GiroAlArrimarse = new(-74f, -14f, 0f);
         const float SegundosEnGuardia = 1.4f;
         // Hasta dónde se separan las piernas de hacia donde apunta, en grados.
         const float GiroDeCadera = 55f;
         const float GiroQuieto = 38f;
         const float SegundosDeCaida = 0.3f;
         const float SegundosDeGolpe = 0.28f;
-        // Desde cuántos metros se dibuja más sencillo, y cuánto tiene que acercarse para volver.
-        const float Lejos = 14f;
+        // Lo que tiene que acercarse para volver a verse con todo su detalle.
         const float MargenDeLejos = 2f;
         // En el menú, cuánto vuelve la cara hacia quien mira.
         const float GiroDeCabezaEnElMenu = 16f;
@@ -47,6 +63,9 @@ namespace LightWars.Mapas
         static readonly int Escuadra = Shader.PropertyToID("_Escuadra");
         static readonly int Sombra = Shader.PropertyToID("_Sombra");
         static readonly int Aparece = Shader.PropertyToID("_Aparece");
+
+        /// <summary>Metros a partir de los que se dibuja más sencillo. Depende de los gráficos elegidos.</summary>
+        public static float Lejos { get; set; } = 14f;
 
         [SerializeField] SkinnedMeshRenderer piel;
         [SerializeField] Transform torso;
@@ -100,7 +119,7 @@ namespace LightWars.Mapas
         float sombraVista;
         float proximaSombra;
         bool caido;
-        bool agachado;
+        Postura postura;
         bool enElAire;
         bool apuntando;
         // Cuánto se apartan las piernas de hacia donde apunta el cuerpo, y si están dando el paso para volver.
@@ -123,6 +142,16 @@ namespace LightWars.Mapas
         // De 0 a 1, para pasar de una postura a otra sin saltos.
         float agache;
         float vuelo;
+        float desliza;
+        float tumba;
+        // Lo que lleva arrastrado, en empujones, y lo que lo frena la pared que tenga a los pies.
+        float arrastre;
+        float sitioDetras = 9f;
+        float adelanta;
+        // De 0 a 1, cuánto recoge el arma por tener una pared delante.
+        float arrima;
+        float destinoArrima;
+        float proximaPared;
         Transform cadera;
         Vector3 reposoCadera;
         Quaternion giroTorso;
@@ -270,8 +299,8 @@ namespace LightWars.Mapas
             this.altura = altura;
         }
 
-        public void Postura(bool agachado, bool enElAire, bool apuntando) =>
-            (this.agachado, this.enElAire, this.apuntando) = (agachado, enElAire, apuntando);
+        public void Ponerse(Postura postura, bool enElAire, bool apuntando) =>
+            (this.postura, this.enElAire, this.apuntando) = (postura, enElAire, apuntando);
 
         /// <summary>Se encoge un instante por una bala.</summary>
         public void Herir() => ultimoGolpe = Time.time;
@@ -301,7 +330,9 @@ namespace LightWars.Mapas
         public void Caer()
         {
             caido = true;
-            animador.CrossFade("caer", 0.08f);
+            // Tumbado ya está en el suelo: solo se le cae la cabeza.
+            if (tumba < 0.5f)
+                animador.CrossFade("caer", 0.08f);
             soporte.gameObject.SetActive(false);
             Mapa.Dejar(transform);
             Destroy(gameObject, 2.6f);
@@ -330,10 +361,17 @@ namespace LightWars.Mapas
             izquierda.Reposar();
             derecha.Reposar();
             Andar(Time.deltaTime);
-            agache = Mathf.MoveTowards(agache, agachado && !caido ? 1f : 0f, Time.deltaTime / 0.16f);
+            agache = Mathf.MoveTowards(agache, postura == Postura.Agachado && !caido ? 1f : 0f, Time.deltaTime / 0.16f);
+            desliza = Mathf.MoveTowards(desliza, postura == Postura.Deslizandose && !caido ? 1f : 0f, Time.deltaTime / 0.16f);
+            tumba = Mathf.MoveTowards(tumba, caido ? tumba < 0.5f ? 0f : 1f : postura == Postura.Tumbado ? 1f : 0f, Time.deltaTime / 0.32f);
+            if (Time.time >= proximaPared && !enElMenu)
+                VerParedes();
+            arrima = Mathf.MoveTowards(arrima, destinoArrima, Time.deltaTime * 6f);
             vuelo = Mathf.MoveTowards(vuelo, enElAire && !caido ? 1f : 0f, Time.deltaTime / 0.12f);
-            animador.SetFloat(X, pasoVisto.x);
-            animador.SetFloat(Z, pasoVisto.y);
+            // Las piernas las lleva la carrera, menos al deslizarse y al arrastrarse.
+            var suelto = (1f - desliza) * (1f - tumba);
+            animador.SetFloat(X, pasoVisto.x * suelto);
+            animador.SetFloat(Z, pasoVisto.y * suelto);
 
             // Unas pocas veces por segundo se mira si le da el sol y si está lejos.
             if (Time.time >= proximaSombra && !enElMenu)
@@ -346,6 +384,19 @@ namespace LightWars.Mapas
             sombraVista = Mathf.MoveTowards(sombraVista, sombra, Time.deltaTime * 4f);
             foreach (var material in materiales)
                 material.SetFloat(Sombra, sombraVista);
+        }
+
+        // Lo que tiene delante del arma y, tumbado, detrás de los pies.
+        void VerParedes()
+        {
+            proximaPared = Time.time + 0.1f;
+            var pecho = transform.position + Vector3.up * (Medidas.Ojos(postura) - 0.12f);
+            var hacia = transform.rotation * Quaternion.Euler(-altura, 0f, 0f) * Vector3.forward;
+            // Del pecho a la punta del cañón, y un poco más.
+            var largo = empunadura.z + Vector3.Distance(soporte.position, arma.Boca) + 0.1f;
+            destinoArrima = !caido && Physics.SphereCast(pecho, 0.06f, hacia, out var pared, largo, Capas.Mapa) ? Mathf.Clamp01((largo - pared.distance) / 0.35f) : 0f;
+            sitioDetras = postura == Postura.Tumbado && Physics.Raycast(transform.position + Vector3.up * 0.25f, -transform.forward, out var detras, 1.6f, Capas.Mapa)
+                ? detras.distance : 9f;
         }
 
         // Las piernas van hacia donde camina; el pecho y el arma, hacia donde apunta.
@@ -398,18 +449,18 @@ namespace LightWars.Mapas
             if (recoloca)
                 paso = new Vector2(Mathf.Sign(desvio) * 0.3f, 0f);
             pasoVisto = Vector2.Lerp(pasoVisto, paso, 1f - Mathf.Exp(-13f * t));
-            animador.SetFloat(Ritmo, Mathf.Lerp(1f, Mathf.Clamp(rapidez / VelocidadDeCarrera / Mathf.Max(pasoVisto.magnitude, 0.2f), 0.75f, 1.2f), andando ? 1f : 0f));
+            animador.SetFloat(Ritmo, Mathf.Lerp(1f, Mathf.Clamp(rapidez / VelocidadDeCarrera / Mathf.Max(pasoVisto.magnitude, 0.2f), 0.75f, 1.4f), andando ? 1f : 0f));
 
             // Se echa hacia donde acelera y hacia dentro de las curvas, como al correr de verdad.
             var acelera = transform.InverseTransformDirection((suelo - velocidadAnterior) / t);
             velocidadAnterior = suelo;
-            var echado = new Vector2(Mathf.Clamp(acelera.z * 0.45f, -9f, 9f) + propia.z * 1.3f,
+            var echado = new Vector2(Mathf.Clamp(acelera.z * 0.45f, -9f, 9f) + propia.z * 1.3f + Mathf.Max(0f, propia.z - 4.6f) * 4.5f,
                 Mathf.Clamp(-acelera.x * 0.4f, -7f, 7f) - propia.x * 0.7f - Mathf.Clamp(giroPorSegundo * propia.z * 0.008f, -7f, 7f));
-            inclinado = Vector2.Lerp(inclinado, echado * (1f - 0.6f * agache), 1f - Mathf.Exp(-6f * t));
+            inclinado = Vector2.Lerp(inclinado, echado * ((1f - 0.6f * agache) * (1f - desliza) * (1f - tumba)), 1f - Mathf.Exp(-6f * t));
 
             inercia = Vector2.Lerp(inercia, new Vector2(Mathf.Clamp(giroPorSegundo * 0.02f, -9f, 9f), enElAire ? 1f : 0f), 1f - Mathf.Exp(-9f * t));
             enMira = Mathf.MoveTowards(enMira, apuntando ? 1f : 0f, t / 0.2f);
-            var tranquilo = !apuntando && !agachado && !Recargando && Time.time > ultimoDisparo + SegundosEnGuardia;
+            var tranquilo = !apuntando && postura == Postura.DePie && !Recargando && Time.time > ultimoDisparo + SegundosEnGuardia;
             // Quieto también baja algo el arma, pero menos y más tarde.
             var baja = !tranquilo ? 0f : andando && rapidez > 2.2f && propia.z > -0.5f ? 1f : Time.time > ultimoDisparo + 5f ? 0.4f : 0f;
             descanso = enElMenu ? 1f : Mathf.MoveTowards(descanso, baja, t * (baja > descanso ? 2.6f : 9f));
@@ -425,7 +476,8 @@ namespace LightWars.Mapas
                 }
                 tiempoEnElAire = 0f;
             }
-            pasos.Andar(rapidez * t, rapidez, agachado);
+            arrastre += (Mathf.Abs(propia.z) + Mathf.Abs(propia.x)) * Mathf.Sign(propia.z + 0.1f) * t / MetrosPorEmpujon;
+            pasos.Andar(rapidez * t, rapidez, postura);
         }
 
         // Pegada al suelo o a la rampa que haya debajo.
@@ -448,7 +500,10 @@ namespace LightWars.Mapas
             var golpe = Mathf.Clamp01(1f - (Time.time - ultimoGolpe) / SegundosDeGolpe);
             golpe *= golpe;
             torso.rotation = Quaternion.AngleAxis(-15f * golpe, transform.right) * Quaternion.AngleAxis(11f * golpe, transform.up) * torso.rotation;
-            torso.rotation = Quaternion.AngleAxis(-altura * 0.45f, transform.right) * Quaternion.AngleAxis(larga ? PechoDeLado : 0f, transform.up) * torso.rotation;
+            // En el suelo ni se ladea ni se levanta tanto.
+            var enPie = 1f - Suave(tumba);
+            torso.rotation = Quaternion.AngleAxis(-altura * 0.45f * Mathf.Lerp(0.3f, 1f, enPie), transform.right)
+                * Quaternion.AngleAxis(larga ? PechoDeLado * enPie : 0f, transform.up) * torso.rotation;
             cabeza.rotation = Quaternion.Slerp(cabeza.rotation, transform.rotation * Quaternion.Euler(-altura * 0.7f + 5f * enMira - 12f * golpe, enElMenu ? GiroDeCabezaEnElMenu : 0f, -7f * enMira) * reposoCabeza, 0.8f);
 
             var disparo = Time.time - ultimoDisparo;
@@ -457,27 +512,33 @@ namespace LightWars.Mapas
 
             var retroceso = Mathf.Clamp01(1f - disparo * 8f) * datos.Retroceso;
             var ladeo = recarga == null ? 0f : ModeloArma.Tramo(recarga.Value, 0f, 0.14f) - ModeloArma.Tramo(recarga.Value, 0.86f, 1f);
-            var hombros = Hombros + vaiven + new Vector3(0f, -BajanHombros, 0.1f) * Suave(agache);
+            var hombros = Hombros + vaiven * enPie + new Vector3(0f, -BajanHombros, 0.1f) * Suave(agache);
             var (baja, alza) = (Suave(descanso), Suave(enMira));
             var respira = Mathf.Sin(Time.time * 1.6f + fase) * (1f - 0.7f * alza);
             hombros += Quaternion.Euler(inclinado.x, 0f, inclinado.y) * Hombros - Hombros + new Vector3(0f, 0.006f * respira, -0.05f * golpe);
+            hombros = Vector3.Lerp(Vector3.Lerp(hombros, HombrosAlDeslizarse, Suave(desliza)), HombrosTumbado + new Vector3(Codos * 0.05f, 0f, adelanta), Suave(tumba));
+            var recoge = Suave(arrima);
             // Con el arma baja ya no sigue la vista arriba y abajo.
             var mira = Quaternion.Euler(-altura * (1f - 0.8f * baja) - 2.5f * retroceso + 16f * ladeo + 0.7f * respira - 6f * inercia.y, -inercia.x, -0.5f * inercia.x);
-            var agarre = empunadura + EnLaCara * alza + AlDescansar * baja;
+            var agarre = empunadura + EnLaCara * alza + AlDescansar * baja + AlArrimarse * recoge;
             soporte.SetLocalPositionAndRotation(hombros + mira * (agarre + Vector3.back * (0.035f * retroceso) + Vector3.down * (0.08f * ladeo)),
-                mira * Quaternion.Euler(GiroAlDescansar * baja) * Quaternion.Euler(0f, 0f, -22f * ladeo));
+                mira * Quaternion.Euler(GiroAlDescansar * (baja * (1f - recoge)) + GiroAlArrimarse * recoge) * Quaternion.Euler(0f, 0f, -22f * ladeo));
 
             (brazoDerecho[0].localPosition, brazoIzquierdo[0].localPosition) = (hombroDerecho, hombroIzquierdo);
-            Agarrar(brazoDerecho, reposoDerecho, arma.ManoDerecha(dedosDerechos), new Vector3(0.75f, -0.7f, -0.2f));
-            Agarrar(brazoIzquierdo, reposoIzquierdo, arma.ManoIzquierda(disparo, recarga, dedosIzquierdos), new Vector3(-0.6f, -0.8f, 0.1f));
+            // Tumbado se apoya en los codos, bien abiertos.
+            Agarrar(brazoDerecho, reposoDerecho, arma.ManoDerecha(dedosDerechos), Vector3.Lerp(new Vector3(0.95f, -0.45f, -0.1f), new Vector3(0.75f, -0.7f, -0.2f), enPie));
+            Agarrar(brazoIzquierdo, reposoIzquierdo, arma.ManoIzquierda(disparo, recarga, dedosIzquierdos), Vector3.Lerp(new Vector3(-0.9f, -0.5f, 0.2f), new Vector3(-0.6f, -0.8f, 0.1f), enPie));
         }
 
         static float Suave(float x) => x * x * (3f - 2f * x);
 
+        // Al arrastrarse, el peso pasa de un codo al otro.
+        float Codos => Mathf.Sin(arrastre * Mathf.PI) * Mathf.Clamp01(velocidad.magnitude);
+
         void DoblarPiernas()
         {
             // Tendido en el suelo manda la animación.
-            if (caido && agache <= 0f && vuelo <= 0f && desvio == 0f)
+            if (caido && agache <= 0f && vuelo <= 0f && desliza <= 0f && tumba <= 0f && desvio == 0f)
                 return;
             // Al tocar el suelo las rodillas ceden y vuelven.
             var cede = finCaida > Time.time ? Mathf.Sin((finCaida - Time.time) / SegundosDeCaida * Mathf.PI) * 0.42f : 0f;
@@ -502,8 +563,62 @@ namespace LightWars.Mapas
             cadera.position += De(-BajaCadera * baja, -0.06f * baja);
             torso.rotation = Quaternion.AngleAxis(Inclinacion * baja, transform.right) * torso.rotation;
             var fija = Mathf.Max(agache, vuelo);
-            izquierda.Alcanzar(piernas * transform.TransformDirection(-0.3f, 0.2f, 1f), fija);
-            derecha.Alcanzar(piernas * transform.TransformDirection(0.35f, 0.1f, 1f), fija);
+            if (desliza > 0f)
+                Deslizar(Suave(desliza));
+            if (tumba > 0f)
+                Tumbar(Suave(tumba));
+            fija = Mathf.Max(fija, Mathf.Max(desliza, tumba));
+            var (rodillaIzquierda, rodillaDerecha) = (piernas * transform.TransformDirection(-0.3f, 0.2f, 1f), piernas * transform.TransformDirection(0.35f, 0.1f, 1f));
+            if (desliza > 0f)
+                (rodillaIzquierda, rodillaDerecha) = (Vector3.Slerp(rodillaIzquierda, transform.TransformDirection(-0.2f, 1f, 0.3f), desliza),
+                    Vector3.Slerp(rodillaDerecha, transform.TransformDirection(0.8f, 0.4f, 0.6f), desliza));
+            if (tumba > 0f)
+                (rodillaIzquierda, rodillaDerecha) = (Vector3.Slerp(rodillaIzquierda, transform.TransformDirection(-1f, -0.15f, 0.25f), tumba),
+                    Vector3.Slerp(rodillaDerecha, transform.TransformDirection(1f, -0.15f, 0.25f), tumba));
+            izquierda.Alcanzar(rodillaIzquierda, fija);
+            derecha.Alcanzar(rodillaDerecha, fija);
+        }
+
+        // Lleva la cadera a un sitio y vuelca el cuerpo hacia delante. Lo que cuelga de ella va detrás.
+        void Volcar(Vector3 sitio, float grados, float cuanto)
+        {
+            var volcada = Quaternion.AngleAxis(grados, transform.right) * cadera.rotation;
+            cadera.SetPositionAndRotation(Vector3.Lerp(cadera.position, transform.TransformPoint(sitio), cuanto), Quaternion.Slerp(cadera.rotation, volcada, cuanto));
+        }
+
+        void Pisar(Transform pie, Vector3 sitio, float grados, float cuanto)
+        {
+            var girado = Quaternion.AngleAxis(grados, transform.right) * pie.rotation;
+            pie.SetPositionAndRotation(Vector3.Lerp(pie.position, transform.TransformPoint(sitio), cuanto), Quaternion.Slerp(pie.rotation, girado, cuanto));
+        }
+
+        void Deslizar(float cuanto)
+        {
+            Volcar(new Vector3(0f, CaderaAlDeslizarse, -0.12f), EchadoAlDeslizarse, cuanto);
+            Pisar(izquierda.pie, new Vector3(-0.1f, 0.14f, 0.78f), -38f, cuanto);
+            Pisar(derecha.pie, new Vector3(0.16f, 0.1f, 0.22f), 20f, cuanto);
+            torso.rotation = Quaternion.AngleAxis(16f * cuanto, transform.right) * torso.rotation;
+        }
+
+        void Tumbar(float cuanto)
+        {
+            // Con una pared a los pies se corre hacia delante y, si no basta, encoge las piernas.
+            var falta = Mathf.Clamp(-Medidas.PiesTumbado - sitioDetras + 0.08f, 0f, 0.8f);
+            adelanta = Mathf.MoveTowards(adelanta, Mathf.Min(falta, 0.3f), Time.deltaTime * 1.5f);
+            var encoge = Mathf.Max(0f, falta - adelanta);
+            var anda = caido ? 0f : Mathf.Clamp01(velocidad.magnitude);
+            var ladeo = Codos;
+            Volcar(CaderaTumbado + new Vector3(-0.03f * ladeo, 0f, adelanta), VueltaTumbado, cuanto);
+            cadera.rotation = Quaternion.AngleAxis(7f * ladeo * cuanto, transform.forward) * cadera.rotation;
+            // Una pierna empuja mientras la otra se recoge.
+            void Pierna(Transform pie, float lado)
+            {
+                var recogida = Mathf.Max(0f, Mathf.Sin(arrastre * Mathf.PI) * lado) * anda * RecogeLaPierna + encoge;
+                Pisar(pie, new Vector3(lado * (0.15f + 0.45f * recogida), 0.1f, CaderaTumbado.z - PiernasTumbado + recogida + adelanta), 78f, cuanto);
+            }
+            Pierna(izquierda.pie, -1f);
+            Pierna(derecha.pie, 1f);
+            torso.rotation = Quaternion.AngleAxis(-LevantaElPecho * cuanto * (caido ? 0f : 1f), transform.right) * Quaternion.AngleAxis(-6f * ladeo * cuanto, transform.up) * torso.rotation;
         }
 
         public void DeLejos(Mesh ligera) => this.ligera = ligera;
