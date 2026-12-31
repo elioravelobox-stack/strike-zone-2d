@@ -29,8 +29,8 @@ namespace LightWars.EditorTools
 
         static readonly Vector3 Luna = new Vector3(-0.42f, 0.62f, 0.36f).normalized;
 
-        static readonly Color Rojo = new(1.5f, 0.26f, 0.18f), Azul = new(0.24f, 0.56f, 1.3f), Verde = new(0.3f, 0.92f, 0.56f);
-        static readonly Color Amarillo = new(1.75f, 1.02f, 0.14f), Naranja = new(1.75f, 0.62f, 0.16f), Turquesa = new(0.24f, 1f, 1.05f);
+        static readonly Color Rojo = new(1.05f, 0.33f, 0.29f), Azul = new(0.3f, 0.48f, 0.91f), Verde = new(0.38f, 0.73f, 0.53f);
+        static readonly Color Amarillo = new(1.42f, 0.9f, 0.28f), Naranja = new(1.27f, 0.62f, 0.36f), Turquesa = new(0.37f, 0.8f, 0.83f);
         static readonly Color Blanco = new(1.6f, 1.6f, 1.55f), Acero = new(0.5f, 0.54f, 0.6f), Oscuro = new(0.2f, 0.22f, 0.26f);
         static readonly Color Calida = new(1f, 0.64f, 0.3f), Fria = new(0.72f, 0.88f, 1f);
 
@@ -369,7 +369,7 @@ namespace LightWars.EditorTools
             obra.Bloque("pintura", P(0f, Alto - 0.2f, 0.7f), new Vector3(0.16f, 0.2f, 1.5f), g, 0f, -0.1f, Acero, choca: false, conBase: true);
             Baranda(obra, P(1.47f, Alto, 1.4f), P(1.47f, Alto, -1.4f), Amarillo, true);
 
-            foreach (var (x, z, lado, giro) in new[] { (12.3f, 0.3f, 1.2f, 14f), (13.5f, 0.8f, 0.9f, -9f), (9.2f, 6.9f, 1.1f, 22f) })
+            foreach (var (x, z, lado, giro) in new[] { (12.3f, 0.3f, 1.2f, 14f) })
                 Caja(obra, P(x, 0f, z), lado, g * Quaternion.Euler(0f, giro, 0f));
             Caja(obra, P(12.25f, 1.2f, 0.35f), 0.8f, g * Quaternion.Euler(0f, -12f, 0f));
         }
@@ -427,7 +427,7 @@ namespace LightWars.EditorTools
         {
             const float alto = 4.6f;
             Vector3 P(float x, float y, float z) => g * (corrida + new Vector3(x, y, z));
-            var color = g == Quaternion.identity == (corrida == default) ? new Color(0.55f, 0.9f, 0.95f) : new Color(1.05f, 0.72f, 0.45f);
+            var color = g == Quaternion.identity == (corrida == default) ? new Color(0.6f, 0.76f, 0.78f) : new Color(0.86f, 0.68f, 0.5f);
 
             Pared(obra, P(7f, 0f, 10.5f), P(18f, 0f, 10.5f), alto, color, (1.6f, 4.6f, 0f, 3f), (6.6f, 9.6f, 1.15f, 2.3f));
             Pared(obra, P(7f, 0f, 20f), P(18f, 0f, 20f), alto, color, (4.4f, 5.8f, 0f, 2.3f));
@@ -500,15 +500,14 @@ namespace LightWars.EditorTools
             foreach (var (x, y, z, lado, giro) in new[]
             {
                 (6.1f, 0f, 20.75f, 1.2f, 0f), (6.1f, 1.2f, 20.75f, 1.2f, 2f), (6.05f, 0f, 21.95f, 1.2f, 0f), (6.1f, 1.2f, 21.9f, 1.1f, -3f),
-                (2.2f, 0f, 16f, 1.1f, 12f), (3.3f, 0f, 15.6f, 0.9f, -20f), (-8.6f, 0f, 20.4f, 1.1f, 9f), (-8.5f, 1.1f, 20.4f, 0.8f, 30f), (-9.9f, 0f, 21.2f, 1.1f, -5f),
-                (-17.7f, 0f, 17.6f, 1.2f, 6f), (-9f, 0f, 10.4f, 1.1f, 28f), (-13.6f, 0f, 3.4f, 1.2f, -8f), (-13.4f, 0f, 2.1f, 0.9f, 16f)
+                (2.2f, 0f, 16f, 1.1f, 12f), (-9.9f, 0f, 21.2f, 1.1f, -5f),
+                (-9f, 0f, 10.4f, 1.1f, 28f), (-13.6f, 0f, 3.4f, 1.2f, -8f)
             })
                 Caja(obra, P(x, y, z), lado, g * Quaternion.Euler(0f, giro, 0f));
             foreach (var (x, z, tono) in new[]
-                { (3.9f, 17.3f, Azul), (4.4f, 16.8f, Naranja), (-15.8f, 19.9f, Verde), (-16.4f, 20.3f, Verde), (-15.9f, 20.6f, Rojo), (-10f, 5.4f, Naranja), (15f, 8.6f, Azul), (14.5f, 9.1f, Azul) })
+                { (3.9f, 17.3f, Azul), (4.4f, 16.8f, Naranja), (-15.8f, 19.9f, Verde), (-15.9f, 20.6f, Rojo), (15f, 8.6f, Azul) })
                 Barril(obra, P(x, 0f, z), tono);
             Barrera(obra, P(-1.2f, 0f, 12.9f), g * Quaternion.Euler(0f, 6f, 0f), 2.8f);
-            Barrera(obra, P(-6.4f, 0f, 13.4f), g * Quaternion.Euler(0f, 78f, 0f), 2.4f);
             Barrera(obra, P(12.6f, 0f, 7.3f), g * Quaternion.Euler(0f, -9f, 0f), 2.8f);
             Montacargas(obra, P(-7.2f, 0f, 8f), g * Quaternion.Euler(0f, 142f, 0f));
             Farola(obra, P(-9.4f, 0f, 12.9f), g * new Vector3(-0.5f, 0f, 0.86f), Calida);
@@ -631,16 +630,14 @@ namespace LightWars.EditorTools
 
             foreach (var (x, y, z, lado, giro) in new[]
             {
-                (0.4f, 0f, 27.6f, 1.2f, 8f), (-0.9f, 0f, 27.4f, 1f, -14f), (0.3f, 1.2f, 27.6f, 0.8f, 30f), (-4.4f, 0f, 31.6f, 1.2f, 4f), (-4.5f, 1.2f, 31.6f, 0.9f, -10f),
-                (15f, 0f, 27.2f, 1.1f, 20f), (13.8f, 0f, 28.4f, 1.1f, -6f), (22.2f, 0f, 32.6f, 1.1f, 11f), (-20.6f, 0f, 31.8f, 1.2f, -7f), (-21.9f, 0f, 31.4f, 1f, 18f), (-21.4f, 0f, 24.4f, 1.2f, 9f)
+                (0.4f, 0f, 27.6f, 1.2f, 8f), (0.3f, 1.2f, 27.6f, 0.8f, 30f),
+                (15f, 0f, 27.2f, 1.1f, 20f), (-20.6f, 0f, 31.8f, 1.2f, -7f), (-21.4f, 0f, 24.4f, 1.2f, 9f)
             })
                 Caja(obra, P(x, y, z), lado, g * Quaternion.Euler(0f, giro, 0f));
-            foreach (var (x, z, tono) in new[] { (5f, 28.2f, Rojo), (5.6f, 28.6f, Azul), (14.6f, 33.2f, Verde), (-19.4f, 25.6f, Naranja), (-19.9f, 26.2f, Azul), (21.6f, 25f, Azul) })
+            foreach (var (x, z, tono) in new[] { (5f, 28.2f, Rojo), (-19.4f, 25.6f, Naranja), (21.6f, 25f, Azul) })
                 Barril(obra, P(x, 0f, z), tono);
             Barrera(obra, P(-3.4f, 0f, 24.2f), g * Quaternion.Euler(0f, 82f, 0f), 2.6f);
-            Barrera(obra, P(2.6f, 0f, 24.4f), g * Quaternion.Euler(0f, 4f, 0f), 2.6f);
             Barrera(obra, P(-23.6f, 0f, 27.6f), g * Quaternion.Euler(0f, 12f, 0f), 2.6f);
-            Montacargas(obra, P(-1.4f, 0f, 30.6f), g * Quaternion.Euler(0f, 215f, 0f));
             Farola(obra, P(1.6f, 0f, 26.2f), g * new Vector3(-0.6f, 0f, 0.8f), Calida);
             Farola(obra, P(21.8f, 0f, 30.4f), g * new Vector3(0.7f, 0f, -0.7f), Calida);
             Farola(obra, P(-22.6f, 0f, 29.6f), g * new Vector3(0.4f, 0f, -0.9f), Fria);
@@ -693,14 +690,13 @@ namespace LightWars.EditorTools
             Contenedor(obra, P(21.2f, 0f, -19.4f), 90f, Corto, g == Quaternion.identity ? Rojo : Naranja, vuelta: g);
             foreach (var (x, y, z, lado, giro) in new[]
             {
-                (24.6f, 0f, 4.6f, 1.2f, 6f), (24.5f, 1.2f, 4.7f, 0.9f, 22f), (24.2f, 0f, -2.8f, 1.1f, -12f), (19.4f, 0f, -4.6f, 1.2f, 9f), (24.8f, 0f, 18.4f, 1.2f, -5f),
-                (23.6f, 0f, 18.8f, 1f, 16f), (24.4f, 0f, -16.4f, 1.1f, 20f), (22.4f, 0f, -24.2f, 1.2f, 3f)
+                (24.6f, 0f, 4.6f, 1.2f, 6f), (24.5f, 1.2f, 4.7f, 0.9f, 22f), (19.4f, 0f, -4.6f, 1.2f, 9f), (24.8f, 0f, 18.4f, 1.2f, -5f),
+                (22.4f, 0f, -24.2f, 1.2f, 3f)
             })
                 Caja(obra, P(x, y, z), lado, g * Quaternion.Euler(0f, giro, 0f));
-            foreach (var (x, z, tono) in new[] { (24.9f, 11.6f, Naranja), (24.5f, 12.2f, Rojo), (19f, 18f, Azul), (23.9f, -21.8f, Verde) })
+            foreach (var (x, z, tono) in new[] { (24.9f, 11.6f, Naranja), (23.9f, -21.8f, Verde) })
                 Barril(obra, P(x, 0f, z), tono);
             Barrera(obra, P(22f, 0f, 21.2f), g * Quaternion.Euler(0f, 8f, 0f), 2.8f);
-            Barrera(obra, P(18.6f, 0f, -14.4f), g * Quaternion.Euler(0f, 84f, 0f), 2.8f);
             Farola(obra, P(25.4f, 0f, 7f), g * new Vector3(-0.96f, 0f, -0.28f), Calida);
             Farola(obra, P(25.4f, 0f, 22.6f), g * new Vector3(-0.9f, 0f, -0.44f), Calida);
         }

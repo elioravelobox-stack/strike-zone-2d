@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using LightWars.Mapas;
 using UnityEngine;
@@ -13,7 +14,7 @@ namespace LightWars.UI
     /// </summary>
     public sealed class PantallaModo : MonoBehaviour
     {
-        const float AnchoTarjeta = 560f;
+        const int TarjetasPorFila = 3;
         const string PrefEscuadras = "lightwars_por_escuadras";
 
         ConstructorUI ui;
@@ -46,11 +47,11 @@ namespace LightWars.UI
             titulo = ui.Texto(raiz.transform, "", 60, Color.white, 80, FontStyle.Bold);
             modos = Contenedor(raiz.transform, "Modos", vertical: false, alto: 100).transform;
             aviso = ui.Texto(raiz.transform, "", 34, new Color(1f, 0.8f, 0.4f), 44);
-            var fila = Contenedor(raiz.transform, "Tarjetas", vertical: false);
-            fila.GetComponent<LayoutElement>().flexibleHeight = 1;
-            var centrado = fila.GetComponent<HorizontalLayoutGroup>();
-            (centrado.spacing, centrado.childAlignment, centrado.childForceExpandHeight) = (36, TextAnchor.MiddleCenter, true);
-            tarjetas = fila.transform;
+            var filas = Contenedor(raiz.transform, "Tarjetas", vertical: true);
+            filas.GetComponent<LayoutElement>().flexibleHeight = 1;
+            var repartidas = filas.GetComponent<VerticalLayoutGroup>();
+            (repartidas.spacing, repartidas.childForceExpandHeight) = (22, true);
+            tarjetas = filas.transform;
             var pie = Contenedor(raiz.transform, "Pie", vertical: false, alto: 110);
             ui.Boton(pie.transform, "Cancelar", Secundario, Cerrar, ancho: 420);
             panel.SetActive(false);
@@ -69,10 +70,24 @@ namespace LightWars.UI
                 PintarModos();
             foreach (Transform hijo in tarjetas)
                 Destroy(hijo.gameObject);
+            var sitios = CatalogoMapas.Todos.Select(m => (m.Nombre, m.Descripcion, foto: "mapa_" + m.Clave, accion: (Func<Task>)(() => enMapa(m)))).ToList();
             if (enModoReal != null)
-                Tarjeta(CatalogoMapas.ModoReal, textoModoReal, "lobby", enModoReal);
-            foreach (var mapa in CatalogoMapas.Todos)
-                Tarjeta(mapa.Nombre, mapa.Descripcion, "mapa_" + mapa.Clave, () => enMapa(mapa));
+                sitios.Insert(0, (CatalogoMapas.ModoReal, textoModoReal, "lobby", enModoReal));
+            // En dos filas parecidas, para que quepan todas sin tener que deslizar.
+            var porFila = sitios.Count <= TarjetasPorFila ? sitios.Count : (sitios.Count + 1) / 2;
+            Transform fila = null;
+            for (var i = 0; i < sitios.Count; i++)
+            {
+                if (i % porFila == 0)
+                {
+                    var nueva = Contenedor(tarjetas, "Fila", vertical: false);
+                    nueva.GetComponent<LayoutElement>().flexibleHeight = 1;
+                    var grupo = nueva.GetComponent<HorizontalLayoutGroup>();
+                    (grupo.spacing, grupo.childForceExpandHeight, grupo.childForceExpandWidth) = (22, true, true);
+                    fila = nueva.transform;
+                }
+                Tarjeta(fila, sitios[i].Nombre, sitios[i].Descripcion, sitios[i].foto, sitios[i].accion);
+            }
             panel.SetActive(true);
             return Task.CompletedTask;
         }
@@ -99,15 +114,17 @@ namespace LightWars.UI
             return Task.CompletedTask;
         }
 
-        void Tarjeta(string nombre, string descripcion, string foto, Func<Task> accion)
+        void Tarjeta(Transform fila, string nombre, string descripcion, string foto, Func<Task> accion)
         {
-            var tarjeta = Contenedor(tarjetas, nombre, vertical: true);
-            FijarAncho(tarjeta, AnchoTarjeta);
+            var tarjeta = Contenedor(fila, nombre, vertical: true);
+            var sitio = tarjeta.GetComponent<LayoutElement>();
+            // Todas igual de anchas, digan lo que digan.
+            (sitio.flexibleWidth, sitio.preferredWidth, sitio.minWidth) = (1f, 0f, 0f);
             var fondo = tarjeta.AddComponent<Image>();
             Imagenes.DarForma(fondo);
             fondo.color = ConstructorUI.Tarjeta;
             var grupo = tarjeta.GetComponent<VerticalLayoutGroup>();
-            (grupo.padding, grupo.spacing) = (new RectOffset(18, 18, 18, 18), 10);
+            (grupo.padding, grupo.spacing) = (new RectOffset(12, 12, 12, 12), 8);
 
             var marco = new GameObject("Foto", typeof(RectTransform), typeof(RectMask2D), typeof(LayoutElement));
             marco.transform.SetParent(tarjeta.transform, false);
@@ -120,14 +137,20 @@ namespace LightWars.UI
             ajuste.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
             ajuste.aspectRatio = (float)imagen.texture.width / imagen.texture.height;
 
-            ui.Texto(tarjeta.transform, nombre, 42, Color.white, 58, FontStyle.Bold);
-            var detalle = ui.Texto(tarjeta.transform, descripcion, 28, Apagado, 108);
-            detalle.alignment = TextAnchor.UpperLeft;
-            ui.Boton(tarjeta.transform, "Elegir", Acento, async () =>
+            var pie = Contenedor(tarjeta.transform, "Pie", vertical: false, alto: 106);
+            pie.GetComponent<HorizontalLayoutGroup>().spacing = 12;
+            var textos = Contenedor(pie.transform, "Textos", vertical: true, alto: 106);
+            textos.GetComponent<LayoutElement>().flexibleWidth = 1;
+            textos.GetComponent<VerticalLayoutGroup>().spacing = 0;
+            var rotulo = ui.Texto(textos.transform, nombre, 36, Color.white, 44, FontStyle.Bold);
+            (rotulo.resizeTextForBestFit, rotulo.resizeTextMinSize, rotulo.resizeTextMaxSize) = (true, 24, 36);
+            var detalle = ui.Texto(textos.transform, descripcion, 24, Apagado, 62);
+            (detalle.alignment, detalle.resizeTextForBestFit, detalle.resizeTextMinSize, detalle.resizeTextMaxSize) = (TextAnchor.UpperLeft, true, 18, 24);
+            ui.Boton(pie.transform, "Elegir", Acento, async () =>
             {
                 await accion();
                 panel.SetActive(false);
-            }, alto: 100);
+            }, ancho: 170, alto: 84);
         }
     }
 }

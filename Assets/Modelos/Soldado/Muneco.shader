@@ -20,6 +20,15 @@ Shader "LightWars/Muneco"
     SubShader
     {
         Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Opaque" "Queue" = "Geometry-10" }
+
+        HLSLINCLUDE
+        #include "../Mapas/Mapa.hlsl"
+        CBUFFER_START(UnityPerMaterial)
+        half4 _Tela, _Clara, _Oscura, _Chaleco, _Correaje, _Guantes, _Borde, _Jugador, _Escuadra;
+        half _Sombra, _Aparece;
+        CBUFFER_END
+        ENDHLSL
+
         Pass
         {
             Cull Off
@@ -27,14 +36,10 @@ Shader "LightWars/Muneco"
             HLSLPROGRAM
             #pragma vertex Vertice
             #pragma fragment Punto
-            #include "../Mapas/Mapa.hlsl"
+            #pragma multi_compile_fragment _ MAPA_SOMBRAS
 
             TEXTURE2D(_Camuflaje); SAMPLER(sampler_Camuflaje);
             TEXTURE2D(_Colores); SAMPLER(sampler_Colores);
-            CBUFFER_START(UnityPerMaterial)
-            half4 _Tela, _Clara, _Oscura, _Chaleco, _Correaje, _Guantes, _Borde, _Jugador, _Escuadra;
-            half _Sombra, _Aparece;
-            CBUFFER_END
 
             struct Entrada
             {
@@ -53,6 +58,7 @@ Shader "LightWars/Muneco"
                 half3 normal : TEXCOORD2;
                 half3 mirada : TEXCOORD3;
                 half4 bruma : TEXCOORD4;
+                float3 mundo : TEXCOORD5;
             };
 
             Salida Vertice(Entrada e)
@@ -65,6 +71,7 @@ Shader "LightWars/Muneco"
                 s.tela = e.tela;
                 s.datos = half4(e.datos.xy, e.color.a, e.datos.w);
                 s.bruma = Bruma(mundo);
+                s.mundo = mundo;
                 return s;
             }
 
@@ -101,7 +108,7 @@ Shader "LightWars/Muneco"
                 half metal = s.datos.x;
                 half brillo = s.datos.y;
                 half3 l = (half3)_MapaSol.xyz;
-                half3 sol = _MapaColorSol.rgb * lerp(1.0, 0.1, _Sombra);
+                half3 sol = _MapaColorSol.rgb * (lerp(1.0, 0.1, _Sombra) * lerp(0.1, 1.0, SombraEnCuerpo(s.mundo)));
                 half3 cielo = lerp(_MapaSuelo.rgb, _MapaCielo.rgb, n.y * 0.5 + 0.5) * (0.35 + 0.65 * libre);
                 half nl = saturate(dot(n, l));
                 half3 luz = sol * nl * lerp(0.5, 1.0, libre) + cielo;
@@ -109,6 +116,7 @@ Shader "LightWars/Muneco"
                 // El metal cambia el color plano por reflejos del cielo y del sol.
                 half3 r = reflect(-v, n);
                 half3 espejo = lerp(_MapaSuelo.rgb * 0.7, _MapaCielo.rgb * 1.7, smoothstep(-0.25, 0.6, r.y));
+                espejo = lerp(espejo, CieloReflejado(r, 1.0 - brillo) * 1.7, 0.55 * smoothstep(-0.05, 0.3, r.y));
                 half punta = exp2(3.0 + brillo * 6.0);
                 half destello = pow(saturate(dot(r, l)), punta) * (0.25 + brillo * brillo * 3.0);
                 half nv = saturate(dot(n, v));
@@ -127,6 +135,28 @@ Shader "LightWars/Muneco"
                 total += _Aparece * (0.25 + 0.75 * roce) * (0.55 + 0.45 * sin(_Time.y * 14.0)) * half3(0.5, 0.75, 1.0);
                 return half4(lerp(total, s.bruma.rgb, s.bruma.a), 1);
             }
+            ENDHLSL
+        }
+
+        // Lo que tapa el sol, para la sombra en vivo de los gráficos altos.
+        Pass
+        {
+            Name "Sombra"
+            Tags { "LightMode" = "ShadowCaster" }
+            ColorMask 0
+            Cull Off
+
+            HLSLPROGRAM
+            #pragma vertex VerticeSombra
+            #pragma fragment PuntoSombra
+
+            float4 VerticeSombra(float4 posicion : POSITION, float3 normal : NORMAL) : SV_POSITION
+            {
+                float3 mundo = TransformObjectToWorld(posicion.xyz);
+                return LoQueTapa(mundo, TransformObjectToWorldNormal(normal));
+            }
+
+            half4 PuntoSombra() : SV_Target { return 0; }
             ENDHLSL
         }
     }

@@ -7,7 +7,21 @@ namespace LightWars.UI
         Automaticos,
         Altos,
         Medios,
-        Bajos
+        Bajos,
+        Maximos
+    }
+
+    /// <summary>Lo que se puede cambiar por separado en los gráficos de los mapas.</summary>
+    public enum Gusto
+    {
+        Sombras,
+        Resplandor,
+        Relieve,
+        Particulas,
+        Texturas,
+        Bordes,
+        Resolucion,
+        Colores
     }
 
     /// <summary>Lo que cada uno elige en Ajustes. Se guarda en su teléfono, no en su cuenta.</summary>
@@ -17,6 +31,7 @@ namespace LightWars.UI
         const string PrefEfectos = "lightwars_volumen_efectos";
         const string PrefVoces = "lightwars_volumen_voces";
         const string PrefGraficos = "lightwars_graficos";
+        const string PrefGusto = "lightwars_grafico_";
         const string PrefCuadros = "lightwars_cuadros";
         const string PrefSensibilidad = "lightwars_sensibilidad";
         const string PrefSensibilidadMira = "lightwars_sensibilidad_mira";
@@ -54,9 +69,15 @@ namespace LightWars.UI
             {
                 // Al volver a elegir, el modo automático empieza otra vez por la mejor calidad.
                 PlayerPrefs.DeleteKey("lightwars_nivel_automatico");
+                PlayerPrefs.DeleteKey(Mapas.AjusteDeNitidez.PrefNivel);
                 Guardar(PrefGraficos, (int)value);
             }
         }
+
+        /// <summary>Lo elegido por separado: -1 si va según la calidad y, de 0 en adelante, de menos a más.</summary>
+        public static int Leer(Gusto gusto) => PlayerPrefs.GetInt(PrefGusto + gusto, -1);
+
+        public static void Poner(Gusto gusto, int valor) => Guardar(PrefGusto + gusto, valor);
 
         /// <summary>Imágenes por segundo en los mapas: 30 gasta menos batería y 60 se ve más fluido.</summary>
         public static int Cuadros

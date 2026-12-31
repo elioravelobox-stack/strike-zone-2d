@@ -136,7 +136,7 @@ namespace LightWars.EditorTools
                 overridden = true,
                 // Las fotos de los mapas solo salen en tarjetas. Las de pantalla completa van detrás de todo y oscurecidas.
                 maxTextureSize = ruta.Contains("/mapa_") ? 1024 : 2048,
-                format = esPersonaje || esFondo && !ruta.Contains("/mapa_") ? TextureImporterFormat.ASTC_8x8 : TextureImporterFormat.ASTC_6x6,
+                format = ruta.EndsWith("/sala.jpg") ? TextureImporterFormat.ASTC_10x10 : esPersonaje || esFondo ? TextureImporterFormat.ASTC_8x8 : TextureImporterFormat.ASTC_6x6,
                 compressionQuality = 100
             });
             importador.SaveAndReimport();

@@ -52,11 +52,12 @@ namespace LightWars.UI
             var menu = Contenedor(cuerpo.transform, "Opciones", vertical: true);
             FijarAncho(menu, AnchoMenu);
             var perfil = ui.Boton(menu.transform, "Perfil", Secundario, () => Mostrar(0), alto: AltoMenu);
-            var sonido = ui.Boton(menu.transform, "Sonido y gráficos", Secundario, () => Mostrar(1), alto: AltoMenu);
+            var sonido = ui.Boton(menu.transform, "Sonido", Secundario, () => Mostrar(1), alto: AltoMenu);
+            var graficos = ui.Boton(menu.transform, "Gráficos", Secundario, () => Mostrar(4), alto: AltoMenu);
             var sensibilidad = ui.Boton(menu.transform, "Sensibilidad", Secundario, () => Mostrar(2), alto: AltoMenu);
             ui.Boton(menu.transform, "Controles", Secundario, () => mandos.AbrirAsync(), alto: AltoMenu);
             var creditos = ui.Boton(menu.transform, "Créditos", Secundario, () => Mostrar(3), alto: AltoMenu);
-            pestanas = new[] { perfil, sonido, sensibilidad, creditos }.Select(t => t.transform.parent.GetComponent<Image>()).ToArray();
+            pestanas = new[] { perfil, sonido, sensibilidad, creditos, graficos }.Select(t => t.transform.parent.GetComponent<Image>()).ToArray();
             var hueco = Contenedor(menu.transform, "Hueco", vertical: true);
             hueco.GetComponent<LayoutElement>().flexibleHeight = 1;
             ui.Boton(menu.transform, "Listo", Acento, () =>
@@ -102,6 +103,8 @@ namespace LightWars.UI
                 Sensibilidad();
             if (cual == 3)
                 Creditos();
+            if (cual == 4)
+                LosGraficos();
             if (cual != 0)
                 return;
             Perfil();
@@ -203,25 +206,51 @@ namespace LightWars.UI
 
         // --- Sonido y gráficos ----------------------------------------------------
 
+        const int SegunCalidad = -1;
+
         void Sonido()
         {
             Titulo("Sonido");
             Volumen("Música", () => Preferencias.Musica, v => Preferencias.Musica = v);
             Volumen("Disparos", () => Preferencias.Efectos, v => Preferencias.Efectos = v);
             Volumen("Voces", () => Preferencias.Voces, v => Preferencias.Voces = v);
+        }
+
+        void LosGraficos()
+        {
             Titulo("Gráficos de los mapas");
             Opciones("Calidad", () => Preferencias.Graficos switch
                 {
-                    Graficos.Altos => "Todo el detalle: imagen completa, relieve y bordes suaves.",
+                    Graficos.Maximos => "Todo: sombras en vivo y resplandor del sol. Para teléfonos potentes.",
+                    Graficos.Altos => "Todo el detalle, con sombras en vivo y sin resplandor.",
                     Graficos.Medios => "Menos nítida y con menos partículas, pero más fluida.",
                     Graficos.Bajos => "Sin relieve y mucho menos nítida: la más ligera.",
                     _ => $"Baja sola si el teléfono va lento. Ahora va en {AjusteDeNitidez.Automatico}."
                 },
-                new[] { ("Automática", Graficos.Automaticos), ("Alta", Graficos.Altos), ("Media", Graficos.Medios), ("Baja", Graficos.Bajos) },
+                new[] { ("Automática", Graficos.Automaticos), ("Máxima", Graficos.Maximos), ("Alta", Graficos.Altos), ("Media", Graficos.Medios), ("Baja", Graficos.Bajos) },
                 () => Preferencias.Graficos, v => Preferencias.Graficos = v);
             Opciones("Movimiento", () => Preferencias.Cuadros > 30 ? "60 imágenes por segundo. Gasta más batería." : "30 imágenes por segundo. Gasta menos y calienta menos.",
                 new[] { ("Fluido", 60), ("Ahorro", 30) }, () => Preferencias.Cuadros, v => Preferencias.Cuadros = v);
+            Titulo("A tu gusto");
+            AlGusto(Gusto.Colores, "Colores", "Cómo de fuertes se ven.", ("Naturales", SegunCalidad), ("Vivos", 1));
+            AlGusto(Gusto.Sombras, "Sombras en vivo", "La que echa cada personaje al sol.", ("Según la calidad", SegunCalidad), ("Sí", 1), ("No", 0));
+            AlGusto(Gusto.Resplandor, "Resplandor", "El sol, el fuego y las luces deslumbran.", ("Según la calidad", SegunCalidad), ("Sí", 1), ("No", 0));
+            AlGusto(Gusto.Relieve, "Relieve y reflejos", "En paredes, suelos, hielo y charcos.", ("Según la calidad", SegunCalidad), ("Sí", 1), ("No", 0));
+            AlGusto(Gusto.Texturas, "Texturas", "Las ligeras gastan menos memoria.", ("Según la calidad", SegunCalidad), ("Nítidas", 1), ("Ligeras", 0));
+            AlGusto(Gusto.Bordes, "Bordes suaves", "Sin escalones en las líneas.", ("Según la calidad", SegunCalidad), ("Sí", 1), ("No", 0));
+            AlGusto(Gusto.Particulas, "Nieve, polvo y chispas", "Lo que flota en el aire.", ("Según la calidad", SegunCalidad), ("Muchas", 2), ("Algunas", 1), ("Casi nada", 0));
+            AlGusto(Gusto.Resolucion, "Nitidez de la imagen", "Con menos, va más fluido.", ("Según la calidad", SegunCalidad), ("Completa", 2), ("Intermedia", 1), ("Reducida", 0));
+            ui.Boton(contenido, "Dejar como al principio", Secundario, () =>
+            {
+                foreach (Gusto gusto in Enum.GetValues(typeof(Gusto)))
+                    Preferencias.Poner(gusto, SegunCalidad);
+                (Preferencias.Graficos, Preferencias.Cuadros) = (Graficos.Automaticos, 60);
+                return Mostrar(4);
+            }, alto: 100);
         }
+
+        void AlGusto(Gusto gusto, string nombre, string detalle, params (string nombre, int valor)[] opciones) =>
+            Opciones(nombre, () => detalle, opciones, () => Preferencias.Leer(gusto), v => Preferencias.Poner(gusto, v));
 
         // --- Sensibilidad ---------------------------------------------------------
 

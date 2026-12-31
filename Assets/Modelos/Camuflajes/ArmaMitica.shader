@@ -140,5 +140,8 @@ Shader "LightWars/ArmaMitica"
             }
             ENDHLSL
         }
+
+        // Lo que tapa el sol, para la sombra en vivo de los gráficos altos.
+        UsePass "Universal Render Pipeline/Lit/ShadowCaster"
     }
 }

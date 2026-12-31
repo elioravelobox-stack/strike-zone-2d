@@ -1,6 +1,7 @@
 // Mancha oscura bajo los pies de los personajes.
 Shader "LightWars/MapaSombra"
 {
+    Properties { _Fuerza("Cuánto oscurece", Range(0, 1)) = 0.62 }
     SubShader
     {
         Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Transparent" "Queue" = "Transparent-50" }
@@ -14,6 +15,10 @@ Shader "LightWars/MapaSombra"
             #pragma vertex Vertice
             #pragma fragment Punto
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            CBUFFER_START(UnityPerMaterial)
+            half _Fuerza;
+            CBUFFER_END
 
             struct Entrada
             {
@@ -38,7 +43,7 @@ Shader "LightWars/MapaSombra"
             half4 Punto(Salida s) : SV_Target
             {
                 half fuera = saturate(length(s.lugar));
-                half luz = 1.0 - 0.62 * (1.0 - fuera) * (1.0 - fuera * fuera);
+                half luz = 1.0 - _Fuerza * (1.0 - fuera) * (1.0 - fuera * fuera);
                 return half4(luz.xxx, 1);
             }
             ENDHLSL

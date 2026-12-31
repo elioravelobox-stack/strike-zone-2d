@@ -212,8 +212,8 @@ namespace LightWars.Mapas
         void Trazar(Vector3 hacia)
         {
             var ojos = transform.position + Vector3.up * Medidas.Ojos(postura);
-            var hay = Physics.Raycast(ojos + hacia * 0.6f, hacia, out var golpe, 90f, Capas.Mapa);
-            balas.Trazar(muneco.Boca, hay ? golpe.point : ojos + hacia * 90f, hay ? golpe.normal : Vector3.zero, false);
+            var hay = Physics.Raycast(ojos + hacia * 0.6f, hacia, out var golpe, JugadorMapa.Alcance, Capas.Mapa);
+            balas.Trazar(muneco.Boca, hay ? golpe.point : ojos + hacia * JugadorMapa.Alcance, hay ? golpe.normal : Vector3.zero, false);
         }
 
         void OnDestroy()

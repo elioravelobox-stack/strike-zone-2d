@@ -17,6 +17,15 @@ Shader "LightWars/Militar"
     SubShader
     {
         Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Opaque" "Queue" = "Geometry-10" }
+
+        HLSLINCLUDE
+        #include "../Mapas/Mapa.hlsl"
+        CBUFFER_START(UnityPerMaterial)
+        half4 _Jugador, _Borde, _Escuadra, _Tono;
+        half _Tenido, _Sombra, _Aparece;
+        CBUFFER_END
+        ENDHLSL
+
         Pass
         {
             Cull Off
@@ -24,14 +33,10 @@ Shader "LightWars/Militar"
             HLSLPROGRAM
             #pragma vertex Vertice
             #pragma fragment Punto
-            #include "../Mapas/Mapa.hlsl"
+            #pragma multi_compile_fragment _ MAPA_SOMBRAS
 
             TEXTURE2D(_Colores); SAMPLER(sampler_Colores);
             TEXTURE2D(_Relieve); SAMPLER(sampler_Relieve);
-            CBUFFER_START(UnityPerMaterial)
-            half4 _Jugador, _Borde, _Escuadra, _Tono;
-            half _Tenido, _Sombra, _Aparece;
-            CBUFFER_END
 
             struct Entrada
             {
@@ -50,6 +55,7 @@ Shader "LightWars/Militar"
                 half3 cruzada : TEXCOORD3;
                 half3 mirada : TEXCOORD4;
                 half4 bruma : TEXCOORD5;
+                float3 mundo : TEXCOORD6;
             };
 
             Salida Vertice(Entrada e)
@@ -63,6 +69,7 @@ Shader "LightWars/Militar"
                 s.mirada = (half3)normalize(_WorldSpaceCameraPos - mundo);
                 s.dibujo = e.dibujo;
                 s.bruma = Bruma(mundo);
+                s.mundo = mundo;
                 return s;
             }
 
@@ -81,7 +88,7 @@ Shader "LightWars/Militar"
                 color = lerp(color, _Tono.rgb * (gris * 2.0), _Tono.a);
 
                 half3 l = (half3)_MapaSol.xyz;
-                half3 sol = _MapaColorSol.rgb * lerp(1.0, 0.1, _Sombra);
+                half3 sol = _MapaColorSol.rgb * (lerp(1.0, 0.1, _Sombra) * lerp(0.1, 1.0, SombraEnCuerpo(s.mundo)));
                 // Lo hundido del relieve también recibe menos cielo.
                 half hundido = saturate(dot(n, lisa) * 1.6 - 0.6);
                 half3 cielo = lerp(_MapaSuelo.rgb, _MapaCielo.rgb, n.y * 0.5 + 0.5) * (0.55 + 0.45 * hundido);
@@ -107,6 +114,28 @@ Shader "LightWars/Militar"
                 total += _Aparece * (0.25 + 0.75 * roce) * (0.55 + 0.45 * sin(_Time.y * 14.0)) * half3(0.5, 0.75, 1.0);
                 return half4(lerp(total, s.bruma.rgb, s.bruma.a), 1);
             }
+            ENDHLSL
+        }
+
+        // Lo que tapa el sol, para la sombra en vivo de los gráficos altos.
+        Pass
+        {
+            Name "Sombra"
+            Tags { "LightMode" = "ShadowCaster" }
+            ColorMask 0
+            Cull Off
+
+            HLSLPROGRAM
+            #pragma vertex VerticeSombra
+            #pragma fragment PuntoSombra
+
+            float4 VerticeSombra(float4 posicion : POSITION, float3 normal : NORMAL) : SV_POSITION
+            {
+                float3 mundo = TransformObjectToWorld(posicion.xyz);
+                return LoQueTapa(mundo, TransformObjectToWorldNormal(normal));
+            }
+
+            half4 PuntoSombra() : SV_Target { return 0; }
             ENDHLSL
         }
     }

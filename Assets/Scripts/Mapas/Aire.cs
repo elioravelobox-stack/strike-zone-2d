@@ -16,6 +16,8 @@ namespace LightWars.Mapas
         public Vector4 forma;
         [Tooltip("Lo que queda bajo techo, de 0 a 1")]
         public float bajoTecho;
+        [Tooltip("Tapa lo que tiene detrás, como la nieve, en vez de sumar luz")]
+        public bool opaco;
     }
 
     /// <summary>Polen, llovizna o arena alrededor de quien mira. Todo en una sola malla que mueve la tarjeta gráfica (Aire.shader).</summary>
@@ -41,6 +43,7 @@ namespace LightWars.Mapas
             material.SetVector("_Caja", datos.caja);
             material.SetVector("_Viento", datos.viento);
             material.SetVector("_Forma", datos.forma);
+            material.SetFloat("_Detras", (float)(datos.opaco ? BlendMode.OneMinusSrcAlpha : BlendMode.One));
             aire.GetComponent<MeshFilter>().sharedMesh = Motas(datos.cuantas);
             var dibujo = aire.GetComponent<MeshRenderer>();
             dibujo.sharedMaterial = material;

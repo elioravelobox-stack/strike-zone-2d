@@ -253,7 +253,7 @@ namespace LightWars.Mapas
         // La bala le da al primero que encuentre, si no hay una pared antes.
         void Tirar(Bot quien, Vector3 desde, Vector3 hacia)
         {
-            var (victima, lejos) = ((Combatiente)null, 90f);
+            var (victima, lejos) = ((Combatiente)null, JugadorMapa.Alcance);
             foreach (var otro in todos)
             {
                 if (otro != quien && otro.Alcanzado(desde, hacia) is var d && d < lejos)

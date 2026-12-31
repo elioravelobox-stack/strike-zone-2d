@@ -20,8 +20,10 @@ namespace LightWars.EditorTools
         }
 
         /// <summary>Cúpula del cielo, con el centro de la imagen hacia el sol.</summary>
+        /// <param name="imagen">Una vuelta entera, desde un poco por debajo del horizonte hasta lo más alto.</param>
         public void Cupula(string imagen)
         {
+            cielo = imagen;
             const int vueltas = 32;
             const int alturas = 10;
             var (puntos, uv, triangulos) = (new List<Vector3>(), new List<Vector2>(), new List<int>());
@@ -31,9 +33,9 @@ namespace LightWars.EditorTools
             {
                 var (u, v) = (i / (float)vueltas, j / (float)alturas);
                 // Un poco más abajo del horizonte, por si alguien mira desde lo alto de algo.
-                var (g, h) = (norte + (u - 0.5f) * Mathf.PI * 2f, Mathf.Lerp(-0.16f, Mathf.PI / 2f, v));
+                var (g, h) = (norte + (u - 0.5f) * Mathf.PI * 2f, Mathf.Lerp(-BajoElHorizonte, Mathf.PI / 2f, v));
                 puntos.Add(new Vector3(Mathf.Sin(g) * Mathf.Cos(h), Mathf.Sin(h), Mathf.Cos(g) * Mathf.Cos(h)) * 60f);
-                uv.Add(new Vector2(u, Mathf.Clamp(h / (Mathf.PI / 2f), 0.004f, 0.996f)));
+                uv.Add(new Vector2(u, Mathf.Clamp(v, 0.002f, 0.998f)));
                 if (i < vueltas && j < alturas)
                 {
                     var a = j * (vueltas + 1) + i;
@@ -42,7 +44,53 @@ namespace LightWars.EditorTools
             }
             var cupula = new Mesh { name = "cielo", vertices = puntos.ToArray(), uv = uv.ToArray(), triangles = triangulos.ToArray() };
             cupula.bounds = new Bounds(Vector3.zero, Vector3.one * 200f);
-            Extra(cupula, "LightWars/MapaCielo", m => m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(TexturasMapa.Destino + imagen)));
+            Extra(cupula, "LightWars/MapaCielo", m =>
+            {
+                m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(TexturasMapa.Destino + imagen));
+                m.SetFloat("_Altura", (Mathf.Asin(sol.y) + BajoElHorizonte) / (Mathf.PI / 2f + BajoElHorizonte));
+            });
+        }
+
+        const float BajoElHorizonte = 0.16f;
+        string cielo;
+
+        // El cielo en pequeño y visto desde arriba, con lo más alto en el centro: es lo que devuelven el hielo, los charcos y el metal.
+        Texture2D Reflejar(string clave)
+        {
+            const int lado = 128;
+            var foto = new Texture2D(2, 2, TextureFormat.RGB24, false);
+            foto.LoadImage(File.ReadAllBytes(TexturasMapa.Destino + cielo));
+            var norte = Mathf.Atan2(sol.x, sol.z);
+            var pixeles = new Color[lado * lado];
+            for (var i = 0; i < pixeles.Length; i++)
+            {
+                var suma = Color.clear;
+                for (var k = 0; k < 4; k++)
+                {
+                    var q = new Vector2((i % lado + 0.25f + k % 2 * 0.5f) / lado * 2f - 1f, (i / lado + 0.25f + k / 2 * 0.5f) / lado * 2f - 1f);
+                    q = Vector2.ClampMagnitude(q, 0.995f);
+                    var y = (1f - q.sqrMagnitude) / (1f + q.sqrMagnitude);
+                    var g = Mathf.Repeat((Mathf.Atan2(q.x, q.y) - norte) / (Mathf.PI * 2f) + 0.5f, 1f);
+                    suma += foto.GetPixelBilinear(g, (Mathf.Asin(y) + BajoElHorizonte) / (Mathf.PI / 2f + BajoElHorizonte)).linear / 4f;
+                }
+                pixeles[i] = suma.gamma;
+            }
+            var imagen = new Texture2D(lado, lado, TextureFormat.RGB24, false);
+            imagen.SetPixels(pixeles);
+            var ruta = $"{TexturasMapa.Destino}{clave}_reflejo.jpg";
+            File.WriteAllBytes(ruta, imagen.EncodeToJPG(95));
+            Object.DestroyImmediate(imagen);
+            Object.DestroyImmediate(foto);
+            AssetDatabase.ImportAsset(ruta);
+            TexturasMapa.Ajustar(Path.GetFileName(ruta), lado, false, false);
+            // El juego lee sus puntos para hacer el espejo de las armas: sin comprimir, que así vale en cualquier teléfono.
+            var importador = (TextureImporter)AssetImporter.GetAtPath(ruta);
+            importador.isReadable = true;
+            var android = importador.GetPlatformTextureSettings("Android");
+            android.format = TextureImporterFormat.RGB24;
+            importador.SetPlatformTextureSettings(android);
+            importador.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(ruta);
         }
 
         /// <summary>Destellos de las lámparas, que miran siempre a la cámara, y láminas encendidas como las ventanas.</summary>
@@ -91,7 +139,7 @@ namespace LightWars.EditorTools
             var camara = new GameObject("Camara").AddComponent<Camera>();
             camara.fieldOfView = 60f;
             camara.nearClipPlane = 0.05f;
-            camara.farClipPlane = 130f;
+            camara.farClipPlane = mapa.HastaDondeSeVe;
             camara.allowHDR = false;
             camara.clearFlags = CameraClearFlags.SolidColor;
             var carpeta = $"{Environment.GetEnvironmentVariable("SS")}/{clave}/";
@@ -117,7 +165,7 @@ namespace LightWars.EditorTools
             var importador = (TextureImporter)AssetImporter.GetAtPath(tarjeta);
             importador.mipmapEnabled = false;
             importador.npotScale = TextureImporterNPOTScale.None;
-            importador.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = 1024, format = TextureImporterFormat.ASTC_6x6, compressionQuality = 100 });
+            importador.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = 1024, format = TextureImporterFormat.ASTC_8x8, compressionQuality = 100 });
             importador.SaveAndReimport();
             Debug.Log("MAPA fotos listas");
         }

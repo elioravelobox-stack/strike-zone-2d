@@ -16,8 +16,6 @@ namespace LightWars.EditorTools
     // Cálculo de la luz y guardado del mapa.
     public sealed partial class Obra
     {
-        const float Lejos = 60f;
-
         /// <summary>Calcula la luz y guarda el mapa en Assets/Resources/Mapas/, listo para el juego.</summary>
         /// <param name="calidad">Menos de 1 calcula con menos rayos, para probar más rápido.</param>
         public void Terminar(string clave, Func<Mapa> hacerPlantilla, float calidad = 1f)
@@ -141,6 +139,18 @@ namespace LightWars.EditorTools
             foreach (var cara in caras)
             {
                 var n = puntos.Count;
+                if (cara.cuesta != null)
+                {
+                    for (var j = 0; j <= cara.nv; j++)
+                    for (var i = 0; i <= cara.nu; i++)
+                    {
+                        puntos.Add(cara.Punto(i / (float)cara.nu, j / (float)cara.nv));
+                        var k = n + j * (cara.nu + 1) + i;
+                        if (i < cara.nu && j < cara.nv)
+                            triangulos.AddRange(new[] { k, k + cara.nu + 1, k + cara.nu + 2, k, k + cara.nu + 2, k + 1 });
+                    }
+                    continue;
+                }
                 puntos.AddRange(new[] { cara.Punto(0f, 0f), cara.Punto(1f, 0f), cara.Punto(1f, 1f), cara.Punto(0f, 1f) });
                 triangulos.AddRange(new[] { n, n + 3, n + 2, n, n + 2, n + 1 });
             }
@@ -216,7 +226,8 @@ namespace LightWars.EditorTools
                 Parallel.For(0, n, i =>
                 {
                     var (p, normal) = (puntos[inicio + i], normales[inicio + i]);
-                    var origen = p + normal * 0.012f;
+                    // En una cuesta, los rayos salen de algo más arriba: la malla es más basta que la luz.
+                    var origen = p + normal * (conCuestas ? 0.03f : 0.012f);
                     var tangente = Vector3.Cross(normal, Mathf.Abs(normal.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
                     var otra = Vector3.Cross(normal, tangente);
                     for (var k = 0; k < rayos; k++)
@@ -225,12 +236,12 @@ namespace LightWars.EditorTools
                         var (u, v) = ((k + Dado(inicio + i, k)) / rayos, Mathf.Repeat(k * 0.618034f + Dado(inicio + i, 991), 1f));
                         var (r, g) = (Mathf.Sqrt(u), v * Mathf.PI * 2f);
                         var d = tangente * (r * Mathf.Cos(g)) + otra * (r * Mathf.Sin(g)) + normal * Mathf.Sqrt(1f - u);
-                        ordenes[i * porPunto + k] = new RaycastCommand(origen, d, filtro, Lejos);
+                        ordenes[i * porPunto + k] = new RaycastCommand(origen, d, filtro, lejos);
                     }
                     for (var k = 0; k < alSol; k++)
                     {
                         var (r, g) = (0.018f * Mathf.Sqrt((k + Dado(inicio + i, 500 + k)) / alSol), k * 2.4f + Dado(inicio + i, 77) * 6.283f);
-                        ordenes[i * porPunto + rayos + k] = new RaycastCommand(origen, (sol + ejeA * (r * Mathf.Cos(g)) + ejeB * (r * Mathf.Sin(g))).normalized, filtro, Lejos);
+                        ordenes[i * porPunto + rayos + k] = new RaycastCommand(origen, (sol + ejeA * (r * Mathf.Cos(g)) + ejeB * (r * Mathf.Sin(g))).normalized, filtro, lejos);
                     }
                     for (var k = 0; k < antorchas.Count; k++)
                     {
@@ -255,7 +266,7 @@ namespace LightWars.EditorTools
                         var g = primeros[i * porPunto + k];
                         var o = ordenes[i * porPunto + k];
                         var util = g.hay && Vector3.Dot(g.normal, sol) > 0.05f;
-                        segundas[i * rayos + k] = new RaycastCommand(o.from + o.direction * g.distance + g.normal * 0.02f, sol, filtro, util ? Lejos : 0.001f);
+                        segundas[i * rayos + k] = new RaycastCommand(o.from + o.direction * g.distance + g.normal * 0.02f, sol, filtro, util ? lejos : 0.001f);
                     }
                 });
                 rebotes.CopyFrom(segundas);
@@ -291,10 +302,10 @@ namespace LightWars.EditorTools
                     for (var k = 0; k < antorchas.Count; k++)
                     {
                         var hacia = antorchas[k].lugar - p;
-                        var lejos = hacia.magnitude;
-                        if (lejos > antorchas[k].alcance || primeros[i * porPunto + rayos + alSol + k].hay)
+                        var distancia = hacia.magnitude;
+                        if (distancia > antorchas[k].alcance || primeros[i * porPunto + rayos + alSol + k].hay)
                             continue;
-                        var fuerza = Mathf.Pow(1f - lejos / antorchas[k].alcance, 2f) / (0.35f + lejos * lejos) * (0.25f + 0.75f * Mathf.Max(0f, Vector3.Dot(normal, hacia / lejos)));
+                        var fuerza = Mathf.Pow(1f - distancia / antorchas[k].alcance, 2f) / (0.35f + distancia * distancia) * (0.25f + 0.75f * Mathf.Max(0f, Vector3.Dot(normal, hacia / distancia)));
                         resto[inicio + i] += V(antorchas[k].color) * fuerza;
                     }
                 });
@@ -319,14 +330,14 @@ namespace LightWars.EditorTools
             return false;
         }
 
-        const int Celdas = 80;
+        const int Celdas = 110;
 
         static int Celda(float x) => Mathf.Clamp(Mathf.FloorToInt(x / 1.5f) + Celdas / 2, 0, Celdas - 1);
 
         float Musgo(Vector3 p, Vector3 n, float extra, float sombra)
         {
             var manchas = Escultor.Ruido(p * 0.55f) * 0.5f + Escultor.Ruido(p * 1.9f + Vector3.one * 7f) * 0.3f + Escultor.Ruido(p * 6.5f) * 0.2f;
-            return Mathf.Clamp01((manchas - 0.5f) * 1.5f + extra + 0.24f + Mathf.Clamp01(n.y) * 0.2f + Mathf.Clamp01(0.75f - p.y) * 0.24f + sombra * 0.08f);
+            return Mathf.Clamp01((manchas - 0.5f) * 1.5f + extra + 0.24f + Mathf.Clamp01(n.y) * 0.2f + Mathf.SmoothStep(0f, 1f, (n.y - 0.25f) * 2.2f) * porArriba + Mathf.Clamp01(0.75f - p.y) * 0.24f + sombra * 0.08f);
         }
 
         Texture2D GuardarLuz(string clave, List<Bloqueo>[,] cerca, Vector3[] puntos, Vector3[] normales, Vector3[] directa, Vector3[] resto)
@@ -478,7 +489,7 @@ namespace LightWars.EditorTools
             var raiz = new GameObject(clave);
             var mapa = raiz.AddComponent<Mapa>();
             EditorUtility.CopySerialized(plantilla, mapa);
-            mapa.Adornar(reflejos.ToArray(), aire);
+            mapa.Adornar(reflejos.ToArray(), aire, Reflejar(clave), conCuestas);
             foreach (Transform hijo in plantilla.transform.Cast<Transform>().ToArray())
                 hijo.SetParent(raiz.transform, false);
 
@@ -533,8 +544,38 @@ namespace LightWars.EditorTools
                 Lisa(pieza.GetComponent<MeshRenderer>(), material);
             }
 
+            foreach (var forma in choquesDeMalla.Select(c => c.malla).Distinct())
+                Archivar(forma);
+            Chocar(raiz.transform);
+
+            Directory.CreateDirectory("Assets/Resources/Mapas");
+            PrefabUtility.SaveAsPrefabAsset(raiz, $"Assets/Resources/Mapas/{clave}.prefab");
+            AssetDatabase.SaveAssets();
+            Debug.Log($"MAPA {clave}: {montones.Values.Sum(m => m.triangulos.Count) / 3} triángulos en {montones.Count} piezas; "
+                + string.Join(", ", montones.GroupBy(m => m.Key.Item1).Select(g => $"{g.Key} {g.Sum(m => m.Value.triangulos.Count) / 3}")));
+            Object.DestroyImmediate(raiz);
+        }
+
+        /// <summary>Levanta solo aquello con lo que se choca y lo revisa: antes de calcular la luz, que tarda minutos.</summary>
+        public void Revisar(Action revisar)
+        {
+            var prueba = new GameObject("Prueba");
+            Chocar(prueba.transform);
+            Physics.SyncTransforms();
+            try
+            {
+                revisar();
+            }
+            finally
+            {
+                Object.DestroyImmediate(prueba);
+            }
+        }
+
+        void Chocar(Transform raiz)
+        {
             var solido = new GameObject("Choques").transform;
-            solido.SetParent(raiz.transform, false);
+            solido.SetParent(raiz, false);
             foreach (var (centro, medida, giro) in choques)
             {
                 // Las cajas sin girar van juntas en un objeto; las demás necesitan el suyo.
@@ -557,7 +598,7 @@ namespace LightWars.EditorTools
             if (limites.Count > 0)
             {
                 var tope = new GameObject("Limites") { layer = Capas.NumeroLimite };
-                tope.transform.SetParent(raiz.transform, false);
+                tope.transform.SetParent(raiz, false);
                 foreach (var (centro, medida, giro) in limites)
                 {
                     var caja = new GameObject("Tope") { layer = Capas.NumeroLimite }.AddComponent<BoxCollider>();
@@ -566,8 +607,6 @@ namespace LightWars.EditorTools
                     caja.transform.SetLocalPositionAndRotation(centro, giro);
                 }
             }
-            foreach (var malla in choquesDeMalla.Select(c => c.malla).Distinct())
-                Archivar(malla);
             foreach (var (malla, lugar, giro, tamano, redonda) in choquesDeMalla)
             {
                 var pieza = new GameObject("Forma", typeof(MeshCollider));
@@ -578,13 +617,6 @@ namespace LightWars.EditorTools
                 choque.convex = redonda;
                 choque.sharedMesh = malla;
             }
-
-            Directory.CreateDirectory("Assets/Resources/Mapas");
-            PrefabUtility.SaveAsPrefabAsset(raiz, $"Assets/Resources/Mapas/{clave}.prefab");
-            AssetDatabase.SaveAssets();
-            Debug.Log($"MAPA {clave}: {montones.Values.Sum(m => m.triangulos.Count) / 3} triángulos en {montones.Count} piezas; "
-                + string.Join(", ", montones.GroupBy(m => m.Key.Item1).Select(g => $"{g.Key} {g.Sum(m => m.Value.triangulos.Count) / 3}")));
-            Object.DestroyImmediate(raiz);
         }
 
         static void Lisa(MeshRenderer dibujo, Material material)
@@ -604,7 +636,7 @@ namespace LightWars.EditorTools
             if (material == null)
                 AssetDatabase.CreateAsset(material = new Material(sombreado), ruta);
             material.shader = sombreado;
-            material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(TexturasMapa.Destino + (nombre == "hojas" ? "hojas.png" : nombre + ".jpg")));
+            material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(TexturasMapa.Destino + (nombre == "hojas" ? imagenDeHojas : nombre + ".jpg")));
             if (nombre != "hojas")
             {
                 material.SetTexture("_Luces", luces);
@@ -614,6 +646,8 @@ namespace LightWars.EditorTools
                 material.SetFloat("_Hondo", relieve == null ? 0f : hondo);
                 material.SetFloat("_Brillo", brillo);
                 material.SetFloat("_Mojado", mojado);
+                material.SetFloat("_Destello", destello(nombre));
+                material.SetFloat("_Gris", gris(nombre));
                 var (textura, escala) = encima(nombre);
                 material.SetTexture("_Encima", AssetDatabase.LoadAssetAtPath<Texture2D>(TexturasMapa.Destino + textura + ".jpg"));
                 material.SetFloat("_EscalaEncima", escala);

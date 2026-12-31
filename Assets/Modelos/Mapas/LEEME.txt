@@ -16,12 +16,25 @@ De Poly Haven (https://polyhaven.com), con licencia CC0: se pueden usar y cambia
   arena.jpg      sand_01
   adobe.jpg      rough_plasterbrick_05
   cal.jpg        white_rough_plaster
+  nieve.jpg      snow_02, sin sus huellas (nieve.js)
+  nieve_pisada.jpg  snow_03
+  musgo.jpg      brown_mud_leaves_01, solo lo verde (musgo.js)
+Cielos, también de Poly Haven y CC0, preparados con los programas de Herramientas/texturas:
+  cielo.jpg           clarens_midday (cielo.js)
+  cielo_desierto.jpg  goegap (cielo.js)
+  cielo_puerto.jpg    shanghai_bund, con otra luna y otras luces (noche.js)
+  cielo_nevado.jpg    lago_disola, con el sol más bajo (cielo_nieve.js)
 
 Los *_relieve.jpg salen de las mismas texturas (LightWars > Mapas > Relieves).
 
 Dibujadas por el propio proyecto (Assets/Editor/Mapas/TexturasMapa.cs):
-  musgo.jpg, hojas.png, cielo.jpg, fuego.png, cielo_puerto.jpg, cielo_desierto.jpg, pintura.jpg
+  hojas.png, fuego.png, pintura.jpg
+Y con los programas de Herramientas/texturas:
+  pinos.png (pinos.js), hielo.jpg y hielo_relieve.jpg (hielo.js)
+
+Los *_reflejo.jpg son el cielo de cada mapa en pequeño, para lo que brilla. Los hace Obra.Fotos.cs.
 
 Los archivos que empiezan por "templo" los crea el menú LightWars > Mapas > Construir el templo.
 Los que empiezan por "puerto", LightWars > Mapas > Construir el puerto.
 Los que empiezan por "desierto", LightWars > Mapas > Construir el desierto.
+Los que empiezan por "nevado", LightWars > Mapas > Construir el valle nevado.

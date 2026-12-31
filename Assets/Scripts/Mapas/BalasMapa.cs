@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace LightWars.Mapas
 {
-    /// <summary>El trazo de cada bala y la chispa donde pega. Se reutilizan siempre los mismos.</summary>
+    /// <summary>El trazo de cada bala, la chispa donde pega y lo que deja en la pared. Se reutilizan siempre los mismos.</summary>
     public sealed class BalasMapa : MonoBehaviour
     {
         const int Cuantas = 16;
@@ -18,9 +18,12 @@ namespace LightWars.Mapas
         Material claro;
         Material rojo;
         int siguiente;
+        Impactos impactos;
 
         void Awake()
         {
+            impactos = new GameObject("Impactos").AddComponent<Impactos>();
+            impactos.transform.SetParent(transform, false);
             trazado = Pintura("MapaTrazo", Fuego);
             claro = Pintura("MapaChispa", Fuego);
             rojo = Pintura("MapaChispa", Golpe);
@@ -62,6 +65,8 @@ namespace LightWars.Mapas
                 return;
             chispas[i].GetComponent<Renderer>().sharedMaterial = aAlguien ? rojo : claro;
             chispas[i].position = hasta + normal * 0.03f;
+            if (!aAlguien)
+                impactos.Golpe(hasta, normal, true);
         }
 
         void Update()

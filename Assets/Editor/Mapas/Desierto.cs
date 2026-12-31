@@ -58,6 +58,8 @@ namespace LightWars.EditorTools
                 sol = Sol, colorSol = new Color(2.35f, 1.72f, 1.02f), cieloAlto = new Color(0.44f, 0.6f, 0.8f),
                 cieloBajo = new Color(0.66f, 0.52f, 0.36f), suelo = new Color(0.56f, 0.42f, 0.26f), limite = Mitad, encima = Encima,
                 tinteEncima = false, copas = PasaElSol,
+                // Las fotos de arena y barro son muy amarillas, y el sol ya las calienta.
+                gris = material => material switch { "arena" => 0.34f, "adobe" => 0.4f, "arenisca" => 0.25f, _ => 0f },
                 acabado = material => material switch { "arena" => (0.9f, 0.22f, 0f), "cal" => (1.1f, 0.2f, 0f), "arenisca" => (1.1f, 0.35f, 0f), _ => (1.1f, 0.25f, 0f) },
                 // Arena que se lleva el viento.
                 aire = new AireDelMapa { cuantas = 320, color = new Color(1f, 0.82f, 0.52f, 0.3f), caja = new Vector3(18f, 5f, 18f), viento = new Vector3(3.4f, -0.12f, 1.3f), forma = new Vector4(0.008f, 0.075f, 0.2f, 0.4f), bajoTecho = 0.2f }
@@ -117,7 +119,7 @@ namespace LightWars.EditorTools
                     inicio.SetPositionAndRotation(Quaternion.Euler(0f, vuelta, 0f) * new Vector3(s.Item1, 0f, s.Item2), Quaternion.Euler(0f, s.Item3 + vuelta, 0f));
                     return inicio;
                 })).ToArray(), Sol, new Color(1.6f, 1.2f, 0.74f), new Color(0.44f, 0.52f, 0.62f), new Color(0.4f, 0.31f, 0.2f),
-                new Color(0.93f, 0.8f, 0.62f), new Color(1f, 0.86f, 0.6f), 0.0078f, Mitad);
+                new Color(0.8f, 0.76f, 0.69f), new Color(1f, 0.89f, 0.7f), 0.006f, Mitad);
             return mapa;
         }
 
@@ -327,10 +329,10 @@ namespace LightWars.EditorTools
             Carro(obra, P(5.6f, 0f, 0.7f), g * Quaternion.Euler(0f, 24f, 0f));
             foreach (var (x, y, z, lado, giro) in new[]
             {
-                (-12.7f, 0f, 1.4f, 1.1f, 12f), (-13.8f, 0f, 1.9f, 1.1f, -7f), (-13.2f, 1.1f, 1.6f, 0.8f, 33f), (3.4f, 0f, 5.6f, 0.9f, 20f), (14.2f, 0f, 0.4f, 1.1f, -14f)
+                (-12.7f, 0f, 1.4f, 1.1f, 12f), (14.2f, 0f, 0.4f, 1.1f, -14f)
             })
                 Puerto.Caja(obra, P(x, y, z), lado, g * Quaternion.Euler(0f, giro, 0f), Madera * 1.2f);
-            foreach (var (x, z, t) in new[] { (4.1f, 4.6f, 1f), (4.6f, 5.4f, 0.85f), (-6.4f, 5.2f, 1f), (15.3f, 0.9f, 1.05f), (15.6f, 0f, 0.85f) })
+            foreach (var (x, z, t) in new[] { (4.1f, 4.6f, 1f), (-6.4f, 5.2f, 1f), (15.3f, 0.9f, 1.05f) })
                 Poner(obra, tinaja, P(x, 0f, z), t, Barro);
         }
 
@@ -593,7 +595,7 @@ namespace LightWars.EditorTools
                 var lugar = centro + giro * new Vector3(0f, -0.03f, obra.Azar(2.7f, 3.9f));
                 if (obra.Ocupado(lugar.x, lugar.z, 0.1f))
                     continue;
-                var tono = new Color(obra.Azar(0.95f, 1.2f), obra.Azar(0.95f, 1.1f), 0.72f);
+                var tono = new Color(obra.Azar(0.72f, 0.95f), obra.Azar(0.74f, 0.88f), 0.56f);
                 if (k % 5 == 0)
                     for (var n = 0; n < 7; n++)
                         obra.Hoja(TexturasMapa.Helecho, lugar, giro * Quaternion.Euler(0f, n * 51f, 0f) * Quaternion.Euler(18f, 0f, 0f), 0.3f, obra.Azar(0.8f, 1.15f), 3, 80f, tono);
@@ -625,7 +627,7 @@ namespace LightWars.EditorTools
                 // Las de fuera cuelgan y están más secas.
                 var t = k / (hojas - 1f);
                 var largo = obra.Azar(2.3f, 2.9f);
-                var tono = Color.Lerp(new Color(0.95f, 1.08f, 0.62f), new Color(1.35f, 1.12f, 0.6f), t * t) * obra.Azar(0.88f, 1.1f);
+                var tono = Color.Lerp(new Color(0.62f, 0.68f, 0.44f), new Color(1.02f, 0.84f, 0.5f), t * t) * obra.Azar(0.88f, 1.1f);
                 obra.Hoja(TexturasMapa.Helecho, copa, Quaternion.Euler(0f, k * 137.5f, 0f) * Quaternion.Euler(Mathf.Lerp(12f, 82f, t), 0f, 0f), 0.95f, largo, 5, Mathf.Lerp(62f, 88f, t), tono);
             }
             for (var k = 0; k < 5; k++)
@@ -689,17 +691,14 @@ namespace LightWars.EditorTools
 
             // Torre de viento grande y muretes entre las casas y la muralla.
             TorreDeViento(obra, P(19.6f, 0f, 8.6f), g, 2.6f, 7.6f, otra);
-            Murete(obra, P(16.6f, 0f, 14.1f), P(20f, 0f, 13.3f), 1.15f, pared);
             Murete(obra, P(6f, 0f, 16.6f), P(10.4f, 0f, 17.2f), 1.2f, otra);
             Murete(obra, P(-8.4f, 0f, 17.6f), P(-11.6f, 0f, 18.8f), 1.2f, pared);
             // Más alto que una persona: sin él, dos de los sitios donde se empieza se ven de punta a punta de la calle.
             Murete(obra, P(-16.4f, 0f, 15.6f), P(-16.6f, 0f, 19f), 2.1f, otra);
-            Murete(obra, P(-19.2f, 0f, 4.2f), P(-16.4f, 0f, 4.8f), 1.2f, otra);
             Carro(obra, P(11.9f, 0f, 19.4f), g * Quaternion.Euler(0f, 160f, 0f));
-            Carro(obra, P(-6.2f, 0f, 20.6f), g * Quaternion.Euler(0f, 12f, 0f));
-            foreach (var (x, z, lado, giro) in new[] { (4.9f, 20.9f, 1.2f, 6f), (5.2f, 19.6f, 1f, -18f), (-13.4f, 20.9f, 1.1f, 9f), (18.4f, 5.9f, 1.1f, 14f), (2.6f, 14.2f, 1f, 30f) })
+            foreach (var (x, z, lado, giro) in new[] { (4.9f, 20.9f, 1.2f, 6f), (18.4f, 5.9f, 1.1f, 14f) })
                 Puerto.Caja(obra, P(x, 0f, z), lado, g * Quaternion.Euler(0f, giro, 0f), Madera * 1.2f);
-            foreach (var (x, z, t) in new[] { (-14.6f, 20.4f, 1f), (-15.1f, 21.2f, 0.85f), (20.9f, 6.3f, 1f), (21.4f, 5.5f, 0.8f), (7.3f, 14.4f, 0.95f), (-15.6f, 7.3f, 0.95f) })
+            foreach (var (x, z, t) in new[] { (-14.6f, 20.4f, 1f), (20.9f, 6.3f, 1f), (-15.6f, 7.3f, 0.95f) })
                 Poner(obra, tinaja, P(x, 0f, z), t, Barro);
             foreach (var (x, z, alta, cae) in new[] { (-21.2f, 20.9f, 5.8f, 150f), (-3.7f, 15f, 5.9f, 60f), (-20.6f, 5.2f, 5.2f, 100f) })
                 Palmera(obra, P(x, 0f, z), alta, g * Quaternion.Euler(0f, cae, 0f));
@@ -733,18 +732,15 @@ namespace LightWars.EditorTools
                 Farol(obra, P(x, 2.35f, 27.6f), 12f, 8f);
             Puesto(obra, P(11.1f, 0f, 28.8f), g, Ocre, Crema);
             Alfombra(obra, P(16.4f, 0.01f, 27.8f), Vector3.up, g * Vector3.right, 1.8f, 3f, Granate, Crema * 0.7f);
-            foreach (var (x, z, t) in new[] { (18.9f, 29.4f, 1f), (18.1f, 29.6f, 0.8f), (6.7f, 29.4f, 0.9f), (21.2f, 25.6f, 1f) })
+            foreach (var (x, z, t) in new[] { (18.9f, 29.4f, 1f), (6.7f, 29.4f, 0.9f) })
                 Poner(obra, tinaja, P(x, 0f, z), t, Barro);
 
             // Muretes y torre entre la calle de fuera y la muralla.
             TorreDeViento(obra, P(-26.4f, 0f, 25.6f), g, 2.6f, 7.8f, otra);
-            Murete(obra, P(-26.6f, 0f, 30.2f), P(-23.6f, 0f, 31f), 1.2f, pared);
             Murete(obra, P(-31.4f, 0f, 24.4f), P(-28.8f, 0f, 23.8f), 2.1f, pared);
             Murete(obra, P(-23.6f, 0f, 24.2f), P(-23.6f, 0f, 27f), 1.2f, otra);
-            Murete(obra, P(23.6f, 0f, 30.4f), P(26.4f, 0f, 29.4f), 1.2f, otra);
             Murete(obra, P(28.8f, 0f, 27f), P(31.6f, 0f, 27.6f), 2.1f, otra);
             Murete(obra, P(24.4f, 0f, 21.6f), P(24.4f, 0f, 24.4f), 1.2f, pared);
-            Carro(obra, P(25.6f, 0f, 26.4f), g * Quaternion.Euler(0f, 208f, 0f));
             // Telas de lado a lado de la calle de la puerta.
             var telas = new[] { Turquesa, Crema * 0.9f, Granate, Ocre };
             for (var k = 0; k < 4; k++)
@@ -756,7 +752,7 @@ namespace LightWars.EditorTools
             foreach (var z in new[] { 5.5f, -5.9f })
                 obra.Bloque("tablas", P(27.4f, 4.12f, z), new Vector3(8.4f, 0.12f, 0.12f), g, 0.02f, -0.3f, Madera, choca: false, conBase: true);
             Puesto(obra, P(27.6f, 0f, 4f), g * Quaternion.Euler(0f, 180f, 0f), Granate, Crema);
-            foreach (var (x, y, z, lado, giro) in new[] { (24.4f, 0f, -1.6f, 1.2f, 14f), (25.6f, 0f, -1.9f, 1f, -8f), (24.6f, 1.2f, -1.7f, 0.8f, 30f), (3f, 0f, 24.2f, 1.1f, 7f), (22.4f, 0f, 32.4f, 1.2f, -5f), (-10.4f, 0f, 31.2f, 1.1f, 12f), (-3.4f, 0f, 24.6f, 1.1f, -11f) })
+            foreach (var (x, y, z, lado, giro) in new[] { (24.4f, 0f, -1.6f, 1.2f, 14f), (3f, 0f, 24.2f, 1.1f, 7f), (-10.4f, 0f, 31.2f, 1.1f, 12f) })
                 Puerto.Caja(obra, P(x, y, z), lado, g * Quaternion.Euler(0f, giro, 0f), Madera * 1.2f);
             foreach (var (x, z, alta, cae) in new[] { (-24.4f, 32.4f, 6.2f, 170f), (-3f, 32.6f, 5.8f, 190f), (32.4f, 24.6f, 6.4f, 230f), (22.4f, 18.8f, 5.6f, 80f) })
                 Palmera(obra, P(x, 0f, z), alta, g * Quaternion.Euler(0f, cae, 0f));
@@ -808,14 +804,13 @@ namespace LightWars.EditorTools
             llamas.Add(fuego + Vector3.up * 0.24f);
             obra.Antorcha(fuego + Vector3.up * 0.8f, new Color(2.6f, 1.15f, 0.36f), 9f);
 
-            Murete(obra, P(23.4f, 0f, -20.6f), P(23.4f, 0f, -23.6f), 1.2f, pared);
             Murete(obra, P(23.2f, 0f, -8.2f), P(25.2f, 0f, -7.4f), 1.2f, pared);
             Murete(obra, P(31f, 0f, -14.2f), P(32.8f, 0f, -14.2f), 1.9f, pared);
             // Arrimado a la muralla: entre la torre y el murete, cierra el paso de una de las salidas.
             Carro(obra, P(31.5f, 0f, -28.9f), g * Quaternion.Euler(0f, 95f, 0f));
-            foreach (var (x, y, z, lado, giro) in new[] { (31.6f, 0f, -20.6f, 1.2f, 8f), (31.4f, 1.2f, -20.7f, 0.9f, -16f), (30.4f, 0f, -20.8f, 1f, 24f), (24.6f, 0f, -11f, 1f, 33f), (31.8f, 0f, -7f, 1.1f, 4f) })
+            foreach (var (x, y, z, lado, giro) in new[] { (31.6f, 0f, -20.6f, 1.2f, 8f), (31.8f, 0f, -7f, 1.1f, 4f) })
                 Puerto.Caja(obra, P(x, y, z), lado, g * Quaternion.Euler(0f, giro, 0f), Madera * 1.2f);
-            foreach (var (x, z, t) in new[] { (25.4f, -19.6f, 1f), (26f, -20.4f, 0.8f), (32.2f, -27.4f, 1f) })
+            foreach (var (x, z, t) in new[] { (25.4f, -19.6f, 1f), (32.2f, -27.4f, 1f) })
                 Poner(obra, tinaja, P(x, 0f, z), t, Barro);
             foreach (var (x, z, alta, cae) in new[] { (32.2f, -17.6f, 6.4f, 270f), (23.05f, -26.2f, 5.7f, 40f) })
                 Palmera(obra, P(x, 0f, z), alta, g * Quaternion.Euler(0f, cae, 0f));

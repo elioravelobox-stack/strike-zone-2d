@@ -9,13 +9,14 @@ Shader "LightWars/Aire"
         // Ancho, largo, cuánto se mece y cuánto parpadea.
         _Forma("Forma", Vector) = (0.02, 0.02, 0.3, 0)
         _Cuanto("Cuántas se ven", Range(0, 1)) = 1
+        [Enum(Suma luz, 1, Tapa, 10)] _Detras("Lo de detrás", Float) = 1
     }
     SubShader
     {
         Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Transparent" "Queue" = "Transparent+20" "IgnoreProjector" = "True" }
         Pass
         {
-            Blend SrcAlpha One
+            Blend SrcAlpha [_Detras]
             ZWrite Off
             Cull Off
 

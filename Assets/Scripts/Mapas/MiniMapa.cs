@@ -20,6 +20,9 @@ namespace LightWars.Mapas
 
         public static readonly Color32 Libre = new(20, 26, 32, 84);
         public static readonly Color32 Pared = new(236, 241, 245, 128);
+        // Lo alto de una loma se ve más claro que el llano.
+        static readonly Color32 Loma = new(150, 172, 190, 104);
+        static readonly RaycastHit[] golpes = new RaycastHit[12];
         static Sprite[] punto;
         static Sprite[] flecha;
 
@@ -38,7 +41,7 @@ namespace LightWars.Mapas
             sitio.Colocar(rect);
             mini.jugador = jugador;
             mini.medio = jugador.Mapa.Medio + Orla;
-            mini.plano = Dibujar(mini.medio);
+            mini.plano = Dibujar(mini.medio, jugador.Mapa.ConCuestas);
             var fondo = mini.GetComponent<RawImage>();
             (fondo.texture, fondo.raycastTarget) = (mini.plano, false);
             punto ??= Marca((x, y) => 1f - Mathf.Sqrt(x * x + y * y));
@@ -96,13 +99,21 @@ namespace LightWars.Mapas
         }
 
         // Es pared lo que no deja pasar a alguien de pie.
-        static Texture2D Dibujar(float medio)
+        static Texture2D Dibujar(float medio, bool conCuestas)
         {
             var colores = new Color32[Cuadros * Cuadros];
             for (var i = 0; i < colores.Length; i++)
             {
                 var pie = new Vector3((i % Cuadros + 0.5f) / Cuadros * 2f - 1f, 0f, (i / Cuadros + 0.5f) / Cuadros * 2f - 1f) * medio;
-                colores[i] = Physics.CheckCapsule(pie + Vector3.up * 0.6f, pie + Vector3.up * 1.5f, 0.2f, Capas.Mapa | Capas.Limite) ? Pared : Libre;
+                // El suelo es lo más bajo: por encima puede haber un tejado.
+                if (conCuestas)
+                {
+                    var cuantos = Physics.RaycastNonAlloc(pie + Vector3.up * 30f, Vector3.down, golpes, 32f, Capas.Mapa);
+                    for (var k = 0; k < cuantos; k++)
+                        pie.y = k == 0 ? golpes[k].point.y : Mathf.Min(pie.y, golpes[k].point.y);
+                }
+                var cuesta = conCuestas ? Mathf.Clamp01(pie.y / 6f) : 0f;
+                colores[i] = Physics.CheckCapsule(pie + Vector3.up * 0.6f, pie + Vector3.up * 1.5f, 0.2f, Capas.Mapa | Capas.Limite) ? Pared : Color32.Lerp(Libre, Loma, cuesta);
             }
             var textura = new Texture2D(Cuadros, Cuadros, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
             textura.SetPixels32(colores);

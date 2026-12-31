@@ -46,7 +46,9 @@ Shader "LightWars/MapaHojas"
                 float3 mundo = TransformObjectToWorld(e.posicion.xyz);
                 mundo.xz += sin(_Time.y * float2(1.1, 0.9) + mundo.zx * 0.7 + mundo.y) * 0.03 * saturate(mundo.y - 0.3);
                 s.posicion = TransformWorldToHClip(mundo);
-                s.color = e.color.rgb * 2.0;
+                // A contraluz, las hojas dejan pasar el sol y se encienden.
+                half contra = saturate(dot(normalize(mundo - _WorldSpaceCameraPos), _MapaSol.xyz));
+                s.color = e.color.rgb * (2.0 + 1.1 * contra * contra * contra);
                 s.uv = e.uv;
                 s.bruma = Bruma(mundo);
                 return s;

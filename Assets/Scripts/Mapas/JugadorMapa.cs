@@ -15,7 +15,8 @@ namespace LightWars.Mapas
     public sealed class JugadorMapa : MonoBehaviour
     {
         const string PrefTercera = "lightwars_tercera_persona";
-        const float Alcance = 90f;
+        /// <summary>Metros que recorre una bala.</summary>
+        public const float Alcance = 160f;
         // El arma se dibuja pequeña y muy cerca del ojo: se ve igual y no se mete en las paredes.
         const float EscalaDeArma = 0.36f;
         const float SubeAlDisparar = 0.14f;
@@ -139,16 +140,13 @@ namespace LightWars.Mapas
             camara = new GameObject("CamaraMapa", typeof(AudioListener)).AddComponent<Camera>();
             camara.transform.SetParent(transform, false);
             camara.nearClipPlane = 0.04f;
-            camara.farClipPlane = 130f;
+            camara.farClipPlane = mapa.HastaDondeSeVe;
             Muneco.Vista = camara;
             camara.clearFlags = CameraClearFlags.SolidColor;
             // Los bordes suaves los pone o los quita AjusteDeNitidez.
             camara.allowMSAA = true;
-            // Los colores ya salen terminados de cada material: guardar más precisión solo gastaría fuerza del teléfono.
-            camara.allowHDR = false;
-            // La luz del mapa ya está calculada: nada proyecta sombras en vivo.
-            camara.GetUniversalAdditionalCameraData().renderShadows = false;
-            gameObject.AddComponent<AjusteDeNitidez>();
+            // Lo demás, según los gráficos elegidos.
+            AjusteDeNitidez.Poner(gameObject, camara, mapa);
 
             inicio = mapa.Inicio(puesto, porEscuadras);
             caminante = Caminante.Crear(camara);
@@ -435,6 +433,7 @@ namespace LightWars.Mapas
             Hud.MostrarPostura(caminante.Postura);
             Hud.MostrarEnfoque(caminante.Apuntando, caminante.Enfoque, telescopio);
             arma.PonerSombra(muneco.EnSombra);
+            mapa.EnSombra = muneco.EnSombra;
             if (arma.Recargando)
                 muneco.Recargar();
             if (Hud.Disparando && !granadaLista && Time.time >= finEspera && arma.IntentarDisparar())

@@ -23,6 +23,15 @@ Shader "LightWars/Mitico"
     SubShader
     {
         Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Opaque" "Queue" = "Geometry-10" }
+
+        HLSLINCLUDE
+        #include "../Mapas/Mapa.hlsl"
+        CBUFFER_START(UnityPerMaterial)
+        half4 _Tela, _Clara, _Oscura, _Chaleco, _Correaje, _Guantes, _Vena, _Borde, _Jugador, _Escuadra;
+        half _Tenido, _Sombra, _Aparece;
+        CBUFFER_END
+        ENDHLSL
+
         Pass
         {
             Cull Off
@@ -30,14 +39,10 @@ Shader "LightWars/Mitico"
             HLSLPROGRAM
             #pragma vertex Vertice
             #pragma fragment Punto
-            #include "../Mapas/Mapa.hlsl"
+            #pragma multi_compile_fragment _ MAPA_SOMBRAS
 
             TEXTURE2D(_Partes); SAMPLER(sampler_Partes);
             TEXTURE2D(_Relieve); SAMPLER(sampler_Relieve);
-            CBUFFER_START(UnityPerMaterial)
-            half4 _Tela, _Clara, _Oscura, _Chaleco, _Correaje, _Guantes, _Vena, _Borde, _Jugador, _Escuadra;
-            half _Tenido, _Sombra, _Aparece;
-            CBUFFER_END
 
             struct Entrada
             {
@@ -57,6 +62,7 @@ Shader "LightWars/Mitico"
                 half3 mirada : TEXCOORD4;
                 half4 bruma : TEXCOORD5;
                 float alto : TEXCOORD6;
+                float3 mundo : TEXCOORD7;
             };
 
             Salida Vertice(Entrada e)
@@ -70,6 +76,7 @@ Shader "LightWars/Mitico"
                 s.mirada = (half3)normalize(_WorldSpaceCameraPos - mundo);
                 s.dibujo = e.dibujo;
                 s.bruma = Bruma(mundo);
+                s.mundo = mundo;
                 s.alto = mundo.y;
                 return s;
             }
@@ -92,7 +99,7 @@ Shader "LightWars/Mitico"
                 half3 color = lerp(lerp(tela, _Chaleco.rgb * (0.4 + m * 1.35), saturate(cual)), puesto, saturate(cual - 1.0)) * (partes.g * 1.7);
 
                 half3 l = (half3)_MapaSol.xyz;
-                half3 sol = _MapaColorSol.rgb * lerp(1.0, 0.1, _Sombra);
+                half3 sol = _MapaColorSol.rgb * (lerp(1.0, 0.1, _Sombra) * lerp(0.1, 1.0, SombraEnCuerpo(s.mundo)));
                 half hundido = saturate(dot(n, lisa) * 1.6 - 0.6);
                 half3 cielo = lerp(_MapaSuelo.rgb, _MapaCielo.rgb, n.y * 0.5 + 0.5) * (0.55 + 0.45 * hundido);
                 half3 luz = sol * saturate(dot(n, l)) + cielo;
@@ -122,6 +129,28 @@ Shader "LightWars/Mitico"
                 total += _Aparece * (0.25 + 0.75 * roce) * (0.55 + 0.45 * sin(_Time.y * 14.0)) * half3(0.5, 0.75, 1.0);
                 return half4(lerp(total, s.bruma.rgb, s.bruma.a), 1);
             }
+            ENDHLSL
+        }
+
+        // Lo que tapa el sol, para la sombra en vivo de los gráficos altos.
+        Pass
+        {
+            Name "Sombra"
+            Tags { "LightMode" = "ShadowCaster" }
+            ColorMask 0
+            Cull Off
+
+            HLSLPROGRAM
+            #pragma vertex VerticeSombra
+            #pragma fragment PuntoSombra
+
+            float4 VerticeSombra(float4 posicion : POSITION, float3 normal : NORMAL) : SV_POSITION
+            {
+                float3 mundo = TransformObjectToWorld(posicion.xyz);
+                return LoQueTapa(mundo, TransformObjectToWorldNormal(normal));
+            }
+
+            half4 PuntoSombra() : SV_Target { return 0; }
             ENDHLSL
         }
     }

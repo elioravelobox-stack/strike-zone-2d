@@ -1,5 +1,6 @@
 using LightWars.Combate;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace LightWars.Mapas
 {
@@ -69,9 +70,14 @@ namespace LightWars.Mapas
         static readonly int Escuadra = Shader.PropertyToID("_Escuadra");
         static readonly int Sombra = Shader.PropertyToID("_Sombra");
         static readonly int Aparece = Shader.PropertyToID("_Aparece");
+        static readonly int Fuerza = Shader.PropertyToID("_Fuerza");
 
         /// <summary>Metros a partir de los que se dibuja más sencillo. Depende de los gráficos elegidos.</summary>
         public static float Lejos { get; set; } = 14f;
+        /// <summary>Si cada uno echa su propia sombra. Solo con los gráficos altos.</summary>
+        public static bool SombrasVivas { get; set; }
+        /// <summary>Metros hasta los que se ven esas sombras.</summary>
+        public const float AlcanceDeSombras = 30f;
 
         [SerializeField] SkinnedMeshRenderer piel;
         [SerializeField] Transform torso;
@@ -174,6 +180,10 @@ namespace LightWars.Mapas
         Pierna izquierda;
         Pierna derecha;
         static Material sombraRedonda;
+        MaterialPropertyBlock manchado;
+        Renderer pintorDeMancha;
+        bool visible = true;
+        bool proyecta;
 
         /// <summary>El pie no cuelga de la pierna: la pierna se dobla hasta alcanzarlo.</summary>
         readonly struct Pierna
@@ -235,18 +245,31 @@ namespace LightWars.Mapas
         {
             set
             {
-                piel.enabled = value;
-                if (piezas != null)
-                    piezas.enabled = value;
-                foreach (var adorno in adornos)
-                    adorno.enabled = value;
+                visible = value;
+                Proyectar();
                 if (aura != null)
                     aura.Visible = value;
                 mancha.gameObject.SetActive(value);
-                soporte.gameObject.SetActive(value);
                 if (granada != null)
                     granada.SetActive(value);
             }
+        }
+
+        // Con sombras en vivo, de quien juega en primera persona no se ve el cuerpo pero sí su sombra.
+        void Proyectar()
+        {
+            proyecta = SombrasVivas && !enElMenu;
+            var modo = !proyecta ? ShadowCastingMode.Off : visible ? ShadowCastingMode.On : ShadowCastingMode.ShadowsOnly;
+            void Poner(Renderer pieza) => (pieza.enabled, pieza.shadowCastingMode) = (visible || proyecta, modo);
+            Poner(piel);
+            if (piezas != null)
+                Poner(piezas);
+            foreach (var adorno in adornos)
+                Poner(adorno);
+            if (caido)
+                return;
+            soporte.gameObject.SetActive(visible || proyecta);
+            arma.Proyectar(modo);
         }
 
         /// <summary>Para el menú: de pie, con el arma baja y mirando a quien lo mira. Ni sombra en el suelo ni pasos.</summary>
@@ -288,12 +311,14 @@ namespace LightWars.Mapas
             soporte = new GameObject("Arma").transform;
             soporte.SetParent(transform, false);
             PonerArma();
+            Proyectar();
             mancha = new GameObject("Sombra", typeof(MeshFilter), typeof(MeshRenderer)).transform;
             mancha.GetComponent<MeshFilter>().sharedMesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
             mancha.GetComponent<Renderer>().sharedMaterial = sombraRedonda != null ? sombraRedonda
                 : sombraRedonda = new Material(Resources.Load<Shader>("Mapas/MapaSombra"));
             mancha.SetParent(transform, false);
             mancha.localScale = Vector3.one * 1.15f;
+            (pintorDeMancha, manchado) = (mancha.GetComponent<Renderer>(), new MaterialPropertyBlock());
             pasos = new Pasos(gameObject, propio);
             // Que dos personajes quietos no respiren a la vez.
             fase = Random.Range(0f, 10f);
@@ -330,6 +355,7 @@ namespace LightWars.Mapas
                 Destroy(pieza.gameObject);
             }
             PonerArma();
+            Proyectar();
             (ultimoCambio, inicioRecarga, ultimoDisparo) = (Time.time, float.MinValue, float.MinValue);
         }
 
@@ -344,7 +370,7 @@ namespace LightWars.Mapas
                 if (granada == null && value)
                 {
                     granada = Granada.Modelo(transform);
-                    granada.SetActive(piel.enabled);
+                    granada.SetActive(visible);
                 }
                 else if (!value)
                 {
@@ -458,7 +484,13 @@ namespace LightWars.Mapas
                 proximaSombra = Time.time + 0.2f;
                 if (Vista != null)
                     VerDeLejos((Vista.transform.position - transform.position).magnitude * Vista.fieldOfView / 60f > (lejano ? Lejos - MargenDeLejos : Lejos));
-                sombra = Physics.Raycast(transform.position + Vector3.up * 1.2f, Shader.GetGlobalVector("_MapaSol"), 40f, Capas.Mapa) ? 1f : 0f;
+                sombra = Physics.Raycast(transform.position + Vector3.up * 1.2f, Shader.GetGlobalVector("_MapaSol"), 60f, Capas.Mapa) ? 1f : 0f;
+                if (proyecta != SombrasVivas)
+                    Proyectar();
+                // Al sol y de cerca ya lleva su sombra de verdad: de la redonda solo hace falta un poco, donde pisa.
+                var lejos = Vista == null ? 1f : Mathf.InverseLerp(AlcanceDeSombras * 0.7f, AlcanceDeSombras * 0.95f, (Vista.transform.position - transform.position).magnitude);
+                manchado.SetFloat(Fuerza, proyecta ? Mathf.Lerp(0.3f, 0.62f, Mathf.Max(sombraVista, lejos)) : 0.62f);
+                pintorDeMancha.SetPropertyBlock(manchado);
             }
             sombraVista = Mathf.MoveTowards(sombraVista, sombra, Time.deltaTime * 4f);
             foreach (var material in materiales)

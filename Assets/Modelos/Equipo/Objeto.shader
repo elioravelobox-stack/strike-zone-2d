@@ -59,6 +59,7 @@ Shader "LightWars/Objeto"
                 half3 luz = _MapaColorSol.rgb * (saturate(dot(n, l)) * lerp(0.4, 1.0, libre)) + cielo;
                 half3 r = reflect(-v, n);
                 half3 espejo = lerp(_MapaSuelo.rgb * 0.6, _MapaCielo.rgb * 1.8, smoothstep(-0.25, 0.6, r.y));
+                espejo = lerp(espejo, CieloReflejado(r, 1.0 - brillo) * 1.8, 0.55 * smoothstep(-0.05, 0.3, r.y));
                 half destello = pow(saturate(dot(r, l)), exp2(3.0 + brillo * 6.0)) * (0.2 + brillo * brillo * 3.0);
                 half roce = pow(1.0 - saturate(dot(n, v)), 4.0);
                 half3 total = color * luz * (1.0 - 0.72 * metal);

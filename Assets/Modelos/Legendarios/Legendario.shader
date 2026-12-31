@@ -19,6 +19,15 @@ Shader "LightWars/Legendario"
     SubShader
     {
         Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Opaque" "Queue" = "Geometry-10" }
+
+        HLSLINCLUDE
+        #include "../Mapas/Mapa.hlsl"
+        CBUFFER_START(UnityPerMaterial)
+        half4 _Jugador, _Borde, _Escuadra, _Tono, _Luz;
+        half _Tenido, _Sombra, _Aparece, _LuzPropia;
+        CBUFFER_END
+        ENDHLSL
+
         Pass
         {
             Cull Off
@@ -26,14 +35,10 @@ Shader "LightWars/Legendario"
             HLSLPROGRAM
             #pragma vertex Vertice
             #pragma fragment Punto
-            #include "../Mapas/Mapa.hlsl"
+            #pragma multi_compile_fragment _ MAPA_SOMBRAS
 
             TEXTURE2D(_Colores); SAMPLER(sampler_Colores);
             TEXTURE2D(_Relieve); SAMPLER(sampler_Relieve);
-            CBUFFER_START(UnityPerMaterial)
-            half4 _Jugador, _Borde, _Escuadra, _Tono, _Luz;
-            half _Tenido, _Sombra, _Aparece, _LuzPropia;
-            CBUFFER_END
 
             struct Entrada
             {
@@ -56,6 +61,7 @@ Shader "LightWars/Legendario"
                 half3 mirada : TEXCOORD4;
                 half4 bruma : TEXCOORD5;
                 float4 quieto : TEXCOORD6;
+                float3 mundo : TEXCOORD7;
             };
 
             Salida Vertice(Entrada e)
@@ -73,6 +79,7 @@ Shader "LightWars/Legendario"
                 s.mirada = (half3)normalize(_WorldSpaceCameraPos - mundo);
                 s.dibujo = e.dibujo;
                 s.bruma = Bruma(mundo);
+                s.mundo = mundo;
                 return s;
             }
 
@@ -93,7 +100,7 @@ Shader "LightWars/Legendario"
                 color = lerp(color, _Tono.rgb * (gris * 2.0), _Tono.a);
 
                 half3 l = (half3)_MapaSol.xyz;
-                half3 sol = _MapaColorSol.rgb * lerp(1.0, 0.1, _Sombra);
+                half3 sol = _MapaColorSol.rgb * (lerp(1.0, 0.1, _Sombra) * lerp(0.1, 1.0, SombraEnCuerpo(s.mundo)));
                 // Lo hundido del relieve también recibe menos cielo.
                 half hundido = saturate(dot(n, lisa) * 1.6 - 0.6);
                 half3 cielo = lerp(_MapaSuelo.rgb, _MapaCielo.rgb, n.y * 0.5 + 0.5) * ((0.55 + 0.45 * hundido) * (half)s.quieto.x);
@@ -110,7 +117,8 @@ Shader "LightWars/Legendario"
                 half3 espejo = lerp(_MapaSuelo.rgb * 0.7, _MapaCielo.rgb * 1.5, smoothstep(-0.25, 0.6, r.y));
                 // Una franja de horizonte y otra a los lados: el metal liso necesita algo que reflejar.
                 half franja = smoothstep(0.1, 0.25, r.y) * (1.0 - smoothstep(0.4, 0.7, r.y)) + 0.5 * smoothstep(0.8, 0.95, abs(r.x));
-                espejo *= (1.0 + franja * 1.2 * metal) * (0.25 + 0.75 * (half)s.quieto.x);
+                espejo = lerp(espejo, CieloReflejado(r, 1.0 - brillo) * 1.5, 0.55 * smoothstep(-0.05, 0.3, r.y));
+                espejo *= (1.0 + franja * 0.7 * metal) * (0.25 + 0.75 * (half)s.quieto.x);
                 half3 tinte = lerp(half3(1, 1, 1), saturate(color * 2.1 + 0.02), metal);
 
                 half3 total = color * luz * (1.0 - 0.45 * metal);
@@ -133,6 +141,30 @@ Shader "LightWars/Legendario"
                 total += _Aparece * (0.25 + 0.75 * roce) * (0.55 + 0.45 * sin(_Time.y * 14.0)) * half3(0.5, 0.75, 1.0);
                 return half4(lerp(total, s.bruma.rgb, s.bruma.a), 1);
             }
+            ENDHLSL
+        }
+
+        // Lo que tapa el sol, para la sombra en vivo de los gráficos altos.
+        Pass
+        {
+            Name "Sombra"
+            Tags { "LightMode" = "ShadowCaster" }
+            ColorMask 0
+            Cull Off
+
+            HLSLPROGRAM
+            #pragma vertex VerticeSombra
+            #pragma fragment PuntoSombra
+
+            float4 VerticeSombra(float4 posicion : POSITION, float3 normal : NORMAL, float4 quieto : TEXCOORD1) : SV_POSITION
+            {
+                float3 mundo = TransformObjectToWorld(posicion.xyz);
+                float fase = _Time.y * 2.3 + quieto.y;
+                mundo += max(-quieto.w, 0.0) * float3(sin(fase * 0.7), 0.25 * sin(fase * 1.9), cos(fase));
+                return LoQueTapa(mundo, TransformObjectToWorldNormal(normal));
+            }
+
+            half4 PuntoSombra() : SV_Target { return 0; }
             ENDHLSL
         }
     }

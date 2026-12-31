@@ -72,6 +72,20 @@ namespace LightWars.Combate
             }
         }
 
+        /// <summary>Si echa sombra y si, además, se ve. El fogonazo y las luces del camuflaje, nunca.</summary>
+        public void Proyectar(UnityEngine.Rendering.ShadowCastingMode modo)
+        {
+            foreach (var pieza in fogonazo.parent.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (pieza.transform.IsChildOf(fogonazo))
+                    pieza.enabled = modo != UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+                else if (relieve != null && pieza.transform.IsChildOf(relieve.transform) || pieza.TryGetComponent<Aura>(out _))
+                    pieza.enabled = modo != UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+                else
+                    pieza.shadowCastingMode = modo;
+            }
+        }
+
         /// <summary>El centro del cristal por el que se apunta, medido desde el arma.</summary>
         public Vector3 Visor => visor.localPosition;
 

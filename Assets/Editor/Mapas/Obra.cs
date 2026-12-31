@@ -37,6 +37,8 @@ namespace LightWars.EditorTools
             /// <summary>Sustituye al musgo: cuánto se ve la segunda textura en cada punto.</summary>
             public Func<Vector3, float> capa;
             public Func<Vector3, Vector3> relieve;
+            /// <summary>Hacia dónde mira cada punto, si la superficie tiene cuestas.</summary>
+            public Func<Vector3, Vector3> cuesta;
             public RectInt sitio;
 
             public Vector3 Punto(float s, float t)
@@ -45,7 +47,7 @@ namespace LightWars.EditorTools
                 return relieve == null ? p : relieve(p);
             }
 
-            public Vector3 Normal(float s, float t) => Vector3.Lerp(Vector3.Lerp(normales[0], normales[1], s),
+            public Vector3 Normal(float s, float t) => cuesta != null ? cuesta(Punto(s, t)) : Vector3.Lerp(Vector3.Lerp(normales[0], normales[1], s),
                 Vector3.Lerp(normales[3], normales[2], s), t).normalized;
         }
 
@@ -87,6 +89,18 @@ namespace LightWars.EditorTools
         public float limite = 100f;
         /// <summary>Si el color de cada pieza tiñe también la segunda textura. El óxido es del mismo color en cualquier chapa.</summary>
         public bool tinteEncima = true;
+        /// <summary>Cuánto más se agarra la segunda textura a lo que mira hacia arriba, como la nieve.</summary>
+        public float porArriba;
+        /// <summary>De dónde salen los dibujos de las hojas.</summary>
+        public string imagenDeHojas = "hojas.png";
+        /// <summary>Hasta dónde se mira si algo tapa la luz.</summary>
+        public float lejos = 60f;
+        /// <summary>El suelo sube y baja: el plano pequeño lo tiene en cuenta.</summary>
+        public bool conCuestas;
+        /// <summary>Cuánto destella cada material al sol, como la nieve.</summary>
+        public Func<string, float> destello = _ => 0f;
+        /// <summary>Cuánto pierde de su color cada material, de 0 a 1.</summary>
+        public Func<string, float> gris = _ => 0f;
         /// <summary>Cuánto se marca el relieve de cada material, cuánto brilla y cuántos charcos lleva.</summary>
         public Func<string, (float hondo, float brillo, float mojado)> acabado = _ => (1f, 0.3f, 0f);
         public AireDelMapa aire;
@@ -110,7 +124,7 @@ namespace LightWars.EditorTools
         {
             ["muro"] = 2.6f, ["arenisca"] = 2.2f, ["losa"] = 3.2f, ["roca"] = 2.2f, ["suelo"] = 3f, ["corteza"] = 1.6f,
             ["asfalto"] = 4f, ["hormigon"] = 3f, ["chapa"] = 3f, ["ladrillo"] = 1.8f, ["pintura"] = 2.5f, ["tablas"] = 1.3f,
-            ["arena"] = 3.4f, ["adobe"] = 2.6f, ["cal"] = 2.6f
+            ["arena"] = 3.4f, ["adobe"] = 2.6f, ["cal"] = 2.6f, ["nieve"] = 5.2f, ["hielo"] = 9f
         };
 
         /// <summary>Superficie plana. Se da lo que mide a lo ancho y a lo alto vista de frente.</summary>
@@ -135,6 +149,41 @@ namespace LightWars.EditorTools
                 capa = capa, relieve = relieve,
                 uv = esquinas.Select(e => new Vector2(Vector3.Dot(e, ejeU), Vector3.Dot(e, ejeV)) * escala + (corrida ?? Vector2.zero)).ToArray()
             });
+        }
+
+        /// <summary>Suelo con cuestas, en piezas cuadradas. Lo que se ve y con lo que se choca es la misma malla.</summary>
+        /// <param name="lado">Metros de una punta a la otra.</param>
+        /// <param name="paso">Metros entre un punto y el siguiente.</param>
+        public void Terreno(string material, float lado, int piezas, float paso, Func<float, float, float> altura, Func<Vector3, float> capa, Color tono)
+        {
+            Vector3 En(Vector3 p) => new(p.x, altura(p.x, p.z), p.z);
+            Vector3 Mira(Vector3 p)
+            {
+                const float e = 0.12f;
+                return new Vector3(altura(p.x - e, p.z) - altura(p.x + e, p.z), 2f * e, altura(p.x, p.z - e) - altura(p.x, p.z + e)).normalized;
+            }
+            var ancho = lado / piezas;
+            var cuadros = Mathf.Max(1, Mathf.RoundToInt(ancho / paso));
+            for (var j = 0; j < piezas; j++)
+            for (var i = 0; i < piezas; i++)
+            {
+                var centro = new Vector3((i + 0.5f) * ancho - lado / 2f, 0f, (j + 0.5f) * ancho - lado / 2f);
+                Lamina(material, centro, Vector3.right * ancho, Vector3.forward * ancho, tono, nu: cuadros, nv: cuadros, capa: capa, relieve: En);
+                caras[^1].cuesta = Mira;
+                var (puntos, triangulos) = (new List<Vector3>(), new List<int>());
+                for (var b = 0; b <= cuadros; b++)
+                for (var a = 0; a <= cuadros; a++)
+                {
+                    puntos.Add(caras[^1].Punto(a / (float)cuadros, b / (float)cuadros));
+                    if (a == cuadros || b == cuadros)
+                        continue;
+                    var k = b * (cuadros + 1) + a;
+                    triangulos.AddRange(new[] { k, k + cuadros + 1, k + cuadros + 2, k, k + cuadros + 2, k + 1 });
+                }
+                var malla = new Mesh { name = $"suelo{j * piezas + i}", vertices = puntos.ToArray(), triangles = triangulos.ToArray() };
+                malla.hideFlags = HideFlags.DontUnloadUnusedAsset;
+                choquesDeMalla.Add((malla, Vector3.zero, Quaternion.identity, 1f, false));
+            }
         }
 
         static (Vector3 u, Vector3 v) Ejes(Vector3 n)
@@ -341,6 +390,42 @@ namespace LightWars.EditorTools
             }
         }
 
+        /// <summary>Tronco o palo de una punta a otra, más fino al final si hace falta. No frena a nadie por sí solo.</summary>
+        public void Madero(string material, Vector3 a, Vector3 b, float radioA, float radioB, int lados, Color tono, float musgo, string tapas = null)
+        {
+            var eje = (b - a).normalized;
+            var giro = Quaternion.FromToRotation(Vector3.up, eje);
+            var color = tono * Azar(0.88f, 1.08f);
+            color.a = 1f;
+            var (salto, escala, largo) = (new Vector2(Azar(0f, 1f), Azar(0f, 1f)), 1f / MetrosPorTextura[material], Vector3.Distance(a, b));
+            Vector3 Dir(int i) => giro * new Vector3(Mathf.Cos(i * Mathf.PI * 2f / lados), 0f, Mathf.Sin(i * Mathf.PI * 2f / lados));
+            var vuelta = Mathf.PI * (radioA + radioB) * escala / lados;
+            for (var i = 0; i < lados; i++)
+            {
+                var (d, e) = (Dir(i + 1), Dir(i));
+                caras.Add(new Cara
+                {
+                    material = material, esquinas = new[] { a + d * radioA, a + e * radioA, b + e * radioB, b + d * radioB }, normales = new[] { d, e, e, d }, tono = color, musgo = musgo,
+                    uv = new[] { new Vector2((i + 1) * vuelta, 0f), new Vector2(i * vuelta, 0f), new Vector2(i * vuelta, largo * escala), new Vector2((i + 1) * vuelta, largo * escala) }.Select(q => q + salto).ToArray()
+                });
+            }
+            if (tapas == null)
+                return;
+            for (var i = 0; i < lados; i++)
+            {
+                Triangulo(tapas, a, a + Dir(i) * radioA, a + Dir(i + 1) * radioA, -eje, color, musgo);
+                Triangulo(tapas, b, b + Dir(i) * radioB, b + Dir(i + 1) * radioB, eje, color, musgo);
+            }
+        }
+
+        /// <param name="mira">Hacia qué lado se ve.</param>
+        public void Triangulo(string material, Vector3 a, Vector3 b, Vector3 c, Vector3 mira, Color tono, float musgo)
+        {
+            if (Vector3.Dot(Vector3.Cross(c - a, b - a), mira) < 0f)
+                (b, c) = (c, b);
+            Cuadro(material, new[] { a, b, c, c }, Enumerable.Repeat(mira.normalized, 4).ToArray(), tono, musgo);
+        }
+
         /// <summary>Escalera de piedra. Por debajo lleva una rampa lisa, para subir sin tropiezos.</summary>
         /// <param name="pie">Centro del borde de abajo.</param>
         /// <param name="sube">Hacia dónde sube.</param>
@@ -522,7 +607,8 @@ namespace LightWars.EditorTools
         /// <summary>Hoja o ramaje: una tira que se dobla desde la base.</summary>
         /// <param name="sitio">Qué dibujo de la imagen de hojas.</param>
         /// <param name="cae">Grados que se dobla hacia abajo de la base a la punta.</param>
-        public void Hoja(Rect sitio, Vector3 pie, Quaternion giro, float ancho, float alto, int tramos, float cae, Color tono)
+        /// <param name="claro">Cuánta luz llega a cada sitio. Si no se dice, al pie llega menos.</param>
+        public void Hoja(Rect sitio, Vector3 pie, Quaternion giro, float ancho, float alto, int tramos, float cae, Color tono, Func<Vector3, float> claro = null)
         {
             var (puntos, normales, uv, tonos, triangulos) = (new List<Vector3>(), new List<Vector3>(), new List<Vector2>(), new List<Color>(), new List<int>());
             var (p, inclina) = (Vector3.zero, 0f);
@@ -535,8 +621,7 @@ namespace LightWars.EditorTools
                     puntos.Add(pie + giro * (p + Vector3.right * (lado * ancho)));
                     normales.Add(giro * Quaternion.Euler(inclina, 0f, 0f) * Vector3.back);
                     uv.Add(new Vector2(sitio.x + (lado + 0.5f) * sitio.width, sitio.y + v * sitio.height));
-                    // Al pie llega menos luz.
-                    tonos.Add(tono * Mathf.Lerp(0.55f, 1f, Mathf.Clamp01(v * 2f)));
+                    tonos.Add(tono * (claro?.Invoke(puntos[^1]) ?? Mathf.Lerp(0.55f, 1f, Mathf.Clamp01(v * 2f))));
                 }
                 if (i < tramos)
                     triangulos.AddRange(new[] { i * 2, i * 2 + 2, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 1 });

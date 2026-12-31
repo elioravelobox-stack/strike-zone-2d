@@ -42,7 +42,9 @@ Material:
     m_Ints: []
     m_Floats:
     - _Brillo: 0.22
+    - _Destello: 0
     - _EscalaEncima: 1.05
+    - _Gris: 0.34
     - _Hondo: 0.9
     - _Mojado: 0
     - _TinteEncima: 0

@@ -393,6 +393,13 @@ namespace LightWars.EditorTools
         static List<Vector3> Vertices(IEnumerable<MeshRenderer> piezas) => piezas
             .SelectMany(p => p.GetComponent<MeshFilter>().sharedMesh.vertices.Select(p.transform.TransformPoint)).ToList();
 
+        // El cuerpo de quien juega, que no se ve en primera persona, le echaría su sombra encima.
+        internal static void SinSombraEncima(Material material)
+        {
+            material.SetFloat("_ReceiveShadows", 0f);
+            material.EnableKeyword("_RECEIVE_SHADOWS_OFF");
+        }
+
         static Material MaterialArma(string nombre)
         {
             var material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
@@ -409,6 +416,7 @@ namespace LightWars.EditorTools
             // Algunos modelos tienen piezas de una sola cara.
             material.SetFloat("_Cull", (float)CullMode.Off);
             material.doubleSidedGI = true;
+            SinSombraEncima(material);
             return Guardar(material, nombre);
         }
 

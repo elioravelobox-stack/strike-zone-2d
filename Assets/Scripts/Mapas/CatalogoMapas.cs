@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 namespace LightWars.Mapas
 {
-    /// <summary>Un mapa que se puede elegir. La clave debe coincidir con las de 05_mapas.sql.</summary>
+    /// <summary>Un mapa que se puede elegir. La clave va en minúsculas y sin espacios, como pide 11_mapas_nuevos.sql.</summary>
     public sealed class DatosMapa
     {
         public string Clave { get; }
@@ -24,7 +24,8 @@ namespace LightWars.Mapas
         {
             new("templo", "Templo en la selva", "Una pirámide con túnel, casas en ruinas y columnas entre los árboles.", "piedra"),
             new("puerto", "Puerto de noche", "Un muelle entre dos barcos, con contenedores, una grúa y dos almacenes.", "cemento"),
-            new("desierto", "Ciudad del desierto", "Calles de arena con casas a las que se sube, un mercado y un puente entre azoteas.", "arena")
+            new("desierto", "Ciudad del desierto", "Calles de arena con casas a las que se sube, un mercado y un puente entre azoteas.", "arena"),
+            new("nevado", "Valle nevado", "Campo abierto para el francotirador: dos lomas, un lago helado y poco con que cubrirse.", "nieve")
         };
 
         /// <summary>Así se llama en la app la partida con cámara.</summary>
