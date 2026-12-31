@@ -26,6 +26,15 @@ namespace LightWars.Combate
         static readonly Vector3 GiroAlDeslizarse = new(0f, 3f, 24f);
         static readonly Vector3 AlTumbarse = new(-0.045f, 0.03f, 0.03f);
         const float SegundosEnGuardia = 0.7f;
+        // Al sacarla sube desde fuera de la pantalla, y hasta que está arriba no dispara.
+        const float SegundosDeSacar = 0.38f;
+        static readonly Vector3 Guardada = new(0.03f, -0.36f, -0.1f);
+        static readonly Vector3 GiroGuardada = new(34f, -12f, 8f);
+        // La mano que lleva la granada, respecto a la cámara: preparada junto a la cara, al soltarla y al acabar.
+        const float SegundosDeLanzar = 0.5f;
+        static readonly Pose Preparada = new(new Vector3(0.145f, -0.085f, 0.52f), Quaternion.Euler(-28f, -24f, 12f));
+        static readonly Pose AlSoltarla = new(new Vector3(0.05f, 0.03f, 0.74f), Quaternion.Euler(32f, -18f, 0f));
+        static readonly Pose AlAcabar = new(new Vector3(0.02f, -0.45f, 0.55f), Quaternion.Euler(70f, -10f, 0f));
 
         readonly AudioSource[] altavoces = new AudioSource[Altavoces];
         ModeloArma modelo;
@@ -46,8 +55,20 @@ namespace LightWars.Combate
         float zancada;
         float andar;
         float subida;
+        float inicioSacar = float.MinValue;
+        float inicioLanzar = float.MinValue;
+        bool conGranada;
+        float granadaArriba;
+        bool visible = true;
+        // Donde va la mano derecha cuando suelta el arma para tomar una granada.
+        Transform enMano;
+        GameObject granada;
 
         public DatosArma Datos { get; private set; }
+        /// <summary>Null si va con su aspecto original.</summary>
+        public DatosCamuflaje Camuflaje { get; private set; }
+        /// <summary>Ya está arriba y con las dos manos en ella.</summary>
+        public bool Lista => !conGranada && Time.time >= inicioSacar + SegundosDeSacar && Time.time >= inicioLanzar + SegundosDeLanzar;
         public int Balas { get; private set; }
         public bool Recargando { get; private set; }
 
@@ -59,10 +80,70 @@ namespace LightWars.Combate
         {
             set
             {
+                visible = value;
                 foreach (Transform pieza in transform)
                     pieza.gameObject.SetActive(value);
                 brazos.Visible = value;
+                if (granada != null)
+                    granada.SetActive(value);
             }
+        }
+
+        /// <summary>Se deja a la espalda para llevar otra en la mano. Si estaba recargando, tendrá que volver a empezar.</summary>
+        public void Guardar()
+        {
+            Recargando = false;
+            foreach (var altavoz in altavoces)
+                altavoz.Stop();
+            ConGranada = false;
+            brazos.Visible = false;
+            gameObject.SetActive(false);
+        }
+
+        /// <summary>Pasa a las manos.</summary>
+        public void Sacar()
+        {
+            gameObject.SetActive(true);
+            (inicioSacar, inicioLanzar, ultimoDisparo) = (Time.time, float.MinValue, float.MinValue);
+            (enfoque, carrera, aTope, granadaArriba) = (0f, 0f, 0f, 0f);
+            if (Balas <= 0)
+                Recargar();
+            Colocar();
+        }
+
+        /// <summary>Baja el arma y enseña la granada, lista para lanzarla.</summary>
+        public bool ConGranada
+        {
+            set
+            {
+                if (conGranada == value)
+                    return;
+                conGranada = value;
+                if (value)
+                {
+                    inicioLanzar = float.MinValue;
+                    if (enMano == null)
+                    {
+                        enMano = new GameObject("Granada en la mano").transform;
+                        enMano.SetParent(transform.parent, false);
+                    }
+                    // El arma se dibuja pequeña y cerca; la granada, igual.
+                    granada = Mapas.Granada.Modelo(enMano);
+                    granada.SetActive(visible);
+                }
+                else if (granada != null)
+                {
+                    Destroy(granada);
+                    granada = null;
+                }
+            }
+        }
+
+        /// <summary>La granada ya va por el aire: el brazo acaba el gesto y vuelve al arma.</summary>
+        public void Lanzar()
+        {
+            ConGranada = false;
+            inicioLanzar = Time.time;
         }
 
         /// <param name="camuflaje">Null para llevar el arma con su aspecto original.</param>
@@ -79,8 +160,13 @@ namespace LightWars.Combate
         /// <summary>Devuelve true si salió una bala.</summary>
         public bool IntentarDisparar()
         {
-            if (Recargando || Time.time < ultimoDisparo + Datos.SegundosEntreDisparos)
+            if (Recargando || !Lista || Time.time < ultimoDisparo + Datos.SegundosEntreDisparos)
                 return false;
+            if (Balas <= 0)
+            {
+                Recargar();
+                return false;
+            }
 
             ultimoDisparo = Time.time;
             Balas--;
@@ -94,7 +180,7 @@ namespace LightWars.Combate
 
         public void Recargar()
         {
-            if (Recargando || Balas == Datos.Cargador)
+            if (Recargando || conGranada || Balas == Datos.Cargador)
                 return;
             Recargando = true;
             finRecarga = Time.time + Datos.SegundosDeRecarga;
@@ -172,17 +258,40 @@ namespace LightWars.Combate
                 + (GiroALaCarrera + new Vector3(Mathf.Cos(zancada) * 5f, Mathf.Sin(zancada * 0.5f) * 6f, 0f)) * tope + GiroAlDeslizarse * ladea;
             transform.localRotation = Quaternion.Euler(inclina * suelta) * Quaternion.Euler(
                 -4f * retroceso * (1f - 0.75f * cerca) - 14f * ladeo + 4f * tiron, GiroDeReposo * (1f - cerca) - 8f * ladeo, 24f * ladeo);
-            brazos.Agarrar(transform, modelo, disparo, recarga);
+            var (saca, lanza) = (Mathf.Clamp01(1f - (Time.time - inicioSacar) / SegundosDeSacar), (Time.time - inicioLanzar) / SegundosDeLanzar);
+            granadaArriba = Mathf.MoveTowards(granadaArriba, conGranada ? 1f : 0f, Time.deltaTime / (lanza < 1f ? 0.01f : 0.16f));
+            var fuera = Mathf.Max(saca * saca, Mathf.SmoothStep(0f, 1f, conGranada || lanza >= 1f ? granadaArriba : 1f - Mathf.InverseLerp(0.55f, 1f, lanza)));
+            transform.localPosition += Guardada * fuera;
+            transform.localRotation *= Quaternion.Euler(GiroGuardada * fuera);
+            var sinArma = conGranada || lanza < 1f || granadaArriba > 0f;
+            if (sinArma && enMano != null)
+            {
+                var pose = lanza >= 1f ? Entre(AlAcabar, Preparada, granadaArriba)
+                    : lanza < 0.4f ? Entre(Preparada, AlSoltarla, lanza / 0.4f) : Entre(AlSoltarla, AlAcabar, (lanza - 0.4f) / 0.6f);
+                enMano.SetLocalPositionAndRotation(pose.position + mece * 0.6f, pose.rotation);
+            }
+            brazos.Agarrar(transform, modelo, disparo, recarga, sinArma ? enMano : null);
+        }
+
+        static Pose Entre(Pose a, Pose b, float cuanto)
+        {
+            cuanto = Mathf.SmoothStep(0f, 1f, cuanto);
+            return new Pose(Vector3.Lerp(a.position, b.position, cuanto), Quaternion.Slerp(a.rotation, b.rotation, cuanto));
         }
 
         /// <summary>Para que las mangas se oscurezcan al pasar bajo un techo. De 0 a 1.</summary>
         public void PonerSombra(float sombra) => brazos.PonerSombra(sombra);
 
-        void OnDestroy() => brazos?.Quitar();
+        void OnDestroy()
+        {
+            brazos?.Quitar();
+            if (enMano != null)
+                Destroy(enMano.gameObject);
+        }
 
         void Construir(DatosArma datos, DatosCamuflaje camuflaje)
         {
-            Datos = datos;
+            (Datos, Camuflaje) = (datos, camuflaje);
             Balas = datos.Cargador;
             modelo = new ModeloArma(transform, datos.Clave, camuflaje);
 

@@ -67,6 +67,11 @@ namespace LightWars.Partida
         public Task RevanchaAsync() => AplicarAsync(backend.Salas.RevanchaAsync);
         public Task ImpactarAsync(string victimaId, int impactos) =>
             AplicarAsync(() => backend.Salas.ImpactarAsync(victimaId, impactos));
+        public Task ImpactarConAsync(string victimaId, int impactos, bool segunda, float[] lugar, bool suSegunda) =>
+            AplicarAsync(() => backend.Salas.ImpactarConAsync(victimaId, impactos, segunda, lugar, suSegunda));
+        public Task EstallarGranadaAsync(string[] victimas, float[] lugares, string[] conSegunda) =>
+            AplicarAsync(() => backend.Salas.EstallarGranadaAsync(victimas, lugares, conSegunda));
+        public Task RecogerArmaAsync(long suelta) => AplicarAsync(() => backend.Salas.RecogerArmaAsync(suelta));
 
         /// <summary>Sale en el acto, con o sin conexión: al servidor se le avisa por detrás.</summary>
         public Task SalirAsync()

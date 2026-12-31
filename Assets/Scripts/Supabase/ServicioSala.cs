@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace LightWars.Backend
 {
-    /// <summary>Estado completo de una sala. Los nombres coinciden con el JSON de 07_escuadras.sql.</summary>
+    /// <summary>Estado completo de una sala. Los nombres coinciden con el JSON de 10_chalecos_granadas_y_armas.sql.</summary>
     [Serializable]
     public sealed class EstadoSala
     {
@@ -21,6 +21,11 @@ namespace LightWars.Backend
         public string ganador_equipo;
         public JugadorSala[] jugadores;
         public BajaSala[] bajas;
+        /// <summary>Las armas de los eliminados que siguen en el piso. Null si todavía no se ejecutó 10_chalecos_granadas_y_armas.sql.</summary>
+        public ArmaSuelta[] sueltas;
+
+        /// <summary>El servidor ya lleva la cuenta de chalecos, granadas y armas del piso.</summary>
+        public bool ConEquipo => EnMapa && Array.Exists(jugadores, j => !string.IsNullOrEmpty(j.chaleco));
 
         public bool EnMapa => !string.IsNullOrEmpty(mapa);
         public bool PorEscuadras => modo == "escuadras";
@@ -59,9 +64,28 @@ namespace LightWars.Backend
         public int puesto;
         public int bajas;
         public bool revancha;
+        public string chaleco;
+        /// <summary>Lo que aún aguanta el chaleco.</summary>
+        public int blindaje;
+        public int granadas;
+        /// <summary>La que tomó del piso, o vacío.</summary>
+        public string arma2;
+        public string camuflaje2;
 
         public bool Vivo => vida > 0;
         public bool EsCompanero(JugadorSala otro) => !string.IsNullOrEmpty(equipo) && equipo == otro.equipo;
+    }
+
+    /// <summary>El arma que dejó alguien al caer, y dónde.</summary>
+    [Serializable]
+    public sealed class ArmaSuelta
+    {
+        public long id;
+        public string arma;
+        public string camuflaje;
+        public float x;
+        public float y;
+        public float z;
     }
 
     /// <summary>Aviso de eliminación. Sin asesino significa que el jugador abandonó.</summary>
@@ -131,6 +155,20 @@ namespace LightWars.Backend
         public Task<EstadoSala> ImpactarAsync(string victimaId, int impactos) =>
             PedirAsync("impactar", JsonUtility.ToJson(new ImpactoJson { victima = victimaId, impactos = impactos }));
 
+        /// <param name="segunda">Con el arma que tomó del piso.</param>
+        /// <param name="lugar">Dónde está la víctima: si cae, ahí queda su arma.</param>
+        /// <param name="suSegunda">La víctima llevaba en la mano la que tomó del piso.</param>
+        public Task<EstadoSala> ImpactarConAsync(string victimaId, int impactos, bool segunda, float[] lugar, bool suSegunda) =>
+            PedirAsync("impactar_con", JsonUtility.ToJson(new ImpactoConJson { victima = victimaId, impactos = impactos, segunda = segunda, lugar = lugar, su_segunda = suSegunda }));
+
+        /// <summary>Gasta una granada, le dé a alguien o no.</summary>
+        /// <param name="lugares">Tres números por víctima.</param>
+        /// <param name="conSegunda">Las víctimas que llevaban en la mano el arma que tomaron del piso.</param>
+        public Task<EstadoSala> EstallarGranadaAsync(string[] victimas, float[] lugares, string[] conSegunda) =>
+            PedirAsync("estallar_granada", JsonUtility.ToJson(new GranadaJson { victimas = victimas, lugares = lugares, con_segunda = conSegunda }));
+
+        public Task<EstadoSala> RecogerArmaAsync(long suelta) => PedirAsync("recoger_arma", JsonUtility.ToJson(new SueltaJson { suelta = suelta }));
+
         public Task<EstadoSala> RevanchaAsync() => PedirAsync("pedir_revancha");
 
         /// <summary>Avisa que el jugador sigue ahí y trae el estado al día. Null si no está en una sala.</summary>
@@ -192,6 +230,30 @@ namespace LightWars.Backend
         class AmigoJson
         {
             public string amigo;
+        }
+
+        [Serializable]
+        class ImpactoConJson
+        {
+            public string victima;
+            public int impactos;
+            public bool segunda;
+            public float[] lugar;
+            public bool su_segunda;
+        }
+
+        [Serializable]
+        class GranadaJson
+        {
+            public string[] victimas;
+            public float[] lugares;
+            public string[] con_segunda;
+        }
+
+        [Serializable]
+        class SueltaJson
+        {
+            public long suelta;
         }
 
         [Serializable]

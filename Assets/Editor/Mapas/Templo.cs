@@ -203,8 +203,7 @@ namespace LightWars.EditorTools
 
             // El árbol que abraza la esquina del templo.
             var higuera = Higuera(obra);
-            Obra.DosVeces(g => obra.Poner(higuera, "corteza", g * new Vector3(-7f, alto, 6.1f), g, 1f, 0.02f, false, vertical: true, tono: new Color(1.15f, 1.08f, 0.95f)));
-            Obra.DosVeces(g => obra.Choque(g * new Vector3(-6.9f, alto + 1.5f, 6f), new Vector3(1.3f, 3f, 1.3f), Quaternion.identity));
+            Obra.DosVeces(g => obra.Poner(higuera, "corteza", g * new Vector3(-7f, alto, 6.1f), g, 1f, 0.02f, true, vertical: true, tono: new Color(1.15f, 1.08f, 0.95f), conHuecos: 900));
         }
 
         // Fila de piedras pegadas a un muro que mira hacia la izquierda de quien va de "a" a "b".
@@ -268,7 +267,7 @@ namespace LightWars.EditorTools
             var tumbada = g * Quaternion.Euler(0f, 38f, 0f) * Quaternion.Euler(90f, 0f, 0f);
             for (var k = 0; k < 3; k++)
                 obra.Tambor(P(-10.7f, 12.2f) + Vector3.up * 0.4f + tumbada * Vector3.up * (k * 0.82f), tumbada, 0.41f, 0.76f, 0.08f, true);
-            obra.Choque(P(-10.7f, 12.2f) + Vector3.up * 0.4f + tumbada * Vector3.up * 1.2f, new Vector3(0.74f, 2.4f, 0.74f), tumbada);
+            obra.ChoqueRedondo(P(-10.7f, 12.2f) + Vector3.up * 0.4f + tumbada * Vector3.up * 1.2f, 0.41f, 2.4f, tumbada);
         }
 
         static void Estanque(Obra obra, Quaternion g)
@@ -356,7 +355,7 @@ namespace LightWars.EditorTools
             Vector3 T(float x, float y, float z) => torre + g * new Vector3(x, y, z);
             foreach (var (x, z, a, b) in new[] { (0f, 2.52f, 5.3f, 0.3f), (2.52f, 0f, 0.3f, 5.3f), (0f, -2.52f, 5.3f, 0.3f) })
                 obra.Bloque("roca", T(x, alto - 0.16f, z), new Vector3(a, 0.36f, b), g, 0.05f, 0.14f, choca: false, conBase: true);
-            obra.Escalera("roca", P(21.2f, 28.2f), g * Vector3.right, 2.3f, alto, 4.6f, 0.05f);
+            obra.Escalera("roca", P(21.2f, 28.2f), g * Vector3.right, 2.3f, alto, 4.6f, 0.05f, alAire: true);
             foreach (var (x, z, a, b) in new[] { (0.9f, 2.28f, 2.6f, 0.4f), (-1.7f, 2.28f, 1.1f, 0.4f), (2.28f, 1.1f, 0.4f, 1.8f), (2.28f, -1.5f, 0.4f, 1.4f), (0.4f, -2.28f, 2f, 0.4f), (-1.9f, -2.28f, 0.9f, 0.4f) })
                 obra.Bloque("arenisca", T(x, alto + 0.42f, z), new Vector3(a, 0.84f, b), g, 0.05f, 0.1f);
             foreach (var (x, z, h) in new[] { (2.05f, 2.05f, 2.5f), (-2.05f, 2.05f, 2.5f), (2.05f, -2.05f, 1.5f), (-2.05f, -2.05f, 2.5f) })
@@ -402,7 +401,7 @@ namespace LightWars.EditorTools
             var tumbada = g * Quaternion.Euler(0f, 72f, 0f) * Quaternion.Euler(90f, 0f, 0f);
             for (var k = 0; k < 4; k++)
                 obra.Tambor(P(-16.4f, 25.6f) + Vector3.up * 0.42f + tumbada * Vector3.up * (k * 0.84f), tumbada, 0.43f, 0.78f, 0.08f, true);
-            obra.Choque(P(-16.4f, 25.6f) + Vector3.up * 0.42f + tumbada * Vector3.up * 1.6f, new Vector3(0.78f, 3.3f, 0.78f), tumbada);
+            obra.ChoqueRedondo(P(-16.4f, 25.6f) + Vector3.up * 0.42f + tumbada * Vector3.up * 1.6f, 0.43f, 3.3f, tumbada);
 
             // Acueducto roto a lo largo del costado.
             var pilas = new[] { 3.4f, 7.9f, 12.4f, 16.9f, 21.4f };
@@ -587,14 +586,15 @@ namespace LightWars.EditorTools
             Obra.DosVeces(g =>
             {
                 var lugar = g * new Vector3(-16.2f, 0f, 3.6f);
-                obra.Poner(ceiba, "corteza", lugar, g, 1f, 0.03f, false, vertical: true, tono: new Color(1.1f, 1.05f, 0.95f));
-                obra.ChoqueDeTronco(lugar + Vector3.up * 2f, 1f, 6f);
+                obra.Poner(ceiba, "corteza", lugar, g, 1f, 0.03f, true, vertical: true, tono: new Color(1.1f, 1.05f, 0.95f), conHuecos: 900);
+                // El tronco solo, para que las plantas no nazcan dentro.
+                obra.ChoqueDeTronco(lugar + Vector3.up * 2f, 0.5f, 5f, 1f);
                 Copa(obra, lugar + new Vector3(0.3f, 9.9f, 0.2f), 5.6f, 24);
                 Copa(obra, g * new Vector3(-6.7f, 9.6f, 5.6f), 3.9f, 18);
                 // Otra al borde del acueducto, que da sombra al costado.
                 var fuera = g * new Vector3(29.6f, 0f, -22.6f);
-                obra.Poner(ceiba, "corteza", fuera, g * Quaternion.Euler(0f, 130f, 0f), 0.9f, 0.03f, false, vertical: true, tono: new Color(1.1f, 1.05f, 0.95f));
-                obra.ChoqueDeTronco(fuera + Vector3.up * 2f, 0.9f, 6f);
+                obra.Poner(ceiba, "corteza", fuera, g * Quaternion.Euler(0f, 130f, 0f), 0.9f, 0.03f, true, vertical: true, tono: new Color(1.1f, 1.05f, 0.95f), conHuecos: 900);
+                obra.ChoqueDeTronco(fuera + Vector3.up * 2f, 0.45f, 5f, 0.9f);
                 Copa(obra, fuera + new Vector3(-0.2f, 9f, 0.3f), 5f, 20);
             });
 

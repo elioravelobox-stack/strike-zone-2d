@@ -12,3 +12,6 @@ Recargas:
   https://opengameart.org/content/shotgun-reload-sound-effects
 
 Pasos (paso_*.wav): hechos desde cero, sin grabaciones, con Herramientas/pasos.js.
+
+Granada, explosión y manejo de las armas (granada_*.wav, explosion.wav, arma_*.wav): hechos desde cero, sin grabaciones, con
+Herramientas/sonidos_equipo.js.

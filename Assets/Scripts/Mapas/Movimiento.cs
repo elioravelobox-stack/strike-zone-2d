@@ -8,7 +8,7 @@ namespace LightWars.Mapas
     {
         public const int Bytes = 16;
         /// <summary>Dos escuadras de cinco.</summary>
-        const int Puestos = 10;
+        public const int Puestos = 10;
 
         // Centímetros en 16 bits: hasta 327 metros del centro del mapa.
         const float PorMetro = 100f;
@@ -23,6 +23,8 @@ namespace LightWars.Mapas
         /// <summary>Con el ojo en la mira.</summary>
         public bool apuntando;
         public bool corriendo;
+        /// <summary>Lleva en la mano el arma que tomó del piso.</summary>
+        public bool segunda;
         public Vector3 posicion;
         /// <summary>Hacia dónde mira, en grados: girar a los lados y levantar la vista.</summary>
         public float giro;
@@ -37,7 +39,7 @@ namespace LightWars.Mapas
         {
             destino[0] = puesto;
             destino[1] = (byte)((recargando ? 1 : 0) | (postura != Postura.DePie ? 2 : 0) | (enElAire ? 4 : 0) | (apuntando ? 8 : 0)
-                | (corriendo ? 16 : 0) | (postura == Postura.Deslizandose ? 32 : 0) | (postura == Postura.Tumbado ? 64 : 0));
+                | (corriendo ? 16 : 0) | (postura == Postura.Deslizandose ? 32 : 0) | (postura == Postura.Tumbado ? 64 : 0) | (segunda ? 128 : 0));
             Poner(destino, 2, Entero(posicion.x * PorMetro));
             Poner(destino, 4, Entero(posicion.y * PorMetro));
             Poner(destino, 6, Entero(posicion.z * PorMetro));
@@ -63,6 +65,7 @@ namespace LightWars.Mapas
                 enElAire = (origen[1] & 4) != 0,
                 apuntando = (origen[1] & 8) != 0,
                 corriendo = (origen[1] & 16) != 0,
+                segunda = (origen[1] & 128) != 0,
                 posicion = new Vector3(Corto(origen, 2), Corto(origen, 4), Corto(origen, 6)) / PorMetro,
                 giro = Corto(origen, 8) / PorGrado,
                 altura = Corto(origen, 10) / PorGrado,

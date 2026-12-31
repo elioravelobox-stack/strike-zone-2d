@@ -72,6 +72,9 @@ namespace LightWars.UI
             // Uno encima del otro, a la izquierda de los demás.
             new("saltar", "SALTAR", "saltar", true, true, true, false, 690f, 280f, 135f),
             new("agachar", "AGACHAR", "agacharse", true, true, true, false, 690f, 120f, 135f),
+            new("granada", "GRANADA", "granada", true, true, true, false, 690f, 445f, 140f),
+            // Más ancho que alto: ver TarjetaArmas.
+            new("cambiar", "ARMAS", "cambiar", false, true, true, false, 200f, 590f, TarjetaArmas.Ancho),
             new("palanca", "CAMINAR", null, false, false, false, false, 290f, 270f, 300f),
             new("mapa", "MAPA", null, false, true, false, true, 365f, 195f, 330f),
             // Solo salen en las partidas con más gente.

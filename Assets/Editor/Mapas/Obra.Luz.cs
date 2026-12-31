@@ -549,7 +549,7 @@ namespace LightWars.EditorTools
                     caja.transform.SetLocalPositionAndRotation(centro, giro);
                 }
             }
-            foreach (var (centro, radio, alto) in troncos)
+            foreach (var (centro, radio, alto, _) in troncos)
             {
                 var tronco = solido.gameObject.AddComponent<CapsuleCollider>();
                 (tronco.center, tronco.radius, tronco.height) = (centro, radio, alto);
@@ -558,22 +558,24 @@ namespace LightWars.EditorTools
             {
                 var tope = new GameObject("Limites") { layer = Capas.NumeroLimite };
                 tope.transform.SetParent(raiz.transform, false);
-                foreach (var (centro, medida) in limites)
+                foreach (var (centro, medida, giro) in limites)
                 {
-                    var caja = tope.AddComponent<BoxCollider>();
-                    (caja.center, caja.size) = (centro, medida);
+                    var caja = new GameObject("Tope") { layer = Capas.NumeroLimite }.AddComponent<BoxCollider>();
+                    caja.size = medida;
+                    caja.transform.SetParent(tope.transform, false);
+                    caja.transform.SetLocalPositionAndRotation(centro, giro);
                 }
             }
             foreach (var malla in choquesDeMalla.Select(c => c.malla).Distinct())
                 Archivar(malla);
-            foreach (var (malla, lugar, giro, tamano) in choquesDeMalla)
+            foreach (var (malla, lugar, giro, tamano, redonda) in choquesDeMalla)
             {
                 var pieza = new GameObject("Forma", typeof(MeshCollider));
                 pieza.transform.SetParent(solido, false);
                 pieza.transform.SetLocalPositionAndRotation(lugar, giro);
                 pieza.transform.localScale = Vector3.one * tamano;
                 var choque = pieza.GetComponent<MeshCollider>();
-                choque.convex = true;
+                choque.convex = redonda;
                 choque.sharedMesh = malla;
             }
 

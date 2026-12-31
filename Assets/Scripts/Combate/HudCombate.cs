@@ -28,6 +28,12 @@ namespace LightWars.Combate
         readonly List<BotonMantener> gatillos = new();
         readonly List<BotonMantener> agacharse = new();
         readonly List<Image> apuntar = new();
+        readonly List<BotonMantener> granadas = new();
+        TarjetaArmas tarjeta;
+        GameObject tomar;
+        Image peligro;
+        Text textoTomar;
+        BotonMantener botonTomar;
         Image resplandor;
         GameObject telescopio;
         readonly List<Image> hilos = new();
@@ -40,6 +46,7 @@ namespace LightWars.Combate
         public Action AlRecargar { get; set; }
         public bool Disparando => gatillos.Exists(g => g.Pulsado);
         public bool Agachando => agacharse.Exists(b => b.Pulsado);
+        public bool TomandoGranada => granadas.Exists(b => b.Pulsado);
 
         public void MarcarImpacto() => finMarca = Time.time + SegundosDeMarca;
 
@@ -71,8 +78,102 @@ namespace LightWars.Combate
         /// <summary>Arrastrar el pulgar sin soltar el gatillo. Recibe píxeles.</summary>
         public void AlArrastrarGatillo(Action<Vector2> accion)
         {
+            // También con el pulgar en la granada, para apuntarla antes de soltar.
+            foreach (var boton in System.Linq.Enumerable.Concat(gatillos, granadas))
+                boton.gameObject.AddComponent<Mapas.ZonaTactil>().AlArrastrar = (_, movido) => accion(movido);
+        }
+
+        /// <summary>El botón de las granadas. Va antes de los mandos, para que también se pueda apuntar con ese pulgar.</summary>
+        public void PonerGranadas()
+        {
+            granadas.AddRange(Botones("granada"));
+            foreach (var boton in granadas)
+            {
+                var cuenta = Rectangulo("Cuenta", Vector2.one, Vector2.zero, Vector2.one * 54f, new Color(0.03f, 0.04f, 0.05f, 0.85f));
+                cuenta.sprite = Imagenes.Buscar("Iconos/circulo");
+                cuenta.rectTransform.SetParent(boton.transform, false);
+                cuenta.rectTransform.anchoredPosition = Vector2.one * -14f;
+                Texto(cuenta, "", 34);
+                boton.gameObject.AddComponent<CanvasGroup>();
+            }
+        }
+
+        /// <summary>La tarjeta para cambiar de arma.</summary>
+        public void PonerBotonesDeEquipo(Action cambiar)
+        {
+            var sitio = Mandos.Uno("cambiar");
+            if (sitio != null)
+                tarjeta = TarjetaArmas.Crear(zona, sitio, cambiar);
+        }
+
+        /// <summary>Cuántas granadas quedan, y si lleva una en la mano.</summary>
+        public void MostrarGranadas(int cuantas, bool enLaMano)
+        {
+            foreach (var boton in granadas)
+            {
+                boton.transform.Find("Cuenta").GetComponentInChildren<Text>().text = cuantas.ToString();
+                boton.GetComponent<Image>().color = enLaMano ? Encendido : BotonRedondo.Relleno;
+                boton.GetComponent<CanvasGroup>().alpha = cuantas > 0 ? 1f : 0.4f;
+            }
+            // El gatillo enseña lo que va a salir.
             foreach (var gatillo in gatillos)
-                gatillo.gameObject.AddComponent<Mapas.ZonaTactil>().AlArrastrar = (_, movido) => accion(movido);
+                gatillo.transform.Find("Icono").GetComponent<Image>().sprite = Imagenes.Buscar(enLaMano ? "Iconos/granada" : "Iconos/bala");
+        }
+
+        /// <summary>En una sala que todavía no lleva la cuenta de las granadas ni de las armas del piso.</summary>
+        public void SinEquipo()
+        {
+            foreach (var boton in granadas)
+                boton.gameObject.SetActive(false);
+            if (tarjeta != null)
+                tarjeta.gameObject.SetActive(false);
+        }
+
+        /// <summary>Hay una granada de un rival a punto de estallar muy cerca.</summary>
+        public void MostrarPeligro(bool cerca)
+        {
+            if (peligro == null)
+            {
+                if (!cerca)
+                    return;
+                peligro = Rectangulo("Peligro", new Vector2(0.5f, 0.5f), new Vector2(0f, 190f), Vector2.one * 104f, Color.red);
+                peligro.sprite = Imagenes.Buscar("Iconos/granada");
+                var borde = peligro.gameObject.AddComponent<Outline>();
+                (borde.effectColor, borde.effectDistance) = (new Color(0f, 0f, 0f, 0.8f), new Vector2(3f, -3f));
+            }
+            peligro.enabled = cerca;
+            peligro.color = new Color(1f, 0.24f, 0.14f, 0.55f + 0.45f * Mathf.PingPong(Time.time * 5f, 1f));
+        }
+
+        /// <param name="otra">La que no lleva en la mano, o null si solo tiene una.</param>
+        public void MostrarArmas(DatosArma enMano, DatosArma otra, int balasDeOtra)
+        {
+            nombreArma.text = enMano.Nombre;
+            if (tarjeta != null)
+                tarjeta.Mostrar(enMano, otra, balasDeOtra);
+        }
+
+        /// <summary>Botón para tomar un arma del piso a cambio de la que tomó antes. Null para quitarlo.</summary>
+        public void OfrecerArma(string nombre, Action alTomar)
+        {
+            if (nombre == null)
+            {
+                if (tomar != null)
+                    tomar.SetActive(false);
+                return;
+            }
+            if (tomar == null)
+            {
+                var fondo = Rectangulo("Tomar", new Vector2(0.5f, 0f), new Vector2(0f, 235f), new Vector2(520f, 92f), new Color(1f, 0.62f, 0.1f, 0.82f));
+                Imagenes.DarForma(fondo);
+                fondo.raycastTarget = true;
+                tomar = fondo.gameObject;
+                textoTomar = Texto(fondo, "", 38);
+                botonTomar = tomar.AddComponent<BotonMantener>();
+            }
+            tomar.SetActive(true);
+            textoTomar.text = "Tomar " + nombre;
+            botonTomar.AlPulsar = alTomar;
         }
 
         /// <summary>Los botones que solo hacen falta en los mapas.</summary>

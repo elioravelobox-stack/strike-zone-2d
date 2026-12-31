@@ -18,12 +18,15 @@ namespace LightWars.Partida
         const float SegundosDeCaida = 2.5f;
 
         static readonly Color Oscuro = new(0.03f, 0.04f, 0.05f, 0.38f);
+        static readonly Color AzulChaleco = new(0.36f, 0.68f, 1f);
 
         readonly List<(RectTransform rect, float hasta)> avisos = new();
         ConstructorUI ui;
         RectTransform zona;
         Image golpe;
         Image barraVida;
+        Image barraChaleco;
+        GameObject marcoChaleco;
         Text textoVida;
         Text textoVivos;
         Text textoHablan;
@@ -36,6 +39,7 @@ namespace LightWars.Partida
         string problema = "";
         long ultimaBaja;
         int vidaAnterior = 100;
+        int blindajeAnterior;
         int vidasAnteriores;
         int caidasVistas;
         float finCartel;
@@ -73,7 +77,7 @@ namespace LightWars.Partida
         {
             foreach (var corazon in corazones)
                 corazon.gameObject.SetActive(false);
-            cartel.text = "Todos contra todos\nPalanca hasta arriba: correr\nCorriendo y AGACHAR: deslizarse\nMantener AGACHAR: tumbarse";
+            cartel.text = "Todos contra todos\nPalanca hasta arriba: correr  ·  Corriendo y AGACHAR: deslizarse\nMantener AGACHAR: tumbarse  ·  GRANADA y DISPARAR: lanzarla";
             finCartel = Time.time + 9f;
         }
 
@@ -83,6 +87,18 @@ namespace LightWars.Partida
             textoVivos.text = $"Caídas: {caidas}";
             PintarVida(vida, caidas > caidasVistas);
             caidasVistas = caidas;
+        }
+
+        /// <summary>Lo que aún aguanta el chaleco, en azul bajo la vida. Con 0 de máximo no sale.</summary>
+        public void MostrarBlindaje(int queda, int maximo)
+        {
+            if (marcoChaleco == null)
+                return;
+            if (queda < blindajeAnterior)
+                finGolpe = Time.time + SegundosDeGolpe;
+            blindajeAnterior = queda;
+            marcoChaleco.SetActive(maximo > 0);
+            barraChaleco.rectTransform.anchorMax = new Vector2(maximo > 0 ? (float)queda / maximo : 0f, 1f);
         }
 
         void PintarVida(int vida, bool cayo)
@@ -120,6 +136,7 @@ namespace LightWars.Partida
             }
 
             PintarVida(yo.vida, yo.vidas < vidasAnteriores);
+            MostrarBlindaje(yo.blindaje, string.IsNullOrEmpty(yo.chaleco) ? 0 : Combate.CatalogoChalecos.Buscar(yo.chaleco).Blindaje);
             vidasAnteriores = yo.vidas;
             for (var i = 0; i < corazones.Length; i++)
                 corazones[i].color = i < yo.vidas ? new Color(1f, 0.25f, 0.22f) : new Color(0f, 0f, 0f, 0.5f);
@@ -242,6 +259,19 @@ namespace LightWars.Partida
             textoVida = Rellenar(marco.transform, "", enMapa ? 30 : 36, TextAnchor.MiddleCenter);
             if (enMapa)
             {
+                // Una raya azul debajo de la vida, con su escudo.
+                var chaleco = Rectangulo("Chaleco", new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(420f, 16f), Oscuro);
+                marcoChaleco = chaleco.gameObject;
+                chaleco.transform.SetParent(marco.transform, true);
+                barraChaleco = new GameObject("Barra", typeof(Image)).GetComponent<Image>();
+                ConstructorUI.Estirar(barraChaleco.gameObject, chaleco.transform);
+                (barraChaleco.color, barraChaleco.raycastTarget) = (AzulChaleco, false);
+                var escudo = new GameObject("Escudo", typeof(Image)).GetComponent<Image>();
+                escudo.rectTransform.SetParent(chaleco.transform, false);
+                (escudo.rectTransform.sizeDelta, escudo.rectTransform.anchoredPosition) = (Vector2.one * 46f, new Vector2(-240f, 10f));
+                (escudo.sprite, escudo.color, escudo.raycastTarget) = (Imagenes.Buscar("Iconos/escudo"), AzulChaleco, false);
+                marcoChaleco.SetActive(false);
+
                 corazones = new Image[Mapas.PartidaMapa.VidasAlEmpezar];
                 for (var i = 0; i < corazones.Length; i++)
                 {
@@ -258,7 +288,7 @@ namespace LightWars.Partida
                 PonerVoz();
 
             cartel = Rellenar(Rectangulo("Cartel", new Vector2(0.5f, 0.5f), new Vector2(0, 120),
-                new Vector2(960, 420), Color.clear).transform, "", 44, TextAnchor.MiddleCenter);
+                new Vector2(1500, 420), Color.clear).transform, "", 44, TextAnchor.MiddleCenter);
             verdugo = Rellenar(Rectangulo("Verdugo", new Vector2(0.5f, 0.5f), new Vector2(0, 400),
                 new Vector2(1000, 110), Color.clear).transform, "", 68, TextAnchor.MiddleCenter);
             verdugo.color = new Color(1f, 0.3f, 0.25f);

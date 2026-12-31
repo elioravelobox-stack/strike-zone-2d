@@ -20,6 +20,11 @@ namespace LightWars.Mapas
         const float HabilidadInicial = 0.5f;
         const float SubePorBaja = 0.05f;
         const float BajaPorCaida = 0.08f;
+        // Más armas tiradas que estas no caben sin que el teléfono se resienta: se va la más vieja.
+        const int SueltasComoMucho = 8;
+        // Entre una granada y la siguiente de cada contrincante, y a qué distancia se anima a lanzarla.
+        const float PausaDeGranadaMinima = 14f, PausaDeGranadaMaxima = 38f;
+        const float CercaParaGranada = 7.5f, LejosParaGranada = 15f;
 
         static readonly string[] Apodos =
         {
@@ -31,6 +36,8 @@ namespace LightWars.Mapas
         {
             public Bot bot;
             public Rival rival;
+            public DatosCamuflaje camuflaje;
+            public float proximaGranada;
         }
 
         readonly List<Contrincante> contrincantes = new();
@@ -43,14 +50,19 @@ namespace LightWars.Mapas
         float habilidad = HabilidadInicial;
         float proximaIdea;
         float proximoMovimiento;
+        ArmasSueltas sueltas;
+        long ultimaSuelta;
 
         public JugadorMapa Jugador => jugador;
         /// <summary>Para las pruebas: con esto se quedan quietos y no disparan.</summary>
         public static bool Pacificos { get; set; }
         public IEnumerable<Bot> Bots => contrincantes.Select(c => c.bot);
         public int Vida => yo.Vida;
+        public int Blindaje => yo.Blindaje;
+        public ArmasSueltas Sueltas => sueltas;
 
-        public async Task AbrirAsync(DatosMapa mapa, DatosPersonaje personaje, DatosArma arma, DatosCamuflaje camuflaje, Color color, System.Func<Task> salir)
+        public async Task AbrirAsync(DatosMapa mapa, DatosPersonaje personaje, DatosArma arma, DatosCamuflaje camuflaje, Color color, System.Func<Task> salir,
+            DatosChaleco chaleco = null)
         {
             jugador = await JugadorMapa.EntrarAsync(mapa, 0, personaje, arma, camuflaje, color);
             hud = HudPartida.Crear(salir, enMapa: true);
@@ -58,6 +70,14 @@ namespace LightWars.Mapas
             var plano = hud.PonerPlano(jugador, color);
             jugador.AlImpactar += Impactar;
             jugador.AlDisparar += () => yo.UltimoDisparo = Time.time;
+            jugador.AlLanzar += granada =>
+            {
+                yo.Granadas = jugador.Granadas;
+                Granada.Lanzar(granada, centro => Estallar(yo, centro));
+            };
+            yo.Chaleco = chaleco ?? CatalogoChalecos.Todos[0];
+            jugador.PonerGranadas(yo.Granadas);
+            sueltas = new GameObject("ArmasSueltas").AddComponent<ArmasSueltas>();
             rejilla = new RejillaMapa(jugador.Mapa.Medio);
             inicios = Enumerable.Range(0, jugador.Mapa.CuantosInicios).Select(i => jugador.Mapa.Inicio(i)).Distinct().ToList();
             Seguir();
@@ -70,11 +90,13 @@ namespace LightWars.Mapas
                 var inicio = jugador.Mapa.Inicio(i % (inicios.Count - 1) + 1);
                 var bot = new Bot(apodos[i], suya, rejilla, Mathf.Clamp(habilidad + Random.Range(-0.15f, 0.25f), 0.15f, 0.95f));
                 bot.Aparecer(inicio.position, inicio.eulerAngles.y);
+                bot.Chaleco = CatalogoChalecos.Todos[0];
+                var pinta = CatalogoCamuflajes.Todos[Random.Range(0, CatalogoCamuflajes.Todos.Length)];
                 var rival = Rival.Crear("practica" + i, CatalogoPersonajes.Todos[Random.Range(0, CatalogoPersonajes.Todos.Length)].Modelo, suya,
-                    CatalogoCamuflajes.Todos[Random.Range(0, CatalogoCamuflajes.Todos.Length)], colores[(i + 1) % colores.Length].Muestra, inicio, 0, jugador.Balas);
+                    pinta, colores[(i + 1) % colores.Length].Muestra, inicio, 0, jugador.Balas);
                 if (plano != null)
                     plano.Anadir(rival);
-                contrincantes.Add(new Contrincante { bot = bot, rival = rival });
+                contrincantes.Add(new Contrincante { bot = bot, rival = rival, camuflaje = pinta, proximaGranada = Time.time + Random.Range(PausaDeGranadaMinima, PausaDeGranadaMaxima) });
                 todos.Add(bot);
             }
         }
@@ -86,6 +108,8 @@ namespace LightWars.Mapas
             contrincantes.Clear();
             todos.Clear();
             // Si el mapa no llegó a abrirse, faltan.
+            if (sueltas != null)
+                Destroy(sueltas.gameObject);
             if (hud != null)
                 Destroy(hud.gameObject);
             if (jugador != null)
@@ -99,9 +123,64 @@ namespace LightWars.Mapas
                 Herir(contrincantes.Find(c => c.rival == rival).bot, yo, jugador.Arma.Datos.Dano);
         }
 
-        void Herir(Combatiente victima, Combatiente quien, int dano)
+        // A todos los que alcance, menos a quien la lanzó.
+        void Estallar(Combatiente quien, Vector3 centro)
         {
-            if (!victima.Herir(dano, quien))
+            if (jugador == null)
+                return;
+            foreach (var otro in todos.Where(c => c != quien && !c.Protegido && Granada.Alcanza(centro, c.Lugar, Medidas.Alto(c.Postura))).ToArray())
+            {
+                if (quien == yo)
+                    jugador.Hud.MarcarImpacto();
+                Herir(otro, quien, Granada.Dano, conGranada: true);
+            }
+        }
+
+        // La lanza por encima, hacia donde está su rival, con algún error.
+        void PensarEnGranada(Contrincante c)
+        {
+            if (Time.time < c.proximaGranada || c.bot.Granadas <= 0 || c.bot.Rival is not { Protegido: false } rival || c.bot.Recargando || c.bot.EnElAire)
+                return;
+            var hacia = rival.Lugar - c.bot.Lugar;
+            var lejos = new Vector2(hacia.x, hacia.z).magnitude;
+            if (lejos is < CercaParaGranada or > LejosParaGranada || Mathf.Abs(hacia.y) > 2f)
+                return;
+            c.proximaGranada = Time.time + Random.Range(PausaDeGranadaMinima, PausaDeGranadaMaxima);
+            var giro = Mathf.Atan2(hacia.x, hacia.z) * Mathf.Rad2Deg + Random.Range(-5f, 5f);
+            var ojos = c.bot.Ojos;
+            // Con una pared delante le volvería a los pies.
+            if (Physics.SphereCast(ojos, 0.15f, Quaternion.Euler(0f, giro, 0f) * Vector3.forward, out _, 3.5f, Capas.Mapa))
+                return;
+            c.bot.Granadas--;
+            c.rival.Lanzar();
+            // Más cerca, más floja: el bote y lo que rueda ponen el resto.
+            var sale = Granada.Preparar(ojos, Quaternion.Euler(-Mathf.Lerp(2f, 9f, Mathf.InverseLerp(CercaParaGranada, LejosParaGranada, lejos)), giro, 0f), Vector3.zero);
+            sale.velocidad *= Mathf.Lerp(0.6f, 0.86f, Mathf.InverseLerp(CercaParaGranada, LejosParaGranada, lejos));
+            Granada.Lanzar(sale, centro => Estallar(c.bot, centro), peligrosa: true);
+        }
+
+        // Donde cayó, un minuto. Quien pase por encima se la queda.
+        void Tirar(DatosArma arma, DatosCamuflaje camuflaje, Vector3 lugar)
+        {
+            sueltas.Poner(++ultimaSuelta, arma, camuflaje, lugar);
+            if (sueltas.Todas.Count > SueltasComoMucho)
+                sueltas.Quitar(sueltas.Todas.Min(s => s.id));
+        }
+
+        void Tomar(ArmasSueltas.Suelta arma)
+        {
+            var antes = jugador.Segunda;
+            sueltas.Quitar(arma.id);
+            // La que ya había tomado se queda en su lugar.
+            if (antes != null)
+                sueltas.Poner(++ultimaSuelta, antes.Datos, antes.Camuflaje, arma.lugar);
+            jugador.PonerSegunda(arma.arma, arma.camuflaje);
+            hud.Avisar("Tomaste: " + arma.arma.Nombre);
+        }
+
+        void Herir(Combatiente victima, Combatiente quien, int dano, bool conGranada = false)
+        {
+            if (!victima.Herir(dano, quien, conGranada))
             {
                 if (contrincantes.Find(c => c.bot == victima) is { } herido)
                     herido.rival.Herir();
@@ -111,7 +190,9 @@ namespace LightWars.Mapas
             if (victima == yo)
             {
                 habilidad = Mathf.Max(0.2f, habilidad - BajaPorCaida);
+                Tirar(jugador.Arma.Datos, jugador.Arma.Camuflaje, jugador.Caminante.transform.position);
                 jugador.Reaparecer(inicio);
+                jugador.PonerGranadas(yo.Granadas);
                 hud.AvisarCaida($"Te eliminó {quien.Nombre}", $"Bajas: {yo.Bajas}   ·   Caídas: {yo.Caidas}");
                 return;
             }
@@ -122,6 +203,7 @@ namespace LightWars.Mapas
                 habilidad = Mathf.Min(0.95f, habilidad + SubePorBaja);
                 otro.bot.Habilidad = Mathf.Clamp(habilidad + Random.Range(-0.15f, 0.25f), 0.15f, 0.95f);
             }
+            Tirar(otro.bot.Arma, otro.camuflaje, victima.Lugar);
             otro.rival.CambiarInicio(inicio);
             otro.rival.AnotarCaidas(victima.Caidas, vivo: true);
             otro.bot.Aparecer(inicio.position, inicio.eulerAngles.y);
@@ -144,17 +226,21 @@ namespace LightWars.Mapas
             Seguir();
             var enMira = jugador.EnLaMira(out _, out _);
             var visto = enMira == null ? null : contrincantes.Find(c => c.rival == enMira);
-            jugador.Hud.MostrarRival(visto == null ? null : visto.rival.Protegido ? $"{visto.bot.Nombre} · protegido" : $"{visto.bot.Nombre} · {visto.bot.Vida} de vida");
+            jugador.Hud.MostrarRival(visto == null ? null : visto.rival.Protegido ? $"{visto.bot.Nombre} · protegido" : $"{visto.bot.Nombre} · {visto.bot.Vida} de vida" + (visto.bot.Blindaje > 0 ? $" + {visto.bot.Blindaje}" : ""));
             jugador.Hud.Mostrar(jugador.Arma.Balas, jugador.Arma.Datos.Cargador, jugador.Arma.Recargando, $"Bajas: {yo.Bajas}");
             hud.MostrarVida(yo.Vida, yo.Caidas);
+            hud.MostrarBlindaje(yo.Blindaje, yo.Chaleco.Blindaje);
+            sueltas.Ofrecer(jugador, Tomar);
 
             if (Time.time >= proximaIdea)
             {
                 proximaIdea = Time.time + SegundosEntreIdeas;
                 foreach (var otro in contrincantes)
                 {
-                    if (!Pacificos)
-                        otro.bot.Pensar(SegundosEntreIdeas, todos, Tirar);
+                    if (Pacificos)
+                        continue;
+                    otro.bot.Pensar(SegundosEntreIdeas, todos, Tirar);
+                    PensarEnGranada(otro);
                 }
             }
             if (Time.time < proximoMovimiento)

@@ -33,6 +33,7 @@ namespace LightWars.UI
         ControlProgreso progreso;
         PantallaArmas pantallaArmas;
         PantallaPersonajes pantallaPersonajes;
+        PantallaChalecos pantallaChalecos;
         PantallaCamuflajes pantallaCamuflajes;
         PantallaModo pantallaModo;
         PantallaInvitar pantallaInvitar;
@@ -325,7 +326,7 @@ namespace LightWars.UI
                 {
                     CerrarPractica();
                     return Task.CompletedTask;
-                });
+                }, progreso.Chaleco);
             }
             catch
             {
@@ -487,6 +488,7 @@ namespace LightWars.UI
             panelJugar.GetComponent<VerticalLayoutGroup>().childAlignment = TextAnchor.LowerRight;
             ui.Boton(panelJugar.transform, "Personajes", Secundario, () => pantallaPersonajes.AbrirAsync(), alto: 120);
             ui.Boton(panelJugar.transform, "Armas", Secundario, () => pantallaArmas.AbrirAsync(), alto: 120);
+            ui.Boton(panelJugar.transform, "Chalecos", Secundario, () => pantallaChalecos.AbrirAsync(), alto: 120);
             ui.Boton(panelJugar.transform, "Practicar", Secundario, PracticarAsync, alto: 120);
             BotonDeModo(CatalogoMapas.ModoReal, "Con la cámara, todos juntos", CrearSalaRealAsync);
             BotonDeModo("Multijugador", "En un mapa, cada uno en su casa", CrearSalaEnMapaAsync);
@@ -512,6 +514,8 @@ namespace LightWars.UI
             pantallaCamuflajes.Construir(lienzo.transform, progreso, sala);
             pantallaPersonajes = gameObject.AddComponent<PantallaPersonajes>();
             pantallaPersonajes.Construir(lienzo.transform, progreso, sala);
+            pantallaChalecos = gameObject.AddComponent<PantallaChalecos>();
+            pantallaChalecos.Construir(lienzo.transform, progreso, sala);
             pantallaAjustes = gameObject.AddComponent<PantallaAjustes>();
             pantallaAjustes.Construir(lienzo.transform, backend, progreso, sala, SalirAsync);
             gameObject.AddComponent<AvisoPremio>().Construir(ui, progreso);

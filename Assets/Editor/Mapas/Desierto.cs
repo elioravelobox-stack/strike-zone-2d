@@ -198,9 +198,8 @@ namespace LightWars.EditorTools
             {
                 var h = (i + 1) * contra;
                 obra.Bloque(pared.material, pie + giro * new Vector3(0f, h / 2f, (i + 0.5f) * huella), new Vector3(ancho, h, huella + 0.01f), giro, 0.025f, 0.02f, pared.tono, choca: false, corrida: false);
-                if (i % 3 == 2)
-                    obra.Choque(pie + giro * new Vector3(0f, (h - 0.55f) / 2f, (i - 0.5f) * huella), new Vector3(ancho, Mathf.Max(0.1f, h - 0.55f), huella * 3f), giro);
             }
+            obra.Relleno(pie, giro, ancho, alto, fondo, peldanos);
             var rampa = giro * Quaternion.Euler(-Mathf.Atan2(alto, fondo) * Mathf.Rad2Deg, 0f, 0f);
             obra.Choque(pie + giro * new Vector3(0f, alto / 2f, fondo / 2f) - rampa * Vector3.up * 0.3f + Vector3.up * contra * 0.35f, new Vector3(ancho, 0.6f, Mathf.Sqrt(alto * alto + fondo * fondo) + 0.1f), rampa);
         }
@@ -614,7 +613,9 @@ namespace LightWars.EditorTools
                 var radio = Mathf.Lerp(0.23f, 0.14f, k / (float)tramos) * (k == 0 ? 1.25f : 1f);
                 obra.Tambor(a, Quaternion.FromToRotation(Vector3.up, b - a) * Quaternion.Euler(0f, k * 37f, 0f), radio, Vector3.Distance(a, b) + 0.03f, -0.9f, false, "corteza", "corteza", new Color(1.35f, 1.15f, 0.9f));
             }
-            obra.ChoqueDeTronco(pie + hacia * new Vector3(0f, alto / 2f, alto * 0.04f), 0.27f, alto);
+            // Se va torciendo al subir: por trozos, para que las balas no se paren en el aire.
+            for (var k = 0; k < 5; k++)
+                obra.ChoqueDeTronco(Eje((k + 0.5f) / 5f), Mathf.Lerp(0.25f, 0.15f, k / 5f), alto / 5f + 0.4f, 0.27f);
 
             var copa = Eje(1f);
             palmas.Add((copa, 2.7f));
@@ -792,7 +793,7 @@ namespace LightWars.EditorTools
                 obra.Bloque("pintura", T(1.95f, 1.05f, 0f), new Vector3(0.05f, 2.1f, 3.4f), giro, 0f, -0.35f, tela * 0.9f, corrida: false);
                 Alfombra(obra, T(0f, 0.01f, 0f), Vector3.up, giro * Vector3.right, 2.4f, 3.2f, raya * 0.8f, tela * 0.7f);
                 Sacos(obra, T(1.2f, 0f, -1.1f), giro, 4);
-                Farol(obra, T(-0.4f, 1.9f, 0f), 9f, 7f);
+                Farol(obra, T(-0.4f, 2.16f, 0f), 9f, 7f);
             }
             // Hoguera entre las tiendas.
             var fuego = P(24.4f, 0f, -14f);
@@ -803,6 +804,7 @@ namespace LightWars.EditorTools
             }
             for (var k = 0; k < 4; k++)
                 obra.Bloque("tablas", fuego + Vector3.up * 0.2f, new Vector3(0.13f, 0.13f, 0.95f), Quaternion.Euler(14f, k * 47f, 0f), 0.02f, -0.3f, new Color(0.4f, 0.28f, 0.2f), choca: false, conBase: true);
+            obra.Choque(fuego + Vector3.up * 0.14f, new Vector3(1.25f, 0.28f, 1.25f), Quaternion.identity);
             llamas.Add(fuego + Vector3.up * 0.24f);
             obra.Antorcha(fuego + Vector3.up * 0.8f, new Color(2.6f, 1.15f, 0.36f), 9f);
 
@@ -815,7 +817,7 @@ namespace LightWars.EditorTools
                 Puerto.Caja(obra, P(x, y, z), lado, g * Quaternion.Euler(0f, giro, 0f), Madera * 1.2f);
             foreach (var (x, z, t) in new[] { (25.4f, -19.6f, 1f), (26f, -20.4f, 0.8f), (32.2f, -27.4f, 1f) })
                 Poner(obra, tinaja, P(x, 0f, z), t, Barro);
-            foreach (var (x, z, alta, cae) in new[] { (32.2f, -17.6f, 6.4f, 270f), (22.6f, -26.2f, 5.7f, 40f) })
+            foreach (var (x, z, alta, cae) in new[] { (32.2f, -17.6f, 6.4f, 270f), (23.05f, -26.2f, 5.7f, 40f) })
                 Palmera(obra, P(x, 0f, z), alta, g * Quaternion.Euler(0f, cae, 0f));
         }
 

@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+using LightWars.Combate;
 using UnityEngine;
 
 namespace LightWars.Mapas
@@ -18,6 +18,17 @@ namespace LightWars.Mapas
         /// <summary>Hacia dónde mira, en grados.</summary>
         public float Giro { get; set; }
         public int Vida { get; private set; } = VidaCompleta;
+        /// <summary>El chaleco que lleva. Null si ninguno.</summary>
+        public DatosChaleco Chaleco
+        {
+            get => chaleco;
+            set => (chaleco, Blindaje) = (value, value?.Blindaje ?? 0);
+        }
+        DatosChaleco chaleco;
+        /// <summary>Lo que aún aguanta el chaleco. Se gasta antes que la vida.</summary>
+        public int Blindaje { get; private set; }
+        /// <summary>Las granadas que le quedan en esta vida.</summary>
+        public int Granadas { get; set; } = Granada.PorVida;
         public int Bajas { get; private set; }
         public int Caidas { get; private set; }
         public float UltimoDisparo { get; set; } = float.MinValue;
@@ -33,16 +44,22 @@ namespace LightWars.Mapas
         public bool Protegido => Time.time < finProteccion;
 
         /// <returns>True si esa bala lo eliminó.</returns>
-        public bool Herir(int dano, Combatiente quien)
+        public bool Herir(int dano, Combatiente quien, bool conGranada = false)
         {
             if (Protegido)
                 return false;
-            (Vida, Agresor, UltimaHerida) = (Vida - dano, quien, Time.time);
+            // Las mismas cuentas que hace el servidor en privado.herir.
+            if (conGranada && chaleco != null)
+                dano = Mathf.RoundToInt(dano * chaleco.Granadas);
+            var para = Mathf.Min(Blindaje, dano);
+            Blindaje -= para;
+            (Vida, Agresor, UltimaHerida) = (Vida - dano + para, quien, Time.time);
             if (Vida > 0)
                 return false;
             Caidas++;
             quien.Bajas++;
             (Vida, finProteccion, Agresor) = (VidaCompleta, Time.time + SegundosProtegido, null);
+            (Blindaje, Granadas) = (chaleco?.Blindaje ?? 0, Granada.PorVida);
             return true;
         }
 
@@ -53,7 +70,9 @@ namespace LightWars.Mapas
             if (Postura == Postura.Tumbado)
             {
                 // Tendido en el suelo, a lo largo de hacia donde mira.
-                var (medio, frente) = (Lugar + Vector3.up * (Alto / 2f), Quaternion.Euler(0f, Giro, 0f) * Vector3.forward);
+                // En una escalera, inclinado como ella.
+                var (grados, alza) = Apoyo.Medir(Lugar, Giro);
+                var (medio, frente) = (Lugar + Vector3.up * (Alto / 2f + alza), Quaternion.Euler(-grados, Giro, 0f) * Vector3.forward);
                 (abajo, arriba) = (medio + frente * (Medidas.PiesTumbado + Radio), medio + frente * (Medidas.CabezaTumbado - Radio));
             }
             // El punto del eje más cercano a la bala.

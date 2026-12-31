@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 namespace LightWars.UI
 {
-    /// <summary>Cartel que sale unos segundos al ganar un arma, un personaje o un camuflaje, también encima de la cámara.</summary>
+    /// <summary>Cartel que sale unos segundos al ganar un arma, un personaje, un camuflaje o un chaleco, también encima de la cámara.</summary>
     public sealed class AvisoPremio : MonoBehaviour
     {
         const float Segundos = 5f;
@@ -47,6 +47,7 @@ namespace LightWars.UI
             progreso.AlGanarArma += arma => Anunciar($"¡Arma nueva: {arma.Nombre}!");
             progreso.AlGanarPersonaje += personaje => Anunciar($"¡Personaje nuevo: {personaje.Nombre}!");
             progreso.AlGanarCamuflaje += camuflaje => Anunciar($"¡Camuflaje nuevo: {camuflaje.Nombre}!");
+            progreso.AlGanarChaleco += chaleco => Anunciar($"¡Chaleco nuevo: {chaleco.Nombre}!");
         }
 
         void Anunciar(string premio)

@@ -46,6 +46,14 @@ namespace LightWars.UI
         /// <summary>Pone las tarjetas, la figura y la ficha de lo que se está viendo.</summary>
         protected abstract void Pintar(string visto);
 
+        protected void Dibujar(RawImage cara, Texture2D imagen)
+        {
+            cara.texture = imagen;
+            // Entera, sin estirarla.
+            var (suya, hueco) = ((float)imagen.width / imagen.height, Proporcion);
+            cara.uvRect = hueco > suya ? new Rect((1f - hueco / suya) / 2f, 0f, hueco / suya, 1f) : new Rect(0f, (1f - suya / hueco) / 2f, 1f, suya / hueco);
+        }
+
         protected void Montar(Transform lienzo, ControlProgreso progreso, ControlSala sala, string nombre, int porFila, float altoFigura, Vector2 lugarFigura)
         {
             Progreso = progreso;

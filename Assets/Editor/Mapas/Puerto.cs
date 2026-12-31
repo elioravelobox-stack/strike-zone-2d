@@ -223,7 +223,7 @@ namespace LightWars.EditorTools
         {
             for (var k = 0; k < 3; k++)
                 obra.Tambor(pie + Vector3.up * (k * 0.29f), Quaternion.Euler(0f, obra.Azar(0f, 360f), 0f), 0.29f, 0.29f, -0.12f, k == 2, "pintura", "pintura", color);
-            obra.Choque(pie + Vector3.up * 0.435f, new Vector3(0.52f, 0.87f, 0.52f), Quaternion.identity);
+            obra.ChoqueRedondo(pie + Vector3.up * 0.435f, 0.29f, 0.87f, Quaternion.identity);
         }
 
         static void Barrera(Obra obra, Vector3 pie, Quaternion g, float largo)
@@ -253,10 +253,17 @@ namespace LightWars.EditorTools
                 obra.Bloque("pintura", medio + costado + Vector3.up * 1f, new Vector3(0.05f, 0.05f, largo), rampa, 0f, -0.3f, Amarillo, choca: false, conBase: true);
                 for (var k = 0; k < 4; k++)
                     obra.Bloque("pintura", pie + costado + giro * new Vector3(0f, alto * (k + 0.3f) / 4f + 0.5f, fondo * (k + 0.3f) / 4f), new Vector3(0.05f, 1f, 0.05f), giro, 0f, -0.3f, Amarillo, choca: false);
-                // Por fuera, para no estrechar el paso.
-                obra.Choque(medio + costado + giro * Vector3.right * (lado * 0.11f) + Vector3.up * 0.45f, new Vector3(0.06f, 1.2f, largo), rampa);
+                // Por fuera, para no estrechar el paso. Nadie se cae, pero entre los barrotes pasan las balas.
+                obra.Limite(medio + costado + giro * Vector3.right * (lado * 0.11f) + Vector3.up * 0.45f, new Vector3(0.06f, 1.2f, largo), rampa);
+                // Cerrada con chapa hasta el suelo: detrás no hay donde esconderse.
+                for (var i = 1; i < peldanos; i++)
+                    obra.Lamina("chapa", pie + giro * new Vector3(lado * ancho / 2f, i * contra / 2f, (i + 0.5f) * huella), giro * Vector3.forward * (lado * huella), Vector3.up * (i * contra), Acero * 1.1f, -0.1f);
             }
+            for (var i = 0; i < peldanos; i++)
+                obra.Lamina("pintura", pie + giro * new Vector3(0f, (i + 0.5f) * contra - 0.03f, i * huella + 0.02f), giro * Vector3.right * ancho, Vector3.up * contra, Acero * 0.8f, -0.25f);
+            obra.Lamina("chapa", pie + giro * new Vector3(0f, alto / 2f, fondo), giro * Vector3.left * ancho, Vector3.up * alto, Acero * 1.1f, -0.1f);
             obra.Choque(medio - rampa * Vector3.up * 0.3f + Vector3.up * contra * 0.35f, new Vector3(ancho, 0.6f, largo + 0.1f), rampa);
+            obra.Relleno(pie, giro, ancho, alto, fondo, peldanos);
         }
 
         static void Baranda(Obra obra, Vector3 a, Vector3 b, Color color, bool choca)
@@ -269,7 +276,7 @@ namespace LightWars.EditorTools
             foreach (var y in new[] { 0.55f, 1.02f })
                 obra.Bloque("pintura", (a + b) / 2f + Vector3.up * y, new Vector3(0.05f, 0.05f, largo), giro, 0f, -0.3f, color, choca: false, conBase: true);
             if (choca)
-                obra.Choque((a + b) / 2f + Vector3.up * 0.53f, new Vector3(0.08f, 1.06f, largo), giro);
+                obra.Limite((a + b) / 2f + Vector3.up * 0.53f, new Vector3(0.08f, 1.06f, largo), giro);
         }
 
         /// <summary>Pared con zócalo de ladrillo y chapa por encima.</summary>
@@ -528,7 +535,12 @@ namespace LightWars.EditorTools
             }
             Pieza(0f, 2.06f, -0.1f, 1.06f, 0.06f, 1.45f, Amarillo);
             Pieza(0f, 0.5f, 1.02f, 0.9f, 0.5f, 0.06f, Acero);
-            obra.Choque(pie + Vector3.up * 0.72f, new Vector3(1.15f, 1.44f, 2.1f), g);
+            // Las balas pasan por donde se ve; los jugadores no se meten en la cabina.
+            obra.Limite(pie + Vector3.up * 1.05f, new Vector3(1.15f, 2.1f, 2.1f), g);
+            obra.Choque(pie + g * new Vector3(0f, 0.44f, -0.05f), new Vector3(1.14f, 0.86f, 1.78f), g);
+            obra.Choque(pie + g * new Vector3(0f, 1f, -0.68f), new Vector3(1.06f, 0.36f, 0.55f), g);
+            obra.Choque(pie + g * new Vector3(0f, 1.05f, 0.62f), new Vector3(0.9f, 0.5f, 0.16f), g);
+            obra.Choque(pie + g * new Vector3(0f, 2.06f, -0.1f), new Vector3(1.06f, 0.06f, 1.45f), g);
         }
 
         static void Borde(Obra obra, Quaternion g)

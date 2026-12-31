@@ -26,13 +26,19 @@ namespace LightWars.Mapas
         const float SubidaAlApuntar = 0.6f;
         const float AnguloCorriente = 40f;
         const float EnElCristal = 0.86f;
+        // Con el botón de la granada pulsado más que esto, se lanza al levantar el dedo.
+        const float SegundosParaApuntarla = 0.3f;
 
         // Lo que se apaga mientras se está en el mapa.
         readonly List<Behaviour> apagados = new();
         Mapa mapa;
         Caminante caminante;
         Camera camara;
-        Arma arma;
+        // La suya y, si la tomó del piso, otra. Solo una va en la mano.
+        readonly Arma[] armas = new Arma[2];
+        int enMano;
+        Transform mano;
+        DatosPersonaje personaje;
         Muneco muneco;
         MandosMapa mandos;
         BalasMapa balas;
@@ -42,16 +48,40 @@ namespace LightWars.Mapas
         bool espectador;
         bool telescopio;
         byte disparos;
+        PunteriaGranada punteria;
+        AudioSource altavoz;
+        AudioClip sonidoAnilla, sonidoCambio, sonidoRecoger;
+        bool granadaLista;
+        // Desde cuándo tiene pulsado el botón de la granada, y si con ese toque la sacó.
+        float inicioGranada;
+        bool pulsandoGranada, recienSacada;
+        // El dedo que lanzó con el gatillo tiene que levantarse antes de volver a disparar.
+        bool esperaGatillo;
 
         public Mapa Mapa => mapa;
         public HudCombate Hud { get; private set; }
+        Arma arma => armas[enMano];
+
+        /// <summary>La que lleva en la mano.</summary>
         public Arma Arma => arma;
+        /// <summary>La suya, con la que empezó.</summary>
+        public Arma Primera => armas[0];
+        /// <summary>La que tomó del piso, o null.</summary>
+        public Arma Segunda => armas[1];
+        /// <summary>Tiene en la mano la que tomó del piso.</summary>
+        public bool EnSegunda => enMano == 1;
+        /// <summary>Las que le quedan.</summary>
+        public int Granadas { get; private set; }
+        /// <summary>Tiene una en la mano, lista para lanzarla.</summary>
+        public bool GranadaLista => granadaLista;
         public Caminante Caminante => caminante;
         public MandosMapa Mandos => mandos;
         public BalasMapa Balas => balas;
         /// <summary>Le dio a un rival.</summary>
         public event Action<Rival> AlImpactar;
         public event Action AlDisparar;
+        /// <summary>Soltó una granada. Quien escucha la pone a volar y avisa a los demás.</summary>
+        public event Action<Lanzamiento> AlLanzar;
 
         /// <summary>Carga el mapa sin congelar la pantalla y deja al jugador en su sitio.</summary>
         /// <param name="puesto">Dónde empieza: ver <see cref="Mapa.Inicio"/>.</param>
@@ -120,19 +150,28 @@ namespace LightWars.Mapas
             caminante.Colocar(inicio);
             balas = gameObject.AddComponent<BalasMapa>();
 
-            var mano = new GameObject("Mano").transform;
+            this.personaje = personaje;
+            mano = new GameObject("Mano").transform;
             mano.SetParent(camara.transform, false);
             mano.localScale = Vector3.one * EscalaDeArma;
-            arma = Arma.Crear(mano, datos, camuflaje, personaje);
+            armas[0] = Arma.Crear(mano, datos, camuflaje, personaje);
+            altavoz = gameObject.AddComponent<AudioSource>();
+            (altavoz.spatialBlend, altavoz.playOnAwake, altavoz.volume) = (0f, false, Preferencias.Efectos);
+            (sonidoAnilla, sonidoCambio, sonidoRecoger) = (Resources.Load<AudioClip>("Sonidos/granada_anilla"), Resources.Load<AudioClip>("Sonidos/arma_cambiar"),
+                Resources.Load<AudioClip>("Sonidos/arma_recoger"));
+            punteria = PunteriaGranada.Crear(transform);
             muneco = Muneco.Crear(personaje.Modelo, datos, camuflaje, color, true);
             caminante.AnguloDeMira = datos.AnguloDeMira;
 
             Hud = new GameObject("HudCombate").AddComponent<HudCombate>();
-            Hud.MostrarArma(datos.Nombre);
-            Hud.AlRecargar = arma.Recargar;
+            Hud.PonerGranadas();
+            Hud.AlRecargar = () => arma.Recargar();
             mandos = MandosMapa.Crear(Hud);
             Hud.PonerBotonesDeCuerpo(caminante.Saltar, caminante.PulsarAgachar, () => Ver(!caminante.TerceraPersona),
-                () => caminante.Apuntando = !caminante.Apuntando);
+                () => caminante.Apuntando = !caminante.Apuntando && !granadaLista);
+            Hud.PonerBotonesDeEquipo(CambiarArma);
+            PonerGranadas(0);
+            MostrarArmas();
             Ver(PlayerPrefs.GetInt(PrefTercera, 0) == 1);
         }
 
@@ -158,6 +197,133 @@ namespace LightWars.Mapas
             muneco.Visible = caminante.TerceraPersona && !telescopio;
         }
 
+        // --- Dos armas ------------------------------------------------------------
+
+        /// <summary>El arma que tomó del piso, en lugar de la que hubiera tomado antes. Null para quitársela.</summary>
+        public void PonerSegunda(DatosArma datos, DatosCamuflaje camuflaje)
+        {
+            if (espectador || armas[1] == null && datos == null || armas[1] != null && armas[1].Datos == datos && armas[1].Camuflaje == camuflaje)
+                return;
+            var estaba = enMano == 1;
+            if (armas[1] != null)
+            {
+                Destroy(armas[1].gameObject);
+                armas[1] = null;
+            }
+            enMano = 0;
+            if (datos != null)
+            {
+                armas[1] = Arma.Crear(mano, datos, camuflaje, personaje);
+                armas[1].Guardar();
+                altavoz.PlayOneShot(sonidoRecoger);
+            }
+            if (estaba)
+                Empunar(datos == null ? 0 : 1);
+            MostrarArmas();
+        }
+
+        /// <summary>Guarda la que lleva y saca la otra.</summary>
+        public void CambiarArma()
+        {
+            if (espectador || armas[1] == null)
+                return;
+            Empunar(1 - enMano);
+            altavoz.PlayOneShot(sonidoCambio);
+            MostrarArmas();
+        }
+
+        void Empunar(int cual)
+        {
+            SoltarGranada();
+            if (cual != enMano)
+                arma.Guardar();
+            enMano = cual;
+            (caminante.Apuntando, caminante.Telescopio, telescopio) = (false, false, false);
+            caminante.AnguloDeMira = arma.Datos.AnguloDeMira;
+            arma.Sacar();
+            muneco.Empunar(arma.Datos, arma.Camuflaje);
+            Mostrarse();
+        }
+
+        void MostrarArmas()
+        {
+            var otra = armas[1 - enMano];
+            Hud.MostrarArmas(arma.Datos, otra == null ? null : otra.Datos, otra == null ? 0 : otra.Balas);
+        }
+
+        // --- Granadas -------------------------------------------------------------
+
+        /// <summary>Las que le quedan. Con ninguna, el botón se apaga.</summary>
+        public void PonerGranadas(int cuantas)
+        {
+            Granadas = Mathf.Max(0, cuantas);
+            if (Hud != null)
+                Hud.MostrarGranadas(Granadas, granadaLista);
+            if (Granadas == 0)
+                SoltarGranada();
+        }
+
+        // Un toque la saca o la guarda; con ella en la mano, se lanza con el gatillo. Si se deja pulsado el botón, se apunta y sale al levantar el dedo.
+        void LlevarGranada()
+        {
+            var pulsa = Hud.TomandoGranada;
+            if (pulsa && !pulsandoGranada)
+            {
+                (inicioGranada, recienSacada) = (Time.time, !granadaLista);
+                if (!granadaLista && Granadas > 0)
+                    TomarGranada();
+            }
+            else if (!pulsa && pulsandoGranada && granadaLista)
+            {
+                if (Time.time > inicioGranada + SegundosParaApuntarla)
+                    LanzarGranada();
+                else if (!recienSacada)
+                    SoltarGranada();
+            }
+            pulsandoGranada = pulsa;
+            if (esperaGatillo && !Hud.Disparando)
+                esperaGatillo = false;
+            if (granadaLista && Hud.Disparando && !esperaGatillo)
+                LanzarGranada();
+            if (granadaLista)
+                punteria.Mostrar(Granada.Preparar(caminante.Ojos, camara.transform.rotation, caminante.Marcha), caminante.TerceraPersona ? muneco.ManoDerecha : null);
+            else
+                punteria.Esconder();
+        }
+
+        void TomarGranada()
+        {
+            granadaLista = true;
+            // Con el gatillo ya pulsado no debe salir sola.
+            esperaGatillo = Hud.Disparando;
+            caminante.Apuntando = false;
+            arma.ConGranada = muneco.ConGranada = true;
+            altavoz.PlayOneShot(sonidoAnilla);
+            Hud.MostrarGranadas(Granadas, true);
+        }
+
+        void SoltarGranada()
+        {
+            if (!granadaLista)
+                return;
+            granadaLista = false;
+            arma.ConGranada = muneco.ConGranada = false;
+            punteria.Esconder();
+            if (Hud != null)
+                Hud.MostrarGranadas(Granadas, false);
+        }
+
+        void LanzarGranada()
+        {
+            var sale = Granada.Preparar(caminante.Ojos, camara.transform.rotation, caminante.Marcha);
+            (granadaLista, esperaGatillo) = (false, true);
+            arma.Lanzar();
+            muneco.Lanzar();
+            punteria.Esconder();
+            PonerGranadas(Granadas - 1);
+            AlLanzar?.Invoke(sale);
+        }
+
         /// <summary>El contorno de su personaje, el que se ve en tercera persona, del color de su escuadra.</summary>
         public void DeEscuadra(Color color) => muneco.DeEscuadra(color);
 
@@ -167,8 +333,11 @@ namespace LightWars.Mapas
         /// <summary>Lo eliminaron y le quedan vidas: vuelve a su sitio, o a otro, con el arma llena.</summary>
         public void Reaparecer(Transform otro = null)
         {
+            SoltarGranada();
             Muneco.Crear(muneco).Caer();
             caminante.Colocar(otro != null ? otro : inicio);
+            // Vuelve solo con la suya: la otra se queda donde cayó.
+            PonerSegunda(null, null);
             arma.Rellenar();
             // Un instante sin disparar, para que nadie gaste balas sin darse cuenta de que ha vuelto.
             finEspera = Time.time + 0.35f;
@@ -179,10 +348,16 @@ namespace LightWars.Mapas
         {
             if (espectador)
                 return;
+            SoltarGranada();
             espectador = true;
             muneco.Visible = true;
             muneco.Caer();
-            Destroy(arma.gameObject);
+            Destroy(punteria.gameObject);
+            foreach (var una in armas)
+            {
+                if (una != null)
+                    Destroy(una.gameObject);
+            }
             Destroy(Hud.gameObject);
             Destroy(mandos.gameObject);
             Destroy(caminante.gameObject);
@@ -191,7 +366,7 @@ namespace LightWars.Mapas
         /// <summary>Lo que ven los demás de este jugador.</summary>
         public Movimiento Estado(int puesto, int caidas) => new()
         {
-            puesto = (byte)puesto, recargando = arma.Recargando, postura = caminante.Postura, corriendo = caminante.Corriendo, enElAire = caminante.EnElAire, apuntando = caminante.Apuntando, posicion = caminante.transform.position, giro = caminante.Giro,
+            puesto = (byte)puesto, segunda = enMano == 1, recargando = arma.Recargando, postura = caminante.Postura, corriendo = caminante.Corriendo, enElAire = caminante.EnElAire, apuntando = caminante.Apuntando, posicion = caminante.transform.position, giro = caminante.Giro,
             altura = caminante.Altura, disparos = disparos, reapariciones = (byte)caidas,
             reloj = (ushort)((long)(Time.realtimeSinceStartupAsDouble * 1000.0) & 0xFFFF)
         };
@@ -221,6 +396,9 @@ namespace LightWars.Mapas
             caminante.Ocupado = Time.time < finSinCorrer;
             caminante.MantenerAgachar(Hud.Agachando);
             caminante.Mover(mandos.Paso, giro, mandos.Correr);
+            Temblar();
+            LlevarGranada();
+            Hud.MostrarPeligro(Granada.Peligro(caminante.transform.position));
             arma.Acompanar(giro, caminante.Marcha.magnitude, caminante.EnElAire, caminante.Enfoque, caminante.Corriendo, caminante.Postura);
             muneco.transform.SetPositionAndRotation(caminante.transform.position, caminante.transform.rotation);
             muneco.Mover(caminante.Marcha, caminante.Altura);
@@ -230,8 +408,18 @@ namespace LightWars.Mapas
             arma.PonerSombra(muneco.EnSombra);
             if (arma.Recargando)
                 muneco.Recargar();
-            if (Hud.Disparando && Time.time >= finEspera && arma.IntentarDisparar())
+            if (Hud.Disparando && !esperaGatillo && !granadaLista && Time.time >= finEspera && arma.IntentarDisparar())
                 Disparar();
+        }
+
+        // Una explosión cercana sacude la vista. La cámara vuelve a su sitio en el próximo fotograma.
+        void Temblar()
+        {
+            var fuerza = Explosion.Temblor(caminante.Ojos);
+            if (fuerza <= 0f)
+                return;
+            float Azar(float fila) => Mathf.PerlinNoise(Time.time * 27f, fila) - 0.5f;
+            camara.transform.rotation *= Quaternion.Euler(new Vector3(Azar(1f), Azar(5f), Azar(9f)) * (7f * fuerza));
         }
 
         void Disparar()
@@ -263,7 +451,7 @@ namespace LightWars.Mapas
             if (Physics.Raycast(rayo, out var golpe, Alcance, Capas.Mapa | Capas.Jugadores))
             {
                 (punto, normal) = (golpe.point, golpe.normal);
-                rival = golpe.collider.GetComponent<Rival>();
+                rival = golpe.collider.GetComponentInParent<Rival>();
             }
             // Ni se dispara a través de la esquina que la cámara sí ve por encima.
             var camino = punto - caminante.Ojos;

@@ -70,13 +70,14 @@ namespace LightWars.Mapas
         }
 
         /// <summary>Lleva las manos al arma. Se llama cada vez que el arma cambia de sitio.</summary>
-        public void Agarrar(Transform arma, ModeloArma modelo, float disparo, float? recarga)
+        /// <param name="otraCosa">Lo que lleva en la mano derecha en vez del arma, o null.</param>
+        public void Agarrar(Transform arma, ModeloArma modelo, float disparo, float? recarga, Transform otraCosa = null)
         {
             var (derecha, izquierda) = (modelo.ManoDerecha(dedosDerechos), modelo.ManoIzquierda(disparo, recarga, dedosIzquierdos));
-            manos.Colocar(arma, derecha, izquierda);
+            manos.Colocar(otraCosa != null ? otraCosa : arma, derecha, arma, izquierda);
             if (mangas == null)
                 return;
-            mangas.Colocar(arma, derecha, izquierda);
+            mangas.Colocar(otraCosa != null ? otraCosa : arma, derecha, arma, izquierda);
             mangas.Seguir(manos);
         }
 
@@ -124,9 +125,9 @@ namespace LightWars.Mapas
                 Piel.material.SetColor(Borde, Piel.material.GetColor(Borde) * FiloDeCerca);
             }
 
-            public void Colocar(Transform arma, Pose derecha, Pose izquierda)
+            public void Colocar(Transform enDerecha, Pose derecha, Transform arma, Pose izquierda)
             {
-                Colocar(Derecho, HombroDerecho, CodoDerecho, reposoDerecho, arma, derecha);
+                Colocar(Derecho, HombroDerecho, CodoDerecho, reposoDerecho, enDerecha, derecha);
                 Colocar(Izquierdo, HombroIzquierdo, CodoIzquierdo, reposoIzquierdo, arma, izquierda);
             }
 

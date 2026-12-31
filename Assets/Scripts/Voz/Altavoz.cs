@@ -2,30 +2,20 @@ using UnityEngine;
 
 namespace LightWars.Voz
 {
-    /// <summary>
-    /// La voz de uno de los demás. Guarda un poco antes de empezar a sonar, para que los retrasos de la red no la corten, y si se le
-    /// acumula demasiada se salta un trozo para no ir quedándose atrás.
-    /// </summary>
+    /// <summary>La voz de uno de los demás.</summary>
     [RequireComponent(typeof(AudioSource))]
     public sealed class Altavoz : MonoBehaviour
     {
-        const int Reserva = PaqueteDeVoz.Hercios * 18 / 100;
-        const int Demasiado = PaqueteDeVoz.Hercios * 6 / 10;
-        // Los micrófonos de los teléfonos graban bajo.
-        const float Ganancia = 1.8f;
-
-        readonly float[] cola = new float[PaqueteDeVoz.Hercios * 2];
-        readonly object candado = new();
-        long escritas;
-        double leidas;
-        bool suena;
-        double paso;
-        // El hilo del sonido no puede leer las preferencias.
+        readonly ColaDeVoz cola = new();
+        AudioSource fuente;
+        float finHabla;
+        // El hilo del sonido no puede leer ni las preferencias ni los ajustes.
         volatile float volumen;
+        volatile int hercios;
 
         /// <summary>Ha hablado hace un momento.</summary>
         public bool Habla => Time.unscaledTime < finHabla;
-        float finHabla;
+        public ColaDeVoz Cola => cola;
 
         public static Altavoz Crear(Transform padre, string quien)
         {
@@ -36,9 +26,20 @@ namespace LightWars.Voz
 
         void Awake()
         {
-            paso = PaqueteDeVoz.Hercios / (double)AudioSettings.outputSampleRate;
-            var fuente = GetComponent<AudioSource>();
+            fuente = GetComponent<AudioSource>();
             (fuente.spatialBlend, fuente.loop, fuente.playOnAwake, fuente.priority) = (0f, true, false, 0);
+            // Mientras alguien habla se baja el sonido del juego, pero no a él.
+            fuente.bypassListenerEffects = true;
+            Empezar(false);
+            AudioSettings.OnAudioConfigurationChanged += Empezar;
+        }
+
+        void OnDestroy() => AudioSettings.OnAudioConfigurationChanged -= Empezar;
+
+        // Al conectar unos audífonos cambia la frecuencia y se para todo lo que sonaba.
+        void Empezar(bool otroAparato)
+        {
+            hercios = AudioSettings.outputSampleRate;
             fuente.Play();
         }
 
@@ -47,42 +48,50 @@ namespace LightWars.Voz
         public void Anadir(short[] voz)
         {
             finHabla = Time.unscaledTime + 0.35f;
-            lock (candado)
-            {
-                if (escritas - leidas > Demasiado)
-                    leidas = escritas - Reserva;
-                for (var i = 0; i < voz.Length; i++)
-                    cola[(escritas + i) % cola.Length] = voz[i] / 32768f;
-                escritas += voz.Length;
-            }
+            cola.Meter(voz);
         }
 
         // Lo llama Unity desde el hilo del sonido, con la frecuencia y los canales del teléfono.
+        void OnAudioFilterRead(float[] datos, int canales) => cola.Sacar(datos, canales, hercios, volumen);
+    }
+
+    /// <summary>Va donde esté el oído de la partida: mientras alguien habla baja los disparos y la música, para que se le entienda.</summary>
+    public sealed class SonidoDelJuego : MonoBehaviour
+    {
+        // Lo que queda del juego mientras alguien habla.
+        const float ConVoces = 0.38f;
+        const float SegundosEnBajar = 0.12f, SegundosEnVolver = 0.6f;
+
+        static volatile float destino = 1f;
+        static AudioListener oido;
+        static float proximaBusqueda;
+        float ahora = 1f;
+        volatile int hercios;
+
+        /// <summary>En cada fotograma. El oído cambia de sitio al entrar y salir de un mapa.</summary>
+        public static void Atender(bool alguienHabla)
+        {
+            destino = alguienHabla ? ConVoces : 1f;
+            if (oido != null && oido.isActiveAndEnabled || Time.unscaledTime < proximaBusqueda)
+                return;
+            proximaBusqueda = Time.unscaledTime + 0.5f;
+            oido = FindAnyObjectByType<AudioListener>();
+            if (oido != null && oido.GetComponent<SonidoDelJuego>() == null)
+                oido.gameObject.AddComponent<SonidoDelJuego>();
+        }
+
+        void Awake() => hercios = AudioSettings.outputSampleRate;
+
         void OnAudioFilterRead(float[] datos, int canales)
         {
-            lock (candado)
+            if (hercios == 0 || ahora == 1f && destino == 1f)
+                return;
+            var paso = (1f - ConVoces) / hercios;
+            for (var i = 0; i < datos.Length; i += canales)
             {
-                if (!suena && escritas - leidas >= Reserva)
-                    suena = true;
-                if (!suena)
-                    return;
-                for (var i = 0; i < datos.Length; i += canales)
-                {
-                    var aqui = (long)leidas;
-                    if (aqui + 1 >= escritas)
-                    {
-                        // Se acabó lo que había: a esperar a juntar otro poco.
-                        suena = false;
-                        return;
-                    }
-                    var parte = (float)(leidas - aqui);
-                    var muestra = Mathf.Lerp(cola[aqui % cola.Length], cola[(aqui + 1) % cola.Length], parte) * Ganancia * volumen;
-                    // Los gritos se redondean en vez de chirriar.
-                    muestra /= 1f + Mathf.Max(0f, Mathf.Abs(muestra) - 0.7f);
-                    for (var c = 0; c < canales; c++)
-                        datos[i + c] += muestra;
-                    leidas += paso;
-                }
+                ahora = ahora > destino ? System.Math.Max(destino, ahora - paso / SegundosEnBajar) : System.Math.Min(destino, ahora + paso / SegundosEnVolver);
+                for (var c = 0; c < canales; c++)
+                    datos[i + c] *= ahora;
             }
         }
     }

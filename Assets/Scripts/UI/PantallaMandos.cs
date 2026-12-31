@@ -137,17 +137,19 @@ namespace LightWars.UI
                 (rect, _, _) = MandosMapa.Dibujar(zona, pieza.tamano);
             else if (pieza.clave == "mapa")
                 rect = DibujarMapa();
+            else if (pieza.clave == "cambiar")
+                rect = TarjetaArmas.Muestra(zona);
             else
                 rect = BotonRedondo.Crear(zona, tipo.Rotulo, tipo.Icono, pieza.tamano).rectTransform;
             // Por debajo del recuadro del centro.
             rect.SetAsFirstSibling();
-            pieza.Colocar(rect);
+            Colocar(pieza, rect);
             rect.name = "Mover " + tipo.Rotulo;
 
             var marca = new GameObject("Elegido", typeof(Image)).GetComponent<Image>();
             Estirar(marca.gameObject, rect);
             marca.transform.SetAsFirstSibling();
-            if (pieza.clave != "mapa")
+            if (pieza.clave is not ("mapa" or "cambiar"))
                 marca.sprite = Imagenes.Buscar("Iconos/circulo");
             (marca.color, marca.raycastTarget) = (Elegido, false);
 
@@ -193,7 +195,14 @@ namespace LightWars.UI
         void Arrastrar(PiezaMando pieza, RectTransform rect, Vector2 centro)
         {
             pieza.Mover(Dentro(centro, pieza.tamano), zona.rect.size);
+            Colocar(pieza, rect);
+        }
+
+        static void Colocar(PiezaMando pieza, RectTransform rect)
+        {
             pieza.Colocar(rect);
+            if (pieza.clave == "cambiar")
+                TarjetaArmas.Ajustar(rect, pieza.tamano);
         }
 
         Vector2 Dentro(Vector2 centro, float tamano)
@@ -209,10 +218,10 @@ namespace LightWars.UI
             if (EnElCentro(lugar, pieza.tamano))
             {
                 pieza.Mover(antes, zona.rect.size);
-                pieza.Colocar(rect);
+                Colocar(pieza, rect);
                 mensaje = "En el centro taparía la mira.";
             }
-            else if (Encima(pieza, lugar, pieza.tamano))
+            else if (Encima(pieza, lugar, Grosor(pieza)))
                 mensaje = "Ojo: queda encima de otro botón.";
             Mandos.Guardar();
             if (rect != null && panel.activeSelf)
@@ -222,8 +231,11 @@ namespace LightWars.UI
         // Lo que se toca por error si dos se juntan. El plano no se toca, pero se taparían.
         static bool Chocan(Vector2 a, float tamanoA, Vector2 b, float tamanoB) => Vector2.Distance(a, b) < (tamanoA + tamanoB) * 0.46f;
 
+        // La tarjeta de las armas es más ancha que alta: cuenta lo que ocuparía de redonda.
+        static float Grosor(PiezaMando pieza) => pieza.clave == "cambiar" ? pieza.tamano * 0.72f : pieza.tamano;
+
         bool Encima(PiezaMando propia, Vector2 lugar, float tamano) =>
-            Mandos.Piezas.Any(p => p != propia && Chocan(lugar, tamano, p.Centro(zona.rect.size), p.tamano))
+            Mandos.Piezas.Any(p => p != propia && Chocan(lugar, tamano, p.Centro(zona.rect.size), Grosor(p)))
             // El botón de salir no se mueve de su esquina.
             || Chocan(lugar, tamano, new Vector2(110f, zona.rect.height - 106f), 140f);
 

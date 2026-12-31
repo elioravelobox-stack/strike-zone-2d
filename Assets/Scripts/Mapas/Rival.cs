@@ -23,6 +23,9 @@ namespace LightWars.Mapas
         Transform inicio;
         Muneco muneco;
         CapsuleCollider cuerpo;
+        DatosArma segunda;
+        DatosCamuflaje camuflajeDeSegunda;
+        float proximoApoyo;
         BalasMapa balas;
         byte disparos;
         int caidas;
@@ -36,6 +39,9 @@ namespace LightWars.Mapas
         /// <summary>Un punto algo por encima de la cabeza.</summary>
         public Vector3 SobreLaCabeza => transform.position + Vector3.up * (Medidas.Alto(postura) + 0.39f);
         public bool Vivo { get; private set; } = true;
+        /// <summary>Tiene en la mano el arma que tomó del piso.</summary>
+        public bool EnSegunda { get; private set; }
+        public Postura Postura => postura;
         public bool Protegido => Time.time < finProteccion;
         /// <summary>Cuándo y dónde disparó por última vez: disparar lo delata en el plano de los demás.</summary>
         public float UltimoDisparo { get; private set; } = float.MinValue;
@@ -48,7 +54,10 @@ namespace LightWars.Mapas
             var rival = new GameObject("Rival " + id) { layer = Capas.NumeroJugadores }.AddComponent<Rival>();
             (rival.Id, rival.personaje, rival.arma, rival.camuflaje, rival.color) = (id, personaje, arma, camuflaje, color);
             (rival.inicio, rival.caidas, rival.balas) = (inicio, caidas, balas);
-            rival.cuerpo = rival.gameObject.AddComponent<CapsuleCollider>();
+            // Aparte, para poder inclinarlo cuando se tumba en una escalera.
+            var alcance = new GameObject("Cuerpo") { layer = Capas.NumeroJugadores };
+            alcance.transform.SetParent(rival.transform, false);
+            rival.cuerpo = alcance.AddComponent<CapsuleCollider>();
             rival.cuerpo.radius = Grosor;
             rival.Ponerse(Postura.DePie);
             rival.transform.SetPositionAndRotation(inicio.position, inicio.rotation);
@@ -91,12 +100,32 @@ namespace LightWars.Mapas
         /// <summary>Le dio una bala.</summary>
         public void Herir() => muneco.Herir();
 
+        /// <summary>El arma que tomó del piso. Null si no lleva.</summary>
+        public void PonerSegunda(DatosArma datos, DatosCamuflaje camuflaje)
+        {
+            (segunda, camuflajeDeSegunda) = (datos, camuflaje);
+            if (datos == null)
+                Empunar(false);
+        }
+
+        void Empunar(bool laSegunda)
+        {
+            EnSegunda = laSegunda && segunda != null;
+            if (EnSegunda)
+                muneco.Empunar(segunda, camuflajeDeSegunda);
+            else
+                muneco.Empunar(arma, camuflaje);
+        }
+
+        /// <summary>Acaba de tirar una granada.</summary>
+        public void Lanzar() => muneco.Lanzar();
+
         void Caer(bool vuelve)
         {
             // Al volver a su sitio ya no está donde disparó.
             UltimoDisparo = float.MinValue;
             // Se suelta del rival, que vuelve a su sitio.
-            muneco.transform.SetParent(null, true);
+            muneco.Soltarse();
             muneco.Caer();
             if (vuelve)
             {
@@ -112,6 +141,7 @@ namespace LightWars.Mapas
         void Ponerse(Postura postura)
         {
             this.postura = postura;
+            (cuerpo.transform.localRotation, cuerpo.transform.localPosition, proximoApoyo) = (Quaternion.identity, Vector3.zero, 0f);
             if (postura == Postura.Tumbado)
             {
                 // Tendido hacia atrás, a lo largo del suelo.
@@ -127,6 +157,8 @@ namespace LightWars.Mapas
         void Aparecer()
         {
             Ponerse(Postura.DePie);
+            // Al volver empieza otra vez solo con la suya.
+            EnSegunda = false;
             muneco = Muneco.Crear(personaje, arma, camuflaje, color, false);
             muneco.transform.SetParent(transform, false);
             muneco.DeEscuadra(escuadra);
@@ -158,6 +190,15 @@ namespace LightWars.Mapas
             muneco.Ponerse(visto.postura, visto.enElAire, visto.apuntando);
             if (visto.postura != postura)
                 Ponerse(visto.postura);
+            if (postura == Postura.Tumbado && Time.time >= proximoApoyo)
+            {
+                // Tumbado en una escalera, las balas le dan donde se le ve.
+                proximoApoyo = Time.time + 0.1f;
+                var (grados, alza) = Apoyo.Medir(visto.posicion, visto.giro);
+                cuerpo.transform.SetLocalPositionAndRotation(Vector3.up * alza, Quaternion.Euler(-grados, 0f, 0f));
+            }
+            if (visto.segunda != EnSegunda && (segunda != null || EnSegunda))
+                Empunar(visto.segunda);
             if (visto.recargando)
                 muneco.Recargar();
             if (visto.disparos == disparos)

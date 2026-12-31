@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using LightWars.Backend;
 using LightWars.Mapas;
@@ -14,19 +15,14 @@ namespace LightWars.Voz
     /// </summary>
     public sealed class ControlVoz : MonoBehaviour
     {
-        // Lo que sube el sonido sobre el ruido del sitio para que cuente como voz, y lo que se espera antes de dar por acabada una frase.
-        const float VecesElRuido = 2.6f;
-        const float VozMinima = 260f;
-        const float SegundosDeCola = 0.5f;
-
         readonly Dictionary<int, Altavoz> altavoces = new();
         ControlSala sala;
         CanalVoz canal;
         string salaDelCanal;
         IFuenteVoz microfono;
         Compresor.Estado estado;
-        float ruido = VozMinima;
-        float finDeFrase;
+        EntradaDeVoz entrada = new();
+        readonly List<short[]> salen = new();
         bool abriendo;
 
         public static ControlVoz Actual { get; private set; }
@@ -35,7 +31,7 @@ namespace LightWars.Voz
         public bool Disponible => sala != null && sala.Sala is { EnMapa: true } && sala.Yo != null;
         public bool Encendido => microfono != null;
         /// <summary>Ahora mismo lo están oyendo.</summary>
-        public bool Hablando => Encendido && Time.unscaledTime < finDeFrase && canal is { Conectado: true };
+        public bool Hablando => Encendido && entrada.Habla && canal is { Conectado: true };
         public bool Conectado => canal is { Conectado: true };
         /// <summary>No se oye a nadie.</summary>
         public bool Silenciados { get; private set; }
@@ -104,7 +100,7 @@ namespace LightWars.Voz
                 if (this == null || !Disponible)
                     return null;
                 microfono = MicrofonoAndroid.Abrir();
-                (estado, ruido, finDeFrase) = (default, VozMinima, 0f);
+                (estado, entrada) = (default, new EntradaDeVoz());
                 AlCambiar?.Invoke();
                 return microfono == null ? "Otra aplicación está usando el micrófono." : null;
             }
@@ -140,7 +136,10 @@ namespace LightWars.Voz
         void Update()
         {
             if (!Disponible)
+            {
+                SonidoDelJuego.Atender(false);
                 return;
+            }
             while (canal != null && canal.Recibir(out var paquete))
             {
                 if (Silenciados || paquete.Canal != 0 && paquete.Canal != Canal)
@@ -155,20 +154,17 @@ namespace LightWars.Voz
             }
             while (microfono != null && microfono.Leer(PaqueteDeVoz.Muestras) is { Length: PaqueteDeVoz.Muestras } voz)
                 Mandar(voz);
+            SonidoDelJuego.Atender(altavoces.Values.Any(a => a.Habla));
         }
 
         void Mandar(short[] voz)
         {
-            var fuerza = 0f;
-            foreach (var muestra in voz)
-                fuerza += (float)muestra * muestra;
-            fuerza = Mathf.Sqrt(fuerza / voz.Length);
-            // El ruido de fondo se aprende deprisa si baja y despacio si sube; más todavía mientras se habla, para no confundirlo con la voz.
-            ruido = Mathf.Lerp(ruido, fuerza, fuerza < ruido ? 0.3f : Time.unscaledTime < finDeFrase ? 0.002f : 0.01f);
-            if (fuerza > Mathf.Max(VozMinima, ruido * VecesElRuido))
-                finDeFrase = Time.unscaledTime + SegundosDeCola;
-            if (Time.unscaledTime < finDeFrase && canal != null)
-                canal.Enviar(PaqueteDeVoz.Escribir(PaqueteDeVoz.Firma(sala.YoId), Canal, voz, ref estado));
+            salen.Clear();
+            entrada.Tratar(voz, salen);
+            if (canal == null)
+                return;
+            foreach (var paquete in salen)
+                canal.Enviar(PaqueteDeVoz.Escribir(PaqueteDeVoz.Firma(sala.YoId), Canal, paquete, ref estado));
         }
     }
 }

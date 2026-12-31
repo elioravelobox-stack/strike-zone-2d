@@ -45,6 +45,12 @@ namespace LightWars.Mapas
         static readonly Vector3 AlArrimarse = new(-0.03f, -0.12f, -0.2f);
         static readonly Vector3 GiroAlArrimarse = new(-74f, -14f, 0f);
         const float SegundosEnGuardia = 1.4f;
+        const float SegundosDeCambio = 0.4f;
+        // Al lanzar, la mano va de detrás de la cabeza a delante, medido desde los hombros.
+        const float SegundosDeLanzar = 0.6f;
+        static readonly Vector3 ManoAtras = new(0.34f, 0.2f, -0.2f);
+        static readonly Vector3 ManoArriba = new(0.22f, 0.44f, 0.22f);
+        static readonly Vector3 ManoAbajo = new(-0.02f, -0.16f, 0.52f);
         // Hasta dónde se separan las piernas de hacia donde apunta, en grados.
         const float GiroDeCadera = 55f;
         const float GiroQuieto = 38f;
@@ -152,6 +158,16 @@ namespace LightWars.Mapas
         float arrima;
         float destinoArrima;
         float proximaPared;
+        float ultimoCambio = float.MinValue;
+        float ultimoLanzamiento = float.MinValue;
+        bool conGranada;
+        float brazoAtras;
+        GameObject granada;
+        // Tumbado en una escalera o una cuesta: lo que se inclina, dónde estaría recto y cómo quedó.
+        float ladera, alza;
+        float laderaVista, alzaVista;
+        bool ladeado;
+        Pose recto, puesto;
         Transform cadera;
         Vector3 reposoCadera;
         Quaternion giroTorso;
@@ -228,6 +244,8 @@ namespace LightWars.Mapas
                     aura.Visible = value;
                 mancha.gameObject.SetActive(value);
                 soporte.gameObject.SetActive(value);
+                if (granada != null)
+                    granada.SetActive(value);
             }
         }
 
@@ -245,6 +263,7 @@ namespace LightWars.Mapas
 
         /// <summary>Punta del cañón, de donde sale el trazo de cada bala.</summary>
         public Vector3 Boca => arma.Boca;
+        public Vector3 ManoDerecha => brazoDerecho[2].position;
 
         void Preparar(DatosArma datos, DatosCamuflaje camuflaje, Color? color, bool propio)
         {
@@ -268,9 +287,7 @@ namespace LightWars.Mapas
             (izquierda, derecha) = (new Pierna(huesos, "L"), new Pierna(huesos, "R"));
             soporte = new GameObject("Arma").transform;
             soporte.SetParent(transform, false);
-            arma = new ModeloArma(soporte, datos.Clave, camuflaje);
-            larga = datos.Postura == "larga";
-            empunadura = larga ? CulataEnElHombro + Vector3.forward * arma.Culata : Empunadura;
+            PonerArma();
             mancha = new GameObject("Sombra", typeof(MeshFilter), typeof(MeshRenderer)).transform;
             mancha.GetComponent<MeshFilter>().sharedMesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
             mancha.GetComponent<Renderer>().sharedMaterial = sombraRedonda != null ? sombraRedonda
@@ -287,8 +304,68 @@ namespace LightWars.Mapas
             altavoz.spatialBlend = 1f;
             altavoz.rolloffMode = AudioRolloffMode.Linear;
             (altavoz.minDistance, altavoz.maxDistance, altavoz.volume) = (4f, 55f, 0.8f * UI.Preferencias.Efectos);
+        }
+
+        void PonerArma()
+        {
+            arma = new ModeloArma(soporte, datos.Clave, camuflaje) { ConRelieve = !lejano };
+            larga = datos.Postura == "larga";
+            empunadura = larga ? CulataEnElHombro + Vector3.forward * arma.Culata : Empunadura;
+            if (propio)
+                return;
             sonidoDisparo = Resources.Load<AudioClip>("Sonidos/disparo_" + datos.Clave);
             sonidoRecarga = Resources.Load<AudioClip>("Sonidos/recarga_" + datos.Clave);
+        }
+
+        /// <summary>Guarda el arma que lleva y saca otra.</summary>
+        public void Empunar(DatosArma datos, DatosCamuflaje camuflaje)
+        {
+            if (this.datos == datos && this.camuflaje == camuflaje || caido)
+                return;
+            (this.datos, this.camuflaje) = (datos, camuflaje);
+            foreach (Transform pieza in soporte)
+            {
+                // Desaparece al acabar el fotograma: que no se vean las dos.
+                pieza.gameObject.SetActive(false);
+                Destroy(pieza.gameObject);
+            }
+            PonerArma();
+            (ultimoCambio, inicioRecarga, ultimoDisparo) = (Time.time, float.MinValue, float.MinValue);
+        }
+
+        /// <summary>Con el brazo atrás y la granada en la mano, sin soltarla todavía.</summary>
+        public bool ConGranada
+        {
+            set
+            {
+                if (conGranada == value)
+                    return;
+                conGranada = value;
+                if (granada == null && value)
+                {
+                    granada = Granada.Modelo(transform);
+                    granada.SetActive(piel.enabled);
+                }
+                else if (!value)
+                {
+                    Destroy(granada);
+                    granada = null;
+                }
+            }
+        }
+
+        /// <summary>Tira una granada: el brazo pasa por encima del hombro.</summary>
+        public void Lanzar()
+        {
+            ConGranada = false;
+            ultimoLanzamiento = Time.time;
+        }
+
+        /// <summary>Se separa de quien lo lleva y se queda donde está.</summary>
+        public void Soltarse()
+        {
+            Enderezar();
+            transform.SetParent(null, true);
         }
 
         /// <param name="velocidad">En metros por segundo y en el mundo.</param>
@@ -329,7 +406,9 @@ namespace LightWars.Mapas
         /// <summary>Se desploma donde está y desaparece a los pocos segundos.</summary>
         public void Caer()
         {
+            Enderezar();
             caido = true;
+            ConGranada = false;
             // Tumbado ya está en el suelo: solo se le cae la cabeza.
             if (tumba < 0.5f)
                 animador.CrossFade("caer", 0.08f);
@@ -395,8 +474,45 @@ namespace LightWars.Mapas
             // Del pecho a la punta del cañón, y un poco más.
             var largo = empunadura.z + Vector3.Distance(soporte.position, arma.Boca) + 0.1f;
             destinoArrima = !caido && Physics.SphereCast(pecho, 0.06f, hacia, out var pared, largo, Capas.Mapa) ? Mathf.Clamp01((largo - pared.distance) / 0.35f) : 0f;
-            sitioDetras = postura == Postura.Tumbado && Physics.Raycast(transform.position + Vector3.up * 0.25f, -transform.forward, out var detras, 1.6f, Capas.Mapa)
-                ? detras.distance : 9f;
+            sitioDetras = 9f;
+            if (postura != Postura.Tumbado)
+                return;
+            var (pies, giro) = (ladeado ? EnElMundo(recto) : transform.position, transform.eulerAngles.y);
+            (ladera, alza) = Apoyo.Medir(pies, giro);
+            if (Physics.Raycast(pies + Vector3.up * (alza + 0.25f), Quaternion.Euler(-ladera, giro, 0f) * Vector3.back, out var detras, 1.6f, Capas.Mapa))
+                sitioDetras = detras.distance;
+        }
+
+        Vector3 EnElMundo(Pose pose) => transform.parent == null ? pose.position : transform.parent.TransformPoint(pose.position);
+
+        void Enderezar()
+        {
+            if (ladeado && Igual(puesto))
+                transform.SetLocalPositionAndRotation(recto.position, recto.rotation);
+            ladeado = false;
+        }
+
+        bool Igual(Pose pose) => transform.localPosition == pose.position && transform.localRotation == pose.rotation;
+
+        // Tumbado en una cuesta, el cuerpo entero se inclina como ella.
+        void Acostar()
+        {
+            // Si alguien lo ha movido desde el fotograma anterior, ese es su sitio nuevo.
+            if (!ladeado || !Igual(puesto))
+                recto = new Pose(transform.localPosition, transform.localRotation);
+            var t = Time.deltaTime;
+            laderaVista = Mathf.Lerp(laderaVista, ladera, 1f - Mathf.Exp(-14f * t));
+            alzaVista = Mathf.Lerp(alzaVista, alza, 1f - Mathf.Exp(-14f * t));
+            var cuanto = enElMenu ? 0f : Suave(tumba);
+            if (cuanto <= 0f)
+            {
+                if (ladeado)
+                    transform.SetLocalPositionAndRotation(recto.position, recto.rotation);
+                (ladeado, laderaVista, alzaVista) = (false, ladera, alza);
+                return;
+            }
+            transform.SetLocalPositionAndRotation(recto.position + Vector3.up * (alzaVista * cuanto), recto.rotation * Quaternion.Euler(-laderaVista * cuanto, 0f, 0f));
+            (ladeado, puesto) = (true, new Pose(transform.localPosition, transform.localRotation));
         }
 
         // Las piernas van hacia donde camina; el pecho y el arma, hacia donde apunta.
@@ -490,6 +606,9 @@ namespace LightWars.Mapas
         // Después de que la animación coloca el cuerpo.
         void LateUpdate()
         {
+            Acostar();
+            // El arma apunta a donde mira, aunque el cuerpo vaya inclinado.
+            var altura = this.altura - (ladeado ? laderaVista * Suave(tumba) : 0f);
             if (!enElMenu)
                 PosarSombra();
             // El arma sigue el vaivén del cuerpo al correr. Se mide antes de agacharlo.
@@ -520,14 +639,40 @@ namespace LightWars.Mapas
             var recoge = Suave(arrima);
             // Con el arma baja ya no sigue la vista arriba y abajo.
             var mira = Quaternion.Euler(-altura * (1f - 0.8f * baja) - 2.5f * retroceso + 16f * ladeo + 0.7f * respira - 6f * inercia.y, -inercia.x, -0.5f * inercia.x);
-            var agarre = empunadura + EnLaCara * alza + AlDescansar * baja + AlArrimarse * recoge;
+            // Al cambiar de arma, o con el otro brazo ocupado en la granada, baja.
+            var saca = Mathf.Clamp01(1f - (Time.time - ultimoCambio) / SegundosDeCambio);
+            var lanza = (Time.time - ultimoLanzamiento) / SegundosDeLanzar;
+            brazoAtras = Mathf.MoveTowards(brazoAtras, conGranada ? 1f : 0f, Time.deltaTime / (lanza < 1f ? 0.01f : 0.2f));
+            var suelta = Mathf.Max(brazoAtras, lanza < 1f ? ModeloArma.Tramo(1f - lanza, 0f, 0.3f) : 0f);
+            var agarre = empunadura + EnLaCara * alza + AlDescansar * baja + AlArrimarse * recoge + new Vector3(0f, -0.3f * saca * saca - 0.16f * suelta, -0.05f * saca);
             soporte.SetLocalPositionAndRotation(hombros + mira * (agarre + Vector3.back * (0.035f * retroceso) + Vector3.down * (0.08f * ladeo)),
-                mira * Quaternion.Euler(GiroAlDescansar * (baja * (1f - recoge)) + GiroAlArrimarse * recoge) * Quaternion.Euler(0f, 0f, -22f * ladeo));
+                mira * Quaternion.Euler(GiroAlDescansar * (baja * (1f - recoge)) + GiroAlArrimarse * recoge + new Vector3(38f * saca * saca + 14f * suelta, 0f, 0f)) * Quaternion.Euler(0f, 0f, -22f * ladeo));
 
             (brazoDerecho[0].localPosition, brazoIzquierdo[0].localPosition) = (hombroDerecho, hombroIzquierdo);
             // Tumbado se apoya en los codos, bien abiertos.
-            Agarrar(brazoDerecho, reposoDerecho, arma.ManoDerecha(dedosDerechos), Vector3.Lerp(new Vector3(0.95f, -0.45f, -0.1f), new Vector3(0.75f, -0.7f, -0.2f), enPie));
+            var mano = arma.ManoDerecha(dedosDerechos);
+            // Lo que se agarra queda en el mismo sitio de la mano que la empuñadura.
+            var enLaMano = Quaternion.Inverse(mano.rotation) * -mano.position;
+            if (suelta > 0f)
+                mano = Lanzando(mano, hombros, lanza, suelta);
+            Agarrar(brazoDerecho, reposoDerecho, mano, Vector3.Lerp(new Vector3(0.95f, -0.45f, -0.1f), new Vector3(0.75f, -0.7f, -0.2f), enPie));
+            if (granada != null)
+                granada.transform.SetPositionAndRotation(brazoDerecho[2].position + soporte.rotation * mano.rotation * enLaMano, soporte.rotation * mano.rotation);
             Agarrar(brazoIzquierdo, reposoIzquierdo, arma.ManoIzquierda(disparo, recarga, dedosIzquierdos), Vector3.Lerp(new Vector3(-0.9f, -0.5f, 0.2f), new Vector3(-0.6f, -0.8f, 0.1f), enPie));
+        }
+
+        // De atrás, por encima del hombro, hasta delante. Medido desde el arma, como las demás posturas de la mano.
+        Pose Lanzando(Pose enElArma, Vector3 hombros, float lanza, float cuanto)
+        {
+            var t = lanza >= 1f ? 0f : Mathf.Clamp01(lanza / 0.55f);
+            var sitio = t < 0.5f ? Vector3.Lerp(ManoAtras, ManoArriba, Suave(t * 2f)) : Vector3.Lerp(ManoArriba, ManoAbajo, Suave(t * 2f - 1f));
+            // Tumbado no puede echar el brazo tan atrás.
+            sitio = Vector3.Scale(sitio, new Vector3(1f, 1f - 0.45f * tumba, 1f));
+            var giro = soporte.rotation * enElArma.rotation;
+            var girada = Quaternion.AngleAxis(Mathf.Lerp(-95f, 35f, t), transform.right) * giro;
+            var peso = Suave(cuanto);
+            return new Pose(Vector3.Lerp(enElArma.position, soporte.InverseTransformPoint(transform.TransformPoint(hombros + sitio)), peso),
+                Quaternion.Inverse(soporte.rotation) * Quaternion.Slerp(giro, girada, peso));
         }
 
         static float Suave(float x) => x * x * (3f - 2f * x);

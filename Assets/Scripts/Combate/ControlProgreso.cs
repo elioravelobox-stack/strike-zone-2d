@@ -6,7 +6,7 @@ using UnityEngine;
 namespace LightWars.Combate
 {
     /// <summary>
-    /// Armas, personajes y camuflajes del jugador que inició sesión: los ganados y los que lleva puestos. Los logros los lleva el
+    /// Armas, personajes, camuflajes y chalecos del jugador que inició sesión: los ganados y los que lleva puestos. Los logros los lleva el
     /// servidor; aquí se envían los drones derribados y se avisa cuando se gana algo nuevo.
     /// </summary>
     public sealed class ControlProgreso : MonoBehaviour
@@ -25,8 +25,11 @@ namespace LightWars.Combate
         public Logro[] Personajes => progreso?.personajes ?? Array.Empty<Logro>();
         /// <summary>Vacío si todavía no se ejecutó 06_camuflajes.sql.</summary>
         public Logro[] Camuflajes => progreso?.camuflajes ?? Array.Empty<Logro>();
+        /// <summary>Vacío si todavía no se ejecutó 10_chalecos_granadas_y_armas.sql.</summary>
+        public Logro[] Chalecos => progreso?.chalecos ?? Array.Empty<Logro>();
         public DatosArma Arma => CatalogoArmas.Buscar(progreso?.arma);
         public DatosPersonaje Personaje => CatalogoPersonajes.Buscar(progreso?.personaje);
+        public DatosChaleco Chaleco => CatalogoChalecos.Buscar(progreso?.chaleco);
 
         /// <summary>El del arma que lleva. Null si va con su aspecto original.</summary>
         public DatosCamuflaje Camuflaje => CatalogoCamuflajes.Buscar(Array.Find(Armas, a => a.clave == Arma.Clave)?.camuflaje);
@@ -35,6 +38,7 @@ namespace LightWars.Combate
         public event Action<DatosArma> AlGanarArma;
         public event Action<DatosPersonaje> AlGanarPersonaje;
         public event Action<DatosCamuflaje> AlGanarCamuflaje;
+        public event Action<DatosChaleco> AlGanarChaleco;
 
         public void Iniciar(BackendJuego backend) => this.backend = backend;
 
@@ -53,6 +57,8 @@ namespace LightWars.Combate
         public async Task EquiparArmaAsync(string clave) => Aplicar(await backend.Progreso.EquiparArmaAsync(clave));
 
         public async Task ElegirPersonajeAsync(string clave) => Aplicar(await backend.Progreso.ElegirPersonajeAsync(clave));
+
+        public async Task EquiparChalecoAsync(string clave) => Aplicar(await backend.Progreso.EquiparChalecoAsync(clave));
 
         /// <param name="camuflaje">Vacío para volver al aspecto original.</param>
         public async Task ElegirCamuflajeAsync(string arma, string camuflaje) =>
@@ -116,12 +122,13 @@ namespace LightWars.Combate
             if (this == null || !backend.HaySesion)
                 return;
 
-            var (armasAntes, personajesAntes, camuflajesAntes) = (Armas, Personajes, Camuflajes);
+            var (armasAntes, personajesAntes, camuflajesAntes, chalecosAntes) = (Armas, Personajes, Camuflajes, Chalecos);
             progreso = nuevo;
             // El servidor puede tener ya cosas que llegarán en otra versión del juego.
             progreso.armas = Conocidos(progreso.armas, clave => CatalogoArmas.Buscar(clave).Clave == clave);
             progreso.personajes = Conocidos(progreso.personajes, clave => CatalogoPersonajes.Buscar(clave).Clave == clave);
             progreso.camuflajes = Conocidos(progreso.camuflajes, clave => CatalogoCamuflajes.Buscar(clave) != null);
+            progreso.chalecos = Conocidos(progreso.chalecos, clave => CatalogoChalecos.Buscar(clave).Clave == clave);
             AlCambiar?.Invoke();
             foreach (var logro in RecienGanados(armasAntes, Armas))
                 AlGanarArma?.Invoke(CatalogoArmas.Buscar(logro.clave));
@@ -129,6 +136,8 @@ namespace LightWars.Combate
                 AlGanarPersonaje?.Invoke(CatalogoPersonajes.Buscar(logro.clave));
             foreach (var logro in RecienGanados(camuflajesAntes, Camuflajes))
                 AlGanarCamuflaje?.Invoke(CatalogoCamuflajes.Buscar(logro.clave));
+            foreach (var logro in RecienGanados(chalecosAntes, Chalecos))
+                AlGanarChaleco?.Invoke(CatalogoChalecos.Buscar(logro.clave));
         }
 
         static Logro[] Conocidos(Logro[] logros, Predicate<string> existe) =>

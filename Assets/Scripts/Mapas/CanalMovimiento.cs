@@ -18,9 +18,12 @@ namespace LightWars.Mapas
         readonly Uri direccion;
         readonly CancellationTokenSource fin = new();
         readonly ConcurrentQueue<Movimiento> recibidos = new();
+        readonly ConcurrentQueue<Lanzamiento> granadas = new();
+        readonly ConcurrentQueue<Lanzamiento> granadasPorEnviar = new();
         readonly SemaphoreSlim hayEnvio = new(0, 1);
         readonly object candado = new();
         Movimiento porEnviar;
+        bool hayMovimiento;
         bool pendiente;
 
         public bool Conectado { get; private set; }
@@ -36,7 +39,23 @@ namespace LightWars.Mapas
         {
             lock (candado)
             {
-                porEnviar = movimiento;
+                (porEnviar, hayMovimiento) = (movimiento, true);
+                if (pendiente)
+                    return;
+                pendiente = true;
+            }
+            hayEnvio.Release();
+        }
+
+        /// <summary>Estas salen todas: no hay otra más nueva que la sustituya.</summary>
+        public void Enviar(Lanzamiento granada)
+        {
+            // Sin conexión, al volver ya habría estallado.
+            if (!Conectado)
+                return;
+            granadasPorEnviar.Enqueue(granada);
+            lock (candado)
+            {
                 if (pendiente)
                     return;
                 pendiente = true;
@@ -45,6 +64,8 @@ namespace LightWars.Mapas
         }
 
         public bool Recibir(out Movimiento movimiento) => recibidos.TryDequeue(out movimiento);
+
+        public bool RecibirGranada(out Lanzamiento granada) => granadas.TryDequeue(out granada);
 
         async Task MantenerAsync()
         {
@@ -83,15 +104,25 @@ namespace LightWars.Mapas
         async Task EnviarAsync(WebSocket red, CancellationToken corte)
         {
             var datos = new byte[Movimiento.Bytes];
+            var granada = new byte[Lanzamiento.Bytes];
             while (true)
             {
                 await hayEnvio.WaitAsync(corte);
+                bool toca;
                 lock (candado)
                 {
-                    porEnviar.Escribir(datos);
-                    pendiente = false;
+                    toca = hayMovimiento;
+                    if (toca)
+                        porEnviar.Escribir(datos);
+                    pendiente = hayMovimiento = false;
                 }
-                await red.SendAsync(new ArraySegment<byte>(datos), WebSocketMessageType.Binary, true, corte);
+                if (toca)
+                    await red.SendAsync(new ArraySegment<byte>(datos), WebSocketMessageType.Binary, true, corte);
+                while (granadasPorEnviar.TryDequeue(out var lanzada))
+                {
+                    lanzada.Escribir(granada);
+                    await red.SendAsync(new ArraySegment<byte>(granada), WebSocketMessageType.Binary, true, corte);
+                }
             }
         }
 
@@ -103,8 +134,12 @@ namespace LightWars.Mapas
                 var llegada = await red.ReceiveAsync(new ArraySegment<byte>(datos), corte);
                 if (llegada.MessageType == WebSocketMessageType.Close)
                     return;
-                if (llegada.EndOfMessage && Movimiento.Leer(datos.AsSpan(0, llegada.Count), out var movimiento))
+                if (!llegada.EndOfMessage)
+                    continue;
+                if (Movimiento.Leer(datos.AsSpan(0, llegada.Count), out var movimiento))
                     recibidos.Enqueue(movimiento);
+                else if (Lanzamiento.Leer(datos.AsSpan(0, llegada.Count), out var granada))
+                    granadas.Enqueue(granada);
             }
         }
 

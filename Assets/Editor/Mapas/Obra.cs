@@ -71,11 +71,11 @@ namespace LightWars.EditorTools
         readonly List<Libre> libres = new();
         readonly List<Bloqueo> solidos = new();
         readonly List<(Vector3 centro, Vector3 medida, Quaternion giro)> choques = new();
-        readonly List<(Vector3 centro, float radio, float alto)> troncos = new();
-        readonly List<(Mesh malla, Vector3 lugar, Quaternion giro, float tamano)> choquesDeMalla = new();
+        readonly List<(Vector3 centro, float radio, float alto, float ocupa)> troncos = new();
+        readonly List<(Mesh malla, Vector3 lugar, Quaternion giro, float tamano, bool redonda)> choquesDeMalla = new();
         readonly List<(Vector3 lugar, Color color, float alcance)> antorchas = new();
         readonly List<(Mesh malla, string sombreado, Action<Material> ajustar)> extras = new();
-        readonly List<(Vector3 centro, Vector3 medida)> limites = new();
+        readonly List<(Vector3 centro, Vector3 medida, Quaternion giro)> limites = new();
         readonly System.Random azar;
 
         /// <summary>Hacia dónde está el sol.</summary>
@@ -239,8 +239,8 @@ namespace LightWars.EditorTools
                 if (Mathf.Abs(q.x) < s.medio.x + margen && Mathf.Abs(q.z) < s.medio.z + margen)
                     return true;
             }
-            foreach (var (centro, radio, _) in troncos)
-                if (new Vector2(centro.x - x, centro.z - z).magnitude < radio + margen)
+            foreach (var (centro, _, _, ocupa) in troncos)
+                if (new Vector2(centro.x - x, centro.z - z).magnitude < ocupa + margen)
                     return true;
             return false;
         }
@@ -261,8 +261,30 @@ namespace LightWars.EditorTools
         /// <summary>Obstáculo que no se ve, como la rampa que hay debajo de una escalera.</summary>
         public void Choque(Vector3 centro, Vector3 medida, Quaternion giro) => choques.Add((centro, medida, giro));
         /// <summary>Tope para los jugadores que las balas atraviesan.</summary>
-        public void Limite(Vector3 centro, Vector3 medida) => limites.Add((centro, medida));
-        public void ChoqueDeTronco(Vector3 centro, float radio, float alto) => troncos.Add((centro, radio, alto));
+        public void Limite(Vector3 centro, Vector3 medida, Quaternion? giro = null) => limites.Add((centro, medida, giro ?? Quaternion.identity));
+
+        /// <summary>Tope de ocho lados: en uno cuadrado las balas se pararían en el aire, delante de lo redondo.</summary>
+        /// <param name="centro">A media altura.</param>
+        public void ChoqueRedondo(Vector3 centro, float radio, float alto, Quaternion giro)
+        {
+            for (var k = 0; k < 4; k++)
+                choques.Add((centro, new Vector3(radio * 1.86f, alto, radio * 0.77f), giro * Quaternion.Euler(0f, k * 45f, 0f)));
+        }
+
+        /// <summary>Lo que hay debajo de una rampa, macizo: nadie se mete dentro ni por los lados ni por detrás.</summary>
+        /// <param name="pie">Centro del borde de abajo.</param>
+        public void Relleno(Vector3 pie, Quaternion giro, float ancho, float alto, float fondo, int peldanos)
+        {
+            // Una caja dentro de otra, cada una un poco más alta y más corta. Ninguna asoma por encima de la rampa.
+            for (var k = 1; k < peldanos; k += 2)
+            {
+                var (h, z) = (alto * k / peldanos, fondo * k / peldanos);
+                Choque(pie + giro * new Vector3(0f, h / 2f, (z + fondo) / 2f), new Vector3(ancho, h, fondo - z), giro);
+            }
+        }
+
+        /// <param name="ocupa">El sitio que se deja libre alrededor para las plantas, si es más que el tronco.</param>
+        public void ChoqueDeTronco(Vector3 centro, float radio, float alto, float ocupa = 0f) => troncos.Add((centro, radio, alto, Mathf.Max(radio, ocupa)));
         public void Antorcha(Vector3 lugar, Color color, float alcance) => antorchas.Add((lugar, color, alcance));
 
         /// <summary>Muro en ruinas: tramos de distinta altura con piedras sueltas encima.</summary>
@@ -322,7 +344,8 @@ namespace LightWars.EditorTools
         /// <summary>Escalera de piedra. Por debajo lleva una rampa lisa, para subir sin tropiezos.</summary>
         /// <param name="pie">Centro del borde de abajo.</param>
         /// <param name="sube">Hacia dónde sube.</param>
-        public void Escalera(string material, Vector3 pie, Vector3 sube, float ancho, float alto, float fondo, float musgo)
+        /// <param name="alAire">Sin muros a los lados: se tapan, para que no se vea hueca.</param>
+        public void Escalera(string material, Vector3 pie, Vector3 sube, float ancho, float alto, float fondo, float musgo, bool alAire = false)
         {
             var giro = Quaternion.LookRotation(sube, Vector3.up);
             var peldanos = Mathf.RoundToInt(alto / 0.25f);
@@ -344,6 +367,12 @@ namespace LightWars.EditorTools
             var rampa = giro * Quaternion.Euler(-angulo, 0f, 0f);
             var largoRampa = Mathf.Sqrt(alto * alto + fondo * fondo);
             Choque(pie + giro * new Vector3(0f, alto / 2f, fondo / 2f) - rampa * Vector3.up * 0.3f + Vector3.up * contra * 0.35f, new Vector3(ancho, 0.6f, largoRampa + 0.1f), rampa);
+            Relleno(pie, giro, ancho, alto, fondo, peldanos);
+            if (!alAire)
+                return;
+            foreach (var lado in new[] { -1f, 1f })
+            for (var i = 1; i < peldanos; i++)
+                Lamina(material, pie + giro * new Vector3(lado * (ancho / 2f - 0.03f), i * contra / 2f, (i + 0.5f) * huella), giro * Vector3.forward * (lado * huella), Vector3.up * (i * contra), Color.white * 0.9f, musgo);
         }
 
         /// <summary>Columna de tambores. Con "rota" le falta la parte de arriba.</summary>
@@ -361,7 +390,7 @@ namespace LightWars.EditorTools
             }
             if (!rota)
                 Bloque("roca", pie + Vector3.up * (alto - 0.15f), new Vector3(radio * 2.8f, 0.3f, radio * 2.8f), Quaternion.Euler(0f, Azar(-2f, 2f), 0f), 0.05f, musgo, choca: false, conBase: true);
-            choques.Add((pie + Vector3.up * (alto / 2f), new Vector3(radio * 1.75f, alto, radio * 1.75f), Quaternion.identity));
+            ChoqueRedondo(pie + Vector3.up * (alto / 2f), radio, alto, Quaternion.identity);
         }
 
         public void Tambor(Vector3 pie, Quaternion giro, float radio, float alto, float musgo, bool conTapas, string material = "arenisca",
@@ -442,8 +471,9 @@ namespace LightWars.EditorTools
         }
 
         /// <param name="choca">Con true frena a los jugadores y a las balas.</param>
+        /// <param name="conHuecos">Las caras con que se frena a los jugadores en lo que tiene entrantes, como las raíces de un árbol. Con 0 se redondea.</param>
         public void Poner(Molde molde, string material, Vector3 lugar, Quaternion giro, float tamano, float musgo, bool choca, bool vertical = false,
-            Color? tono = null)
+            Color? tono = null, int conHuecos = 0)
         {
             var (puntos, normales) = (molde.puntos.Select(p => lugar + giro * p * tamano).ToArray(), molde.normales.Select(n => giro * n).ToArray());
             var escala = 1f / MetrosPorTextura[material];
@@ -475,16 +505,16 @@ namespace LightWars.EditorTools
                 uv = uv.ToArray(), tonos = de.Select(v => molde.tonos[v] * mezcla).ToArray(), triangulos = triangulos.ToArray(), musgo = musgo
             });
             if (choca)
-                choquesDeMalla.Add((MallaDeChoque(molde), lugar, giro, tamano));
+                choquesDeMalla.Add((MallaDeChoque(molde, conHuecos), lugar, giro, tamano, conHuecos == 0));
         }
 
         readonly Dictionary<Molde, Mesh> mallasDeChoque = new();
 
-        Mesh MallaDeChoque(Molde molde)
+        Mesh MallaDeChoque(Molde molde, int caras)
         {
             if (mallasDeChoque.TryGetValue(molde, out var malla))
                 return malla;
-            var (p, t) = Simplificador.Reducir(molde.puntos, molde.triangulos, Mathf.Min(molde.triangulos.Length / 3, 160), null, out _);
+            var (p, t) = Simplificador.Reducir(molde.puntos, molde.triangulos, Mathf.Min(molde.triangulos.Length / 3, caras > 0 ? caras : 160), null, out _);
             malla = new Mesh { name = "choque" + mallasDeChoque.Count, vertices = p, triangles = t };
             return mallasDeChoque[molde] = malla;
         }

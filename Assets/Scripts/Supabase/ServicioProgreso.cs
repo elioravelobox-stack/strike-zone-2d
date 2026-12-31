@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace LightWars.Backend
 {
-    /// <summary>Lo elegido y los logros. Los nombres coinciden con el JSON de 06_camuflajes.sql.</summary>
+    /// <summary>Lo elegido y los logros. Los nombres coinciden con el JSON de 10_chalecos_granadas_y_armas.sql.</summary>
     [Serializable]
     public sealed class Progreso
     {
@@ -13,9 +13,11 @@ namespace LightWars.Backend
         public string personaje;
         public Logro[] personajes;
         public Logro[] camuflajes;
+        public string chaleco;
+        public Logro[] chalecos;
     }
 
-    /// <summary>Un arma, un personaje o un camuflaje, y lo que falta para ganarlo.</summary>
+    /// <summary>Un arma, un personaje, un camuflaje o un chaleco, y lo que falta para ganarlo.</summary>
     [Serializable]
     public sealed class Logro
     {
@@ -39,7 +41,7 @@ namespace LightWars.Backend
     }
 
     /// <summary>
-    /// Armas, personajes y camuflajes que se ganan con logros. El servidor cuenta las partidas y decide cuáles están ganados.
+    /// Armas, personajes, camuflajes y chalecos que se ganan con logros. El servidor cuenta las partidas y decide cuáles están ganados.
     /// </summary>
     public sealed class ServicioProgreso
     {
@@ -58,6 +60,9 @@ namespace LightWars.Backend
         /// <param name="camuflaje">Vacío para volver al aspecto original.</param>
         public Task<Progreso> ElegirCamuflajeAsync(string arma, string camuflaje) =>
             PedirAsync("elegir_camuflaje", JsonUtility.ToJson(new CamuflajeJson { clave_arma = arma, clave_camuflaje = camuflaje }));
+
+        public Task<Progreso> EquiparChalecoAsync(string clave) =>
+            PedirAsync("equipar_chaleco", JsonUtility.ToJson(new ChalecoJson { clave_chaleco = clave }));
 
         public Task<Progreso> SumarDronesAsync(int cantidad) =>
             PedirAsync("sumar_drones", JsonUtility.ToJson(new DronesJson { cantidad = cantidad }));
@@ -82,6 +87,12 @@ namespace LightWars.Backend
         {
             public string clave_arma;
             public string clave_camuflaje;
+        }
+
+        [Serializable]
+        class ChalecoJson
+        {
+            public string clave_chaleco;
         }
 
         [Serializable]
