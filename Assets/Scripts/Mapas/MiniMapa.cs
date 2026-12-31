@@ -7,8 +7,8 @@ using UnityEngine.UI;
 namespace LightWars.Mapas
 {
     /// <summary>
-    /// Plano pequeño del mapa entero: una flecha para quien juega y, durante un momento, un punto del color de la camiseta donde un rival
-    /// acaba de disparar. Quien no dispara no sale, salvo que sea de la misma escuadra. Se ve a través de él, para que no tape la partida.
+    /// Plano pequeño del mapa entero: una flecha para quien juega y un punto de su color donde está cada uno de los demás, que late cuando
+    /// dispara. Se ve a través de él, para que no tape la partida.
     /// </summary>
     public sealed class MiniMapa : MonoBehaviour
     {
@@ -16,9 +16,6 @@ namespace LightWars.Mapas
         // Lo que asoma del muro que cierra el mapa.
         const float Orla = 0.5f;
         const int PuntosDeMarca = 64;
-        // Lo que se ve a un rival desde su último disparo, y en cuánto se apaga al final.
-        const float SegundosALaVista = 2.5f;
-        const float SegundosDeApagado = 0.9f;
         const float SegundosDeLatido = 0.25f;
 
         public static readonly Color32 Libre = new(20, 26, 32, 84);
@@ -53,8 +50,6 @@ namespace LightWars.Mapas
         public void Anadir(Rival rival)
         {
             var marca = Marcar("Punto " + rival.Id, punto, rival.Color, 32f);
-            marca.gameObject.AddComponent<CanvasGroup>();
-            marca.gameObject.SetActive(false);
             rivales.Add((rival, marca));
             // La flecha propia siempre queda encima.
             yo.SetAsLastSibling();
@@ -71,21 +66,11 @@ namespace LightWars.Mapas
             }
             foreach (var (rival, marca) in rivales)
             {
-                var hace = rival == null ? float.MaxValue : Time.time - rival.UltimoDisparo;
-                if (rival != null && rival.Companero)
-                {
-                    marca.gameObject.SetActive(rival.Vivo);
-                    Colocar(marca, rival.transform.position);
-                    marca.localScale = Vector3.one * Latido(hace);
-                    continue;
-                }
-                marca.gameObject.SetActive(rival != null && rival.Vivo && hace < SegundosALaVista);
+                marca.gameObject.SetActive(rival != null && rival.Vivo);
                 if (!marca.gameObject.activeSelf)
                     continue;
-                Colocar(marca, rival.LugarDelDisparo);
-                marca.GetComponent<CanvasGroup>().alpha = Mathf.Clamp01((SegundosALaVista - hace) / SegundosDeApagado);
-                // Late con cada disparo.
-                marca.localScale = Vector3.one * Latido(hace);
+                Colocar(marca, rival.transform.position);
+                marca.localScale = Vector3.one * Latido(Time.time - rival.UltimoDisparo);
             }
         }
 

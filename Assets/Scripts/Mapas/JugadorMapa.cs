@@ -26,8 +26,12 @@ namespace LightWars.Mapas
         const float SubidaAlApuntar = 0.6f;
         const float AnguloCorriente = 40f;
         const float EnElCristal = 0.86f;
-        // Con el botón de la granada pulsado más que esto, se lanza al levantar el dedo.
-        const float SegundosParaApuntarla = 0.3f;
+        // Lo que hay que mover el dedo, en altos de pantalla, para pasar de la granada más floja a la más fuerte.
+        const float RecorridoDeFuerza = 0.45f;
+        const float FuerzaAlSacar = 0.5f;
+        // Un toque tan corto y sin mover el dedo fue sin querer: no gasta una granada.
+        const float SegundosDeToque = 0.18f;
+        const float MovidoEnUnToque = 0.02f;
 
         // Lo que se apaga mientras se está en el mapa.
         readonly List<Behaviour> apagados = new();
@@ -52,11 +56,11 @@ namespace LightWars.Mapas
         AudioSource altavoz;
         AudioClip sonidoAnilla, sonidoCambio, sonidoRecoger;
         bool granadaLista;
-        // Desde cuándo tiene pulsado el botón de la granada, y si con ese toque la sacó.
+        // Desde cuándo tiene pulsado el botón de la granada, cuánto ha movido el dedo y la fuerza que le está dando.
+        bool pulsandoGranada;
         float inicioGranada;
-        bool pulsandoGranada, recienSacada;
-        // El dedo que lanzó con el gatillo tiene que levantarse antes de volver a disparar.
-        bool esperaGatillo;
+        float movidoGranada;
+        float fuerza;
 
         public Mapa Mapa => mapa;
         public HudCombate Hud { get; private set; }
@@ -72,8 +76,10 @@ namespace LightWars.Mapas
         public bool EnSegunda => enMano == 1;
         /// <summary>Las que le quedan.</summary>
         public int Granadas { get; private set; }
-        /// <summary>Tiene una en la mano, lista para lanzarla.</summary>
+        /// <summary>Tiene una en la mano: saldrá al levantar el dedo.</summary>
         public bool GranadaLista => granadaLista;
+        /// <summary>Con cuánta fuerza saldría ahora, de 0 a 1.</summary>
+        public float Fuerza => fuerza;
         public Caminante Caminante => caminante;
         public MandosMapa Mandos => mandos;
         public BalasMapa Balas => balas;
@@ -164,7 +170,7 @@ namespace LightWars.Mapas
             caminante.AnguloDeMira = datos.AnguloDeMira;
 
             Hud = new GameObject("HudCombate").AddComponent<HudCombate>();
-            Hud.PonerGranadas();
+            Hud.PonerGranadas(ApuntarGranada);
             Hud.AlRecargar = () => arma.Recargar();
             mandos = MandosMapa.Crear(Hud);
             Hud.PonerBotonesDeCuerpo(caminante.Saltar, caminante.PulsarAgachar, () => Ver(!caminante.TerceraPersona),
@@ -263,39 +269,62 @@ namespace LightWars.Mapas
                 SoltarGranada();
         }
 
-        // Un toque la saca o la guarda; con ella en la mano, se lanza con el gatillo. Si se deja pulsado el botón, se apunta y sale al levantar el dedo.
+        // Todo con el mismo dedo: se saca al pulsar el botón, sin soltarlo se apunta y se mide la fuerza, y sale al levantarlo.
         void LlevarGranada()
         {
             var pulsa = Hud.TomandoGranada;
-            if (pulsa && !pulsandoGranada)
-            {
-                (inicioGranada, recienSacada) = (Time.time, !granadaLista);
-                if (!granadaLista && Granadas > 0)
-                    TomarGranada();
-            }
+            if (pulsa && !pulsandoGranada && Granadas > 0)
+                TomarGranada();
             else if (!pulsa && pulsandoGranada && granadaLista)
             {
-                if (Time.time > inicioGranada + SegundosParaApuntarla)
-                    LanzarGranada();
-                else if (!recienSacada)
+                var deToque = Time.time < inicioGranada + SegundosDeToque && movidoGranada < MovidoEnUnToque;
+                if (deToque)
+                    Hud.ExplicarGranada();
+                if (deToque || Hud.CancelaGranada)
                     SoltarGranada();
+                else
+                    LanzarGranada();
             }
             pulsandoGranada = pulsa;
-            if (esperaGatillo && !Hud.Disparando)
-                esperaGatillo = false;
-            if (granadaLista && Hud.Disparando && !esperaGatillo)
-                LanzarGranada();
-            if (granadaLista)
-                punteria.Mostrar(Granada.Preparar(caminante.Ojos, camara.transform.rotation, caminante.Marcha), caminante.TerceraPersona ? muneco.ManoDerecha : null);
-            else
+            if (!pulsa)
+                movidoGranada = 0f;
+            if (!granadaLista || Hud.CancelaGranada)
+            {
                 punteria.Esconder();
+                return;
+            }
+            var cae = punteria.Mostrar(Tiro, caminante.TerceraPersona ? muneco.ManoDerecha : null) - caminante.transform.position;
+            Hud.MostrarFuerza(fuerza, new Vector2(cae.x, cae.z).magnitude);
+        }
+
+        Lanzamiento Tiro => Granada.Preparar(caminante.Ojos, camara.transform.rotation, caminante.Marcha, fuerza);
+
+        // Hacia los lados gira la vista; hacia arriba la manda más lejos y hacia abajo, más cerca. Lo que pase de los topes sube o baja la vista.
+        void ApuntarGranada(Vector2 pixeles)
+        {
+            movidoGranada += pixeles.magnitude / Screen.height;
+            if (!granadaLista)
+            {
+                mandos.Girar(pixeles);
+                return;
+            }
+            var recorrido = RecorridoDeFuerza * Screen.height;
+            var pedida = fuerza + pixeles.y / recorrido;
+            fuerza = Mathf.Clamp01(pedida);
+            mandos.Girar(new Vector2(pixeles.x, (pedida - fuerza) * recorrido));
+        }
+
+        // Si entra una llamada, el teléfono levanta el dedo por su cuenta: que no la tire.
+        void OnApplicationFocus(bool enUso)
+        {
+            if (!enUso && !espectador && Hud != null)
+                SoltarGranada();
         }
 
         void TomarGranada()
         {
             granadaLista = true;
-            // Con el gatillo ya pulsado no debe salir sola.
-            esperaGatillo = Hud.Disparando;
+            (inicioGranada, fuerza) = (Time.time, FuerzaAlSacar);
             caminante.Apuntando = false;
             arma.ConGranada = muneco.ConGranada = true;
             altavoz.PlayOneShot(sonidoAnilla);
@@ -315,8 +344,8 @@ namespace LightWars.Mapas
 
         void LanzarGranada()
         {
-            var sale = Granada.Preparar(caminante.Ojos, camara.transform.rotation, caminante.Marcha);
-            (granadaLista, esperaGatillo) = (false, true);
+            var sale = Tiro;
+            granadaLista = false;
             arma.Lanzar();
             muneco.Lanzar();
             punteria.Esconder();
@@ -408,7 +437,7 @@ namespace LightWars.Mapas
             arma.PonerSombra(muneco.EnSombra);
             if (arma.Recargando)
                 muneco.Recargar();
-            if (Hud.Disparando && !esperaGatillo && !granadaLista && Time.time >= finEspera && arma.IntentarDisparar())
+            if (Hud.Disparando && !granadaLista && Time.time >= finEspera && arma.IntentarDisparar())
                 Disparar();
         }
 

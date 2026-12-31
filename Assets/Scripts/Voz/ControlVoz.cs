@@ -16,6 +16,7 @@ namespace LightWars.Voz
     public sealed class ControlVoz : MonoBehaviour
     {
         readonly Dictionary<int, Altavoz> altavoces = new();
+        SalidaDeVoces salida;
         ControlSala sala;
         CanalVoz canal;
         string salaDelCanal;
@@ -60,9 +61,9 @@ namespace LightWars.Voz
                 return;
             canal?.Dispose();
             canal = null;
-            foreach (var altavoz in altavoces.Values)
-                Destroy(altavoz.gameObject);
             altavoces.Clear();
+            if (salida != null)
+                salida.Poner(Array.Empty<ColaDeVoz>());
             salaDelCanal = toca;
             if (toca != null)
                 canal = new CanalVoz(ServidorMovimiento.Direccion, toca, sala.YoId);
@@ -149,7 +150,12 @@ namespace LightWars.Voz
                 if (quien == null)
                     continue;
                 if (!altavoces.TryGetValue(paquete.Quien, out var altavoz))
-                    altavoces[paquete.Quien] = altavoz = Altavoz.Crear(transform, quien.gamertag);
+                {
+                    altavoces[paquete.Quien] = altavoz = new Altavoz(quien.gamertag);
+                    if (salida == null)
+                        salida = SalidaDeVoces.Crear(transform);
+                    salida.Poner(altavoces.Values.Select(a => a.Cola).ToArray());
+                }
                 altavoz.Anadir(paquete.Voz);
             }
             while (microfono != null && microfono.Leer(PaqueteDeVoz.Muestras) is { Length: PaqueteDeVoz.Muestras } voz)
@@ -160,7 +166,7 @@ namespace LightWars.Voz
         void Mandar(short[] voz)
         {
             salen.Clear();
-            entrada.Tratar(voz, salen);
+            entrada.Tratar(voz, salen, salida == null ? 0f : salida.Nivel);
             if (canal == null)
                 return;
             foreach (var paquete in salen)

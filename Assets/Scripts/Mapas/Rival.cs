@@ -43,9 +43,8 @@ namespace LightWars.Mapas
         public bool EnSegunda { get; private set; }
         public Postura Postura => postura;
         public bool Protegido => Time.time < finProteccion;
-        /// <summary>Cuándo y dónde disparó por última vez: disparar lo delata en el plano de los demás.</summary>
+        /// <summary>Cuándo disparó por última vez: su punto late en el plano de los demás.</summary>
         public float UltimoDisparo { get; private set; } = float.MinValue;
-        public Vector3 LugarDelDisparo { get; private set; }
 
         /// <param name="caidas">Vidas que ya perdió, si se entra con la partida empezada.</param>
         public static Rival Crear(string id, string personaje, DatosArma arma, DatosCamuflaje camuflaje, Color color, Transform inicio, int caidas,
@@ -204,7 +203,7 @@ namespace LightWars.Mapas
             if (visto.disparos == disparos)
                 return;
             disparos = visto.disparos;
-            (UltimoDisparo, LugarDelDisparo) = (Time.time, visto.posicion);
+            UltimoDisparo = Time.time;
             muneco.Disparar();
             Trazar(Quaternion.Euler(-altura, visto.giro, 0f) * Vector3.forward);
         }

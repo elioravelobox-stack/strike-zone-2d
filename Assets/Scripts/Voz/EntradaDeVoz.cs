@@ -5,7 +5,8 @@ namespace LightWars.Voz
 {
     /// <summary>
     /// Prepara lo que oye el micrófono antes de enviarlo: quita los golpes graves, iguala el volumen de quien habla bajo con el de quien
-    /// grita y decide qué es voz. Guarda lo justo de antes de cada frase para que no se pierda la primera sílaba.
+    /// grita y decide qué es voz. Guarda lo justo de antes de cada frase para que no se pierda la primera sílaba. No espera a que callen los
+    /// demás: se puede hablar encima de otro igual que en persona.
     /// </summary>
     public sealed class EntradaDeVoz
     {
@@ -15,6 +16,9 @@ namespace LightWars.Voz
         // Lo que sube el sonido sobre el ruido del sitio para que cuente como voz. Para seguir hablando basta con menos.
         const float VecesParaEmpezar = 2.8f, VecesParaSeguir = 1.8f;
         const float VozMinima = 70f, SeguirMinimo = 45f;
+        // Lo que vuelve a entrar del altavoz cuando el teléfono quita el eco, respecto a lo que suena. Con los demás callados o el volumen
+        // bajo casi no cuenta, y en medio de otras voces basta con hablar normal.
+        const float SeCuela = 0.035f * short.MaxValue;
         // Entre palabra y palabra no se corta.
         const float SegundosDeCola = 0.7f;
         const int PaquetesDeAntes = 2;
@@ -51,11 +55,12 @@ namespace LightWars.Voz
 
         /// <param name="voz">Un paquete recién salido del micrófono. Se cambia por dentro.</param>
         /// <param name="salen">Aquí se añaden los que hay que enviar ahora: ninguno, este, o este y los de antes.</param>
-        public void Tratar(short[] voz, List<short[]> salen)
+        /// <param name="otros">Lo fuerte que suenan las voces de los demás por el altavoz del teléfono, de 0 a 1.</param>
+        public void Tratar(short[] voz, List<short[]> salen, float otros = 0f)
         {
             var hablaba = Habla;
             for (var i = 0; i + Trozo <= voz.Length; i += Trozo)
-                TratarTrozo(voz, i);
+                TratarTrozo(voz, i, otros * SeCuela);
             if (!Habla && !hablaba)
             {
                 antes.Enqueue(voz);
@@ -68,7 +73,7 @@ namespace LightWars.Voz
             salen.Add(voz);
         }
 
-        void TratarTrozo(short[] voz, int desde)
+        void TratarTrozo(short[] voz, int desde, float eco)
         {
             var fuerza = 0f;
             for (var i = desde; i < desde + Trozo; i++)
@@ -81,15 +86,18 @@ namespace LightWars.Voz
             }
             fuerza = Mathf.Sqrt(fuerza / Trozo);
 
-            var suena = fuerza > (Habla ? Mathf.Max(SeguirMinimo, ruido * VecesParaSeguir) : Mathf.Max(VozMinima, ruido * VecesParaEmpezar));
+            var suenanOtros = eco > SeguirMinimo;
+            var suena = fuerza > (Habla ? Mathf.Max(SeguirMinimo, ruido * VecesParaSeguir, eco * 0.7f) : Mathf.Max(VozMinima, ruido * VecesParaEmpezar, eco));
             // Un chasquido suelto no es una palabra.
             seguidos = suena ? seguidos + 1 : 0;
             cola = suena && (Habla || seguidos >= 2) ? SegundosDeCola : Mathf.Max(0f, cola - SegundosPorTrozo);
-            // El ruido del sitio es lo más bajo que se oye: baja deprisa y sube despacio, más todavía mientras se habla.
-            ruido = Mathf.Clamp(fuerza < ruido ? Mathf.Lerp(ruido, fuerza, 0.2f) : ruido * (Habla ? 1.002f : 1.012f), 4f, 1500f);
+            // El ruido del sitio es lo más bajo que se oye: baja deprisa y sube despacio, más todavía mientras se habla. Las voces de los demás
+            // no cuentan como ruido del sitio.
+            ruido = Mathf.Clamp(fuerza < ruido ? Mathf.Lerp(ruido, fuerza, 0.2f) : ruido * (suenanOtros ? 1f : Habla ? 1.002f : 1.012f), 4f, 1500f);
 
+            // Con otros sonando se sube con más calma, para no agrandar lo que se cuela del altavoz.
             if (suena)
-                nivel = Mathf.Lerp(nivel, fuerza, fuerza > nivel ? 0.35f : 0.03f);
+                nivel = Mathf.Lerp(nivel, fuerza, fuerza > nivel ? 0.35f : suenanOtros ? 0.01f : 0.03f);
             var destino = Mathf.Clamp(Objetivo / Mathf.Max(nivel, 1f), BajaComoMucho, SubeComoMucho) * (suena ? 1f : EntrePalabras);
             // Baja en un trozo, para que un grito no sature, y sube con más calma.
             var antesDe = ganancia;

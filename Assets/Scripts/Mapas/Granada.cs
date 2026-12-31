@@ -123,6 +123,9 @@ namespace LightWars.Mapas
         const float Rapidez = 15.5f;
         // Sale algo por encima de hacia donde se mira, como al lanzar de verdad.
         const float SubeAlLanzar = 9f;
+        // De dejarla caer a unos pasos a tirarla lo más lejos que se puede. Cuanto más lejos, más arriba sale.
+        const float RapidezFloja = 5f, RapidezFuerte = 21f;
+        const float SubeFloja = 6f, SubeFuerte = 18f;
 
         static GameObject modelo;
         static AudioClip rebote;
@@ -152,13 +155,19 @@ namespace LightWars.Mapas
         /// <param name="ojos">Desde dónde mira.</param>
         /// <param name="mira">Hacia dónde.</param>
         /// <param name="marcha">Lo que lleva andado se suma al tiro.</param>
-        public static Lanzamiento Preparar(Vector3 ojos, Quaternion mira, Vector3 marcha)
+        public static Lanzamiento Preparar(Vector3 ojos, Quaternion mira, Vector3 marcha) => Preparar(ojos, mira, marcha, Rapidez, SubeAlLanzar);
+
+        /// <param name="fuerza">De 0 a 1. Cada poco que sube la lleva más o menos los mismos metros más allá.</param>
+        public static Lanzamiento Preparar(Vector3 ojos, Quaternion mira, Vector3 marcha, float fuerza) => Preparar(ojos, mira, marcha,
+            Mathf.Sqrt(Mathf.Lerp(RapidezFloja * RapidezFloja, RapidezFuerte * RapidezFuerte, fuerza)), Mathf.Lerp(SubeFloja, SubeFuerte, fuerza));
+
+        static Lanzamiento Preparar(Vector3 ojos, Quaternion mira, Vector3 marcha, float rapidez, float sube)
         {
             var mano = ojos + mira * new Vector3(0.16f, 0.02f, 0.3f);
             // Pegado a una pared, la mano no pasa al otro lado.
             if (Physics.Linecast(ojos, mano, Capas.Mapa) || Physics.CheckSphere(mano, 0.07f, Capas.Mapa))
                 mano = ojos;
-            return new Lanzamiento { desde = mano, velocidad = mira * Quaternion.Euler(-SubeAlLanzar, 0f, 0f) * Vector3.forward * Rapidez + marcha * 0.5f }.Redondeado;
+            return new Lanzamiento { desde = mano, velocidad = mira * Quaternion.Euler(-sube, 0f, 0f) * Vector3.forward * rapidez + marcha * 0.5f }.Redondeado;
         }
 
         /// <summary>Si una explosión le da a alguien: a su alcance y sin una pared por medio.</summary>

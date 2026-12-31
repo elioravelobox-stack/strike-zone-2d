@@ -100,7 +100,8 @@ namespace LightWars.Mapas
         /// <summary>Lo que gira la vista al arrastrar el dedo, con la sensibilidad que tenga puesta.</summary>
         public static Vector2 Grados(Vector2 pixeles) => pixeles * (GradosPorAlto * Preferencias.Veces(Preferencias.Sensibilidad) / Screen.height);
 
-        void Girar(Vector2 pixeles) => giro += Grados(pixeles);
+        /// <summary>Gira la vista como si el dedo se hubiera arrastrado por la pantalla.</summary>
+        public void Girar(Vector2 pixeles) => giro += Grados(pixeles);
 
         // La palanca aparece donde cae el pulgar.
         void Empezar(Vector2 lugar)

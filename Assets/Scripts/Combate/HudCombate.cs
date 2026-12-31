@@ -11,6 +11,7 @@ namespace LightWars.Combate
     public sealed class HudCombate : MonoBehaviour
     {
         const float SegundosDeMarca = 0.12f;
+        const float SegundosDeConsejo = 2.5f;
 
         static readonly Color EnLaMira = new(1f, 0.75f, 0.1f);
         static readonly Color Oscuro = new(0.03f, 0.04f, 0.05f, 0.38f);
@@ -29,6 +30,14 @@ namespace LightWars.Combate
         readonly List<BotonMantener> agacharse = new();
         readonly List<Image> apuntar = new();
         readonly List<BotonMantener> granadas = new();
+        // Solo mientras se tiene una en la mano: dónde soltar el dedo para guardarla, y con cuánta fuerza saldría.
+        Image cancelar;
+        bool puedeCancelar;
+        GameObject medidor;
+        Image barraFuerza;
+        Text textoMetros;
+        int metrosVistos = -1;
+        Text consejo;
         TarjetaArmas tarjeta;
         GameObject tomar;
         Image peligro;
@@ -47,6 +56,8 @@ namespace LightWars.Combate
         public bool Disparando => gatillos.Exists(g => g.Pulsado);
         public bool Agachando => agacharse.Exists(b => b.Pulsado);
         public bool TomandoGranada => granadas.Exists(b => b.Pulsado);
+        /// <summary>El dedo de la granada está sobre CANCELAR: al levantarlo no sale.</summary>
+        public bool CancelaGranada { get; private set; }
 
         public void MarcarImpacto() => finMarca = Time.time + SegundosDeMarca;
 
@@ -78,17 +89,31 @@ namespace LightWars.Combate
         /// <summary>Arrastrar el pulgar sin soltar el gatillo. Recibe píxeles.</summary>
         public void AlArrastrarGatillo(Action<Vector2> accion)
         {
-            // También con el pulgar en la granada, para apuntarla antes de soltar.
-            foreach (var boton in System.Linq.Enumerable.Concat(gatillos, granadas))
+            foreach (var boton in gatillos)
                 boton.gameObject.AddComponent<Mapas.ZonaTactil>().AlArrastrar = (_, movido) => accion(movido);
         }
 
-        /// <summary>El botón de las granadas. Va antes de los mandos, para que también se pueda apuntar con ese pulgar.</summary>
-        public void PonerGranadas()
+        /// <summary>El botón de las granadas.</summary>
+        /// <param name="alArrastrar">El dedo se mueve sin haber soltado el botón. Recibe píxeles.</param>
+        public void PonerGranadas(Action<Vector2> alArrastrar)
         {
             granadas.AddRange(Botones("granada"));
+            if (granadas.Count == 0)
+                return;
+            CrearMedidor();
             foreach (var boton in granadas)
             {
+                var dedo = boton.gameObject.AddComponent<Mapas.ZonaTactil>();
+                dedo.AlTocar = lugar =>
+                {
+                    puedeCancelar = false;
+                    MirarSiCancela(lugar);
+                };
+                dedo.AlArrastrar = (lugar, movido) =>
+                {
+                    MirarSiCancela(lugar);
+                    alArrastrar(movido);
+                };
                 var cuenta = Rectangulo("Cuenta", Vector2.one, Vector2.zero, Vector2.one * 54f, new Color(0.03f, 0.04f, 0.05f, 0.85f));
                 cuenta.sprite = Imagenes.Buscar("Iconos/circulo");
                 cuenta.rectTransform.SetParent(boton.transform, false);
@@ -97,6 +122,70 @@ namespace LightWars.Combate
                 boton.gameObject.AddComponent<CanvasGroup>();
             }
         }
+
+        // Al lado de los botones y más abajo: no queda en el camino de quien apunta.
+        void CrearMedidor()
+        {
+            var derecha = Mandos.Uno("granada").derecha;
+            cancelar = BotonRedondo.Crear(zona, "CANCELAR", "cerrar", 150f);
+            cancelar.raycastTarget = false;
+            new PiezaMando { derecha = derecha, x = 890f, y = 110f, tamano = 150f }.Colocar(cancelar.rectTransform);
+
+            var marco = Rectangulo("Fuerza", new Vector2(0.5f, 0.5f), new Vector2(170f, 0f), new Vector2(26f, 216f), new Color(0.03f, 0.04f, 0.05f, 0.6f));
+            medidor = marco.gameObject;
+            barraFuerza = Rectangulo("Barra", Vector2.zero, Vector2.zero, Vector2.zero, Color.white);
+            var barra = barraFuerza.rectTransform;
+            barra.SetParent(marco.transform, false);
+            (barra.offsetMin, barra.offsetMax) = (Vector2.one * 5f, Vector2.one * -5f);
+            var metros = Rectangulo("Metros", new Vector2(0.5f, 0f), new Vector2(0f, -30f), new Vector2(130f, 48f), Color.clear);
+            metros.rectTransform.SetParent(marco.transform, false);
+            textoMetros = Texto(metros, "", 38);
+            var borde = textoMetros.gameObject.AddComponent<Outline>();
+            (borde.effectColor, borde.effectDistance) = (new Color(0f, 0f, 0f, 0.85f), new Vector2(2f, -2f));
+            medidor.SetActive(false);
+            cancelar.gameObject.SetActive(false);
+        }
+
+        // Si el botón se puso justo ahí, primero hay que salir del círculo: si no, nunca se podría lanzar.
+        void MirarSiCancela(Vector2 lugar)
+        {
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(cancelar.rectTransform, lugar, null, out var punto);
+            var dentro = punto.magnitude < cancelar.rectTransform.rect.width * 0.6f;
+            puedeCancelar |= !dentro;
+            CancelaGranada = dentro && puedeCancelar;
+            cancelar.color = CancelaGranada ? new Color(0.85f, 0.16f, 0.12f, 0.9f) : new Color(0.55f, 0.1f, 0.08f, 0.6f);
+            cancelar.transform.localScale = Vector3.one * (CancelaGranada ? 1.15f : 1f);
+            medidor.SetActive(medidor.activeSelf && !CancelaGranada);
+        }
+
+        /// <summary>Con cuánta fuerza saldría la granada, de 0 a 1, y a cuántos metros acabaría.</summary>
+        public void MostrarFuerza(float fuerza, float metros)
+        {
+            medidor.SetActive(true);
+            barraFuerza.rectTransform.anchorMax = new Vector2(1f, Mathf.Max(0.03f, fuerza));
+            barraFuerza.color = Color.Lerp(new Color(1f, 0.8f, 0.35f), new Color(1f, 0.3f, 0.12f), fuerza);
+            var enteros = Mathf.RoundToInt(metros);
+            if (enteros == metrosVistos)
+                return;
+            metrosVistos = enteros;
+            textoMetros.text = enteros + " m";
+        }
+
+        /// <summary>Tocó el botón sin mantenerlo: se le dice cómo se lanza.</summary>
+        public void ExplicarGranada()
+        {
+            if (consejo == null)
+            {
+                consejo = Texto(Rectangulo("Consejo", new Vector2(0.5f, 0.5f), new Vector2(0f, -170f), new Vector2(1300f, 60f), Color.clear), "Mantén pulsado GRANADA, mueve el dedo para apuntar y suéltalo", 38);
+                var borde = consejo.gameObject.AddComponent<Outline>();
+                (borde.effectColor, borde.effectDistance) = (new Color(0f, 0f, 0f, 0.85f), new Vector2(2f, -2f));
+            }
+            consejo.enabled = true;
+            CancelInvoke(nameof(QuitarConsejo));
+            Invoke(nameof(QuitarConsejo), SegundosDeConsejo);
+        }
+
+        void QuitarConsejo() => consejo.enabled = false;
 
         /// <summary>La tarjeta para cambiar de arma.</summary>
         public void PonerBotonesDeEquipo(Action cambiar)
@@ -115,9 +204,13 @@ namespace LightWars.Combate
                 boton.GetComponent<Image>().color = enLaMano ? Encendido : BotonRedondo.Relleno;
                 boton.GetComponent<CanvasGroup>().alpha = cuantas > 0 ? 1f : 0.4f;
             }
-            // El gatillo enseña lo que va a salir.
-            foreach (var gatillo in gatillos)
-                gatillo.transform.Find("Icono").GetComponent<Image>().sprite = Imagenes.Buscar(enLaMano ? "Iconos/granada" : "Iconos/bala");
+            if (cancelar == null)
+                return;
+            cancelar.gameObject.SetActive(enLaMano);
+            if (enLaMano && consejo != null)
+                QuitarConsejo();
+            if (!enLaMano)
+                medidor.SetActive(false);
         }
 
         /// <summary>En una sala que todavía no lleva la cuenta de las granadas ni de las armas del piso.</summary>
@@ -422,5 +515,8 @@ namespace LightWars.Combate
         public void OnPointerUp(PointerEventData datos) => Pulsado = false;
 
         void OnDisable() => Pulsado = false;
+
+        // Si entra una llamada, el teléfono no avisa de que se levantó el dedo.
+        void OnApplicationFocus(bool enUso) => Pulsado &= enUso;
     }
 }

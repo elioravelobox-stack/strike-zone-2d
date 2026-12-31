@@ -77,7 +77,7 @@ namespace LightWars.Partida
         {
             foreach (var corazon in corazones)
                 corazon.gameObject.SetActive(false);
-            cartel.text = "Todos contra todos\nPalanca hasta arriba: correr  ·  Corriendo y AGACHAR: deslizarse\nMantener AGACHAR: tumbarse  ·  GRANADA y DISPARAR: lanzarla";
+            cartel.text = "Todos contra todos\nPalanca hasta arriba: correr  ·  Corriendo y AGACHAR: deslizarse\nMantén AGACHAR: tumbarse  ·  Mantén GRANADA, apunta y suelta";
             finCartel = Time.time + 9f;
         }
 

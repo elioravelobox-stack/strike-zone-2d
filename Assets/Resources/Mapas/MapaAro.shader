@@ -5,13 +5,14 @@ Shader "LightWars/MapaAro"
     {
         _Tinte("Color", Color) = (1, 0.8, 0.4, 1)
         _Fuerza("Cuánto se ve", Float) = 1
+        _Borde("Filo oscuro", Float) = 0
     }
     SubShader
     {
         Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Transparent" "Queue" = "Transparent+9" }
         Pass
         {
-            Blend One One
+            Blend One OneMinusSrcAlpha
             ZWrite Off
             Cull Off
             Offset -1, -1
@@ -24,6 +25,7 @@ Shader "LightWars/MapaAro"
             CBUFFER_START(UnityPerMaterial)
             half4 _Tinte;
             half _Fuerza;
+            half _Borde;
             CBUFFER_END
 
             struct Entrada
@@ -51,7 +53,7 @@ Shader "LightWars/MapaAro"
                 half r = length(s.lugar);
                 half late = 0.8 + 0.2 * sin(_Time.y * 4.0);
                 half aro = smoothstep(0.1, 0.0, abs(r - 0.84)) + 0.32 * smoothstep(1.0, 0.0, r) * smoothstep(0.96, 0.8, r);
-                return half4(_Tinte.rgb * (aro * late * _Fuerza), 1);
+                return half4(_Tinte.rgb * (aro * late * _Fuerza), _Borde * smoothstep(0.16, 0.08, abs(r - 0.84)));
             }
             ENDHLSL
         }
