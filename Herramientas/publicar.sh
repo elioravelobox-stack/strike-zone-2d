@@ -27,9 +27,13 @@ guardar() {
   git update-ref refs/heads/apk "$(git commit-tree "$arbol" -p refs/heads/apk -m "$1$FIRMA")"
 }
 
-# Recién compilado puede pasarse por poco: comprimirlo mejor tarda unos minutos y suele bastar.
-[ "$(stat -c %s "$APK")" -gt 104857600 ] && node Herramientas/encoger.js "$APK"
+# Recién compilado puede pasarse por poco: comprimirlo mejor tarda un cuarto de hora y quita un 3 %, así que
+# solo se intenta cuando con eso puede caber.
 bytes=$(stat -c %s "$APK")
+if [ "$bytes" -gt 104857600 ] && [ "$bytes" -lt 110000000 ]; then
+  node Herramientas/encoger.js "$APK"
+  bytes=$(stat -c %s "$APK")
+fi
 atributos=
 if [ "$bytes" -gt 104857600 ]; then
   apk=$(git lfs clean "$APK" < "$APK" | git hash-object -w --stdin)
