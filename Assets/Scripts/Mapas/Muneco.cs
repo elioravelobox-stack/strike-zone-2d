@@ -875,5 +875,8 @@ namespace LightWars.Mapas
         /// <summary>Frena a los jugadores y deja pasar las balas, como el borde de un muelle.</summary>
         public const int NumeroLimite = 1; // "TransparentFX", que también existe siempre.
         public const int Limite = 1 << NumeroLimite;
+        /// <summary>Lo que se ve, tal cual se dibuja: para las balas y para quien mira. Los jugadores no chocan con esto.</summary>
+        public const int NumeroVista = 4; // "Water", otra de las que siempre existen.
+        public const int Vista = 1 << NumeroVista;
     }
 }

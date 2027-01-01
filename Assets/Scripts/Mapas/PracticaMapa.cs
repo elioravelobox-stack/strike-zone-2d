@@ -260,7 +260,7 @@ namespace LightWars.Mapas
                 if (otro != quien && otro.Alcanzado(desde, hacia) is var d && d < lejos)
                     (victima, lejos) = (otro, d);
             }
-            if (victima != null && !Physics.Raycast(desde, hacia, lejos, Capas.Mapa))
+            if (victima != null && !Physics.Raycast(desde, hacia, lejos, Capas.Vista))
                 Herir(victima, quien, quien.Arma.Dano);
         }
 

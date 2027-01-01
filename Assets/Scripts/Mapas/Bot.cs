@@ -171,7 +171,7 @@ namespace LightWars.Mapas
 
         bool Asoma(Vector3 punto, Recuerdo r)
         {
-            if (Physics.Linecast(Ojos, punto, Capas.Mapa))
+            if (Physics.Linecast(Ojos, punto, Capas.Vista))
                 return false;
             r.blanco = punto;
             return true;

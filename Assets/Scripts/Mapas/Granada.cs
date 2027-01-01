@@ -179,10 +179,10 @@ namespace LightWars.Mapas
             if ((cerca - centro).sqrMagnitude > Alcance * Alcance)
                 return false;
             // Rebota en el suelo: se mira desde un poco más arriba.
-            var desde = Physics.Raycast(centro, Vector3.up, 0.35f, Capas.Mapa) ? centro : centro + Vector3.up * 0.3f;
+            var desde = Physics.Raycast(centro, Vector3.up, 0.35f, Capas.Vista) ? centro : centro + Vector3.up * 0.3f;
             foreach (var parte in new[] { 0.7f, 0.95f, 0.2f })
             {
-                if (!Physics.Linecast(desde, pies + Vector3.up * (alto * parte), Capas.Mapa))
+                if (!Physics.Linecast(desde, pies + Vector3.up * (alto * parte), Capas.Vista))
                     return true;
             }
             return false;

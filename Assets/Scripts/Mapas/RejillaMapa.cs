@@ -362,8 +362,8 @@ namespace LightWars.Mapas
                 for (var i = primero[cuadro]; i < primero[cuadro + 1]; i++)
                 {
                     var sitio = sitios[i];
-                    if (!unido[i] || Mathf.Abs(sitio.y - desde.y) > 1.5f || !Physics.Linecast(peligro, sitio + Vector3.up * 1.5f, Capas.Mapa)
-                        || !Physics.Linecast(peligro, sitio + Vector3.up * 0.7f, Capas.Mapa))
+                    if (!unido[i] || Mathf.Abs(sitio.y - desde.y) > 1.5f || !Physics.Linecast(peligro, sitio + Vector3.up * 1.5f, Capas.Vista)
+                        || !Physics.Linecast(peligro, sitio + Vector3.up * 0.7f, Capas.Vista))
                         continue;
                     // Cerca de aquí y sin tener que pasar por delante de él.
                     var suya = (sitio - desde).magnitude - 0.35f * (sitio - peligro).magnitude;

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using LightWars.Partida;
 using UnityEngine;
 
@@ -150,6 +151,17 @@ namespace LightWars.Mapas
             return cubo;
         }
 
+        /// <summary>Deja listas las mallas con que se choca mientras sigue el telón: hacerlo de golpe al abrir el mapa para los teléfonos modestos.</summary>
+        public static Task Forjar(GameObject mapa)
+        {
+            var mallas = mapa.GetComponentsInChildren<MeshCollider>(true).Select(c => (c.sharedMesh.GetEntityId(), c.convex)).Distinct().ToArray();
+            return Task.Run(() =>
+            {
+                foreach (var (malla, convexa) in mallas)
+                    Physics.BakeMesh(malla, convexa);
+            });
+        }
+
         public static Mapa Abrir(string clave) =>
             Instantiate(Resources.Load<GameObject>("Mapas/" + clave)).GetComponent<Mapa>();
 
@@ -278,6 +290,9 @@ namespace LightWars.Mapas
             Shader.SetGlobalVector(Suelo, new Color(0.24f, 0.21f, 0.18f));
             Shader.SetGlobalTexture(Reflejo, CieloLiso);
         }
+
+        // Lo que se ve es para las balas: los jugadores chocan con las formas sencillas de debajo.
+        void Awake() => Physics.IgnoreLayerCollision(Capas.NumeroJugadores, Capas.NumeroVista);
 
         void OnEnable()
         {

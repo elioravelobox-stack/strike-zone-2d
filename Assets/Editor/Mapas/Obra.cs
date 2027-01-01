@@ -40,6 +40,8 @@ namespace LightWars.EditorTools
             /// <summary>Hacia dónde mira cada punto, si la superficie tiene cuestas.</summary>
             public Func<Vector3, Vector3> cuesta;
             public RectInt sitio;
+            /// <summary>Las dos últimas esquinas son la misma.</summary>
+            public bool EsTriangulo => esquinas[2] == esquinas[3];
 
             public Vector3 Punto(float s, float t)
             {
@@ -402,11 +404,12 @@ namespace LightWars.EditorTools
             var vuelta = Mathf.PI * (radioA + radioB) * escala / lados;
             for (var i = 0; i < lados; i++)
             {
-                var (d, e) = (Dir(i + 1), Dir(i));
+                // De izquierda a derecha visto desde fuera: al revés se vería el tronco por dentro.
+                var (d, e) = (Dir(i), Dir(i + 1));
                 caras.Add(new Cara
                 {
                     material = material, esquinas = new[] { a + d * radioA, a + e * radioA, b + e * radioB, b + d * radioB }, normales = new[] { d, e, e, d }, tono = color, musgo = musgo,
-                    uv = new[] { new Vector2((i + 1) * vuelta, 0f), new Vector2(i * vuelta, 0f), new Vector2(i * vuelta, largo * escala), new Vector2((i + 1) * vuelta, largo * escala) }.Select(q => q + salto).ToArray()
+                    uv = new[] { new Vector2(i * vuelta, 0f), new Vector2((i + 1) * vuelta, 0f), new Vector2((i + 1) * vuelta, largo * escala), new Vector2(i * vuelta, largo * escala) }.Select(q => q + salto).ToArray()
                 });
             }
             if (tapas == null)

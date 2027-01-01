@@ -104,6 +104,7 @@ namespace LightWars.Mapas
                 Maniqui.Vaciar();
                 var carga = Resources.LoadAsync<GameObject>("Mapas/" + datos.Clave);
                 await carga;
+                await Mapa.Forjar((GameObject)carga.asset);
                 jugador = new GameObject("JugadorMapa").AddComponent<JugadorMapa>();
                 jugador.Entrar(Instantiate((GameObject)carga.asset).GetComponent<Mapa>(), puesto, porEscuadras, personaje, arma, camuflaje, color);
                 return jugador;
@@ -476,14 +477,14 @@ namespace LightWars.Mapas
             normal = Vector3.zero;
             punto = rayo.GetPoint(Alcance);
             Rival rival = null;
-            if (Physics.Raycast(rayo, out var golpe, Alcance, Capas.Mapa | Capas.Jugadores))
+            if (Physics.Raycast(rayo, out var golpe, Alcance, Capas.Vista | Capas.Jugadores))
             {
                 (punto, normal) = (golpe.point, golpe.normal);
                 rival = golpe.collider.GetComponentInParent<Rival>();
             }
             // Ni se dispara a través de la esquina que la cámara sí ve por encima.
             var camino = punto - caminante.Ojos;
-            if (!Physics.Raycast(caminante.Ojos, camino, out var pared, camino.magnitude - 0.1f, Capas.Mapa))
+            if (!Physics.Raycast(caminante.Ojos, camino, out var pared, camino.magnitude - 0.1f, Capas.Vista))
                 return rival;
             (punto, normal) = (pared.point, pared.normal);
             return null;

@@ -16,6 +16,103 @@ namespace LightWars.EditorTools
     // Cálculo de la luz y guardado del mapa.
     public sealed partial class Obra
     {
+        /// <summary>Con true, Terminar rehace solo aquello con lo que se choca. Sirve mientras lo que se ve siga igual.</summary>
+        public static bool soloChoques;
+
+        [MenuItem("LightWars/Mapas/Rehacer los choques")]
+        public static void RehacerChoques()
+        {
+            soloChoques = true;
+            try
+            {
+                Templo.Construir();
+                Puerto.Construir();
+                Desierto.Construir();
+                Nevado.Construir();
+            }
+            finally
+            {
+                soloChoques = false;
+            }
+        }
+
+        // Cambia los choques del mapa ya guardado, sin volver a calcular la luz.
+        void Rechocar(string clave)
+        {
+            var (ruta, archivo) = ($"Assets/Resources/Mapas/{clave}.prefab", $"{TexturasMapa.Destino}{clave}.asset");
+            var raiz = PrefabUtility.LoadPrefabContents(ruta);
+            try
+            {
+                var adornos = extras.Select(e => e.malla.name).ToHashSet();
+                var dibujadas = raiz.GetComponentsInChildren<MeshFilter>(true).Select(m => m.sharedMesh).ToArray();
+                var antes = dibujadas.Where(m => !adornos.Contains(m.name)).Sum(m => m.triangles.Length / 3);
+                var ahora = caras.Sum(c => c.nu * c.nv * (c.EsTriangulo ? 1 : 2)) + libres.Sum(l => l.triangulos.Length / 3);
+                if (antes != ahora)
+                    throw new InvalidOperationException($"{clave} no se ve igual que el guardado ({antes} triángulos y ahora {ahora}): hay que construirlo entero.");
+                foreach (var hijo in raiz.transform.Cast<Transform>().Where(h => h.name is "Choques" or "Limites" or "Vista").ToArray())
+                    Object.DestroyImmediate(hijo.gameObject);
+                foreach (var vieja in AssetDatabase.LoadAllAssetsAtPath(archivo).OfType<Mesh>().Except(dibujadas).ToArray())
+                {
+                    AssetDatabase.RemoveObjectFromAsset(vieja);
+                    Object.DestroyImmediate(vieja, true);
+                }
+                Chocar(raiz.transform, malla =>
+                {
+                    MeshUtility.SetMeshCompression(malla, ModelImporterMeshCompression.Low);
+                    AssetDatabase.AddObjectToAsset(malla, archivo);
+                });
+                PrefabUtility.SaveAsPrefabAsset(raiz, ruta);
+                AssetDatabase.SaveAssets();
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(raiz);
+            }
+        }
+
+        /// <summary>Lo que se ve menos las hojas, el agua y el fuego, en una sola malla: donde pegan las balas.</summary>
+        Mesh LoQueSeVe()
+        {
+            var (puntos, numeros, triangulos) = (new List<Vector3>(), new Dictionary<Vector3Int, int>(), new List<int>());
+            // Los puntos repetidos se guardan una vez.
+            int Numero(Vector3 p)
+            {
+                var sitio = Vector3Int.RoundToInt(p * 2000f);
+                if (numeros.TryGetValue(sitio, out var n))
+                    return n;
+                puntos.Add(p);
+                return numeros[sitio] = puntos.Count - 1;
+            }
+            void Triangulo(Vector3 a, Vector3 b, Vector3 c)
+            {
+                var (i, j, k) = (Numero(a), Numero(b), Numero(c));
+                if (i != j && j != k && i != k)
+                    triangulos.AddRange(new[] { i, j, k });
+            }
+            foreach (var cara in caras)
+            {
+                // Una cara lisa no necesita las divisiones con que se dibuja.
+                var lisa = cara.relieve == null && Mathf.Abs(Vector3.Dot(Vector3.Cross(cara.esquinas[1] - cara.esquinas[0], cara.esquinas[3] - cara.esquinas[0]).normalized,
+                    cara.esquinas[2] - cara.esquinas[0])) < 0.0005f;
+                var (nu, nv) = lisa ? (1, 1) : (cara.nu, cara.nv);
+                for (var j = 0; j < nv; j++)
+                for (var i = 0; i < nu; i++)
+                {
+                    Vector3 P(int x, int y) => cara.Punto(x / (float)nu, y / (float)nv);
+                    if (!cara.EsTriangulo)
+                        Triangulo(P(i, j), P(i, j + 1), P(i + 1, j + 1));
+                    Triangulo(P(i, j), P(i + 1, j + 1), P(i + 1, j));
+                }
+            }
+            foreach (var libre in libres.Where(l => !l.esHoja))
+                for (var t = 0; t < libre.triangulos.Length; t += 3)
+                    Triangulo(libre.puntos[libre.triangulos[t]], libre.puntos[libre.triangulos[t + 1]], libre.puntos[libre.triangulos[t + 2]]);
+            var malla = new Mesh { name = "vista", indexFormat = puntos.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
+            malla.SetVertices(puntos);
+            malla.SetTriangles(triangulos, 0);
+            return malla;
+        }
+
         /// <summary>Calcula la luz y guarda el mapa en Assets/Resources/Mapas/, listo para el juego.</summary>
         /// <param name="calidad">Menos de 1 calcula con menos rayos, para probar más rápido.</param>
         public void Terminar(string clave, Func<Mapa> hacerPlantilla, float calidad = 1f)
@@ -23,6 +120,11 @@ namespace LightWars.EditorTools
             var reloj = System.Diagnostics.Stopwatch.StartNew();
             var cerca = Cercanos();
             Podar(cerca);
+            if (soloChoques)
+            {
+                Rechocar(clave);
+                return;
+            }
             RepartirLuz();
             var bulto = Levantar();
             Physics.SyncTransforms();
@@ -461,7 +563,7 @@ namespace LightWars.EditorTools
                 {
                     var (a, b) = (primero + j * (cara.nu + 1) + i, primero + (j + 1) * (cara.nu + 1) + i);
                     // Los triángulos se guardan como cuatro esquinas con las dos últimas iguales.
-                    if (cara.esquinas[2] != cara.esquinas[3])
+                    if (!cara.EsTriangulo)
                         m.triangulos.AddRange(new[] { a, b, b + 1 });
                     m.triangulos.AddRange(new[] { a, b + 1, a + 1 });
                 }
@@ -544,9 +646,7 @@ namespace LightWars.EditorTools
                 Lisa(pieza.GetComponent<MeshRenderer>(), material);
             }
 
-            foreach (var forma in choquesDeMalla.Select(c => c.malla).Distinct())
-                Archivar(forma);
-            Chocar(raiz.transform);
+            Chocar(raiz.transform, malla => Archivar(malla));
 
             Directory.CreateDirectory("Assets/Resources/Mapas");
             PrefabUtility.SaveAsPrefabAsset(raiz, $"Assets/Resources/Mapas/{clave}.prefab");
@@ -572,8 +672,20 @@ namespace LightWars.EditorTools
             }
         }
 
-        void Chocar(Transform raiz)
+        /// <param name="archivar">Qué hacer con cada malla. Null si es solo para probar.</param>
+        void Chocar(Transform raiz, Action<Mesh> archivar = null)
         {
+            if (archivar != null)
+            {
+                foreach (var forma in choquesDeMalla.Select(c => c.malla).Distinct())
+                    archivar(forma);
+                var vista = LoQueSeVe();
+                archivar(vista);
+                var bulto = new GameObject("Vista") { layer = Capas.NumeroVista };
+                bulto.transform.SetParent(raiz, false);
+                bulto.AddComponent<MeshCollider>().sharedMesh = vista;
+                Debug.Log($"MAPA {raiz.name}: balas contra {vista.triangles.Length / 3} triángulos y {vista.vertexCount} puntos");
+            }
             var solido = new GameObject("Choques").transform;
             solido.SetParent(raiz, false);
             foreach (var (centro, medida, giro) in choques)

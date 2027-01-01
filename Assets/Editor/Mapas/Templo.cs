@@ -659,7 +659,7 @@ namespace LightWars.EditorTools
                 if (obra.Ocupado(x, z, 0.5f) || !enBorde && i % 3 != 0 || Mathf.Abs(x) < 3f || Mathf.Abs(z) < 2.4f || EnInicio(x, z, 2.2f))
                     continue;
                 var t = enBorde ? obra.Azar(0.5f, 1.35f) : obra.Azar(0.25f, 0.55f);
-                obra.Poner(rocas[i % 3], "roca", new Vector3(x, t * 0.18f, z), Quaternion.Euler(obra.Azar(-12f, 12f), obra.Azar(0f, 360f), obra.Azar(-12f, 12f)), t, 0.06f, t > 0.5f);
+                obra.Poner(rocas[i % 3], "roca", new Vector3(x, t * 0.18f, z), Quaternion.Euler(obra.Azar(-12f, 12f), obra.Azar(0f, 360f), obra.Azar(-12f, 12f)), t, 0.06f, t > 0.3f);
             }
 
             // Las plantas crecen junto a las piedras y lejos de los caminos.

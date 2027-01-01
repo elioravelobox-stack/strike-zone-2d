@@ -433,6 +433,7 @@ namespace LightWars.EditorTools
             {
                 obra.Madero("tablas", T(x, 0.12f, -1.3f), T(x, 0.12f, 1.15f), 0.05f, 0.05f, 6, Madera, -0.5f);
                 obra.Madero("tablas", T(x, 0.12f, 1.15f), T(x, 0.55f, 1.6f), 0.05f, 0.04f, 6, Madera, -0.5f);
+                obra.Choque(T(x, 0.3f, 1.37f), new Vector3(0.1f, 0.6f, 0.54f), g);
                 foreach (var z in new[] { -1f, 0f, 0.95f })
                     obra.Madero("tablas", T(x, 0.12f, z), T(x, 0.46f, z), 0.04f, 0.04f, 5, Madera, -0.5f);
             }
