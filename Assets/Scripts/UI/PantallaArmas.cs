@@ -86,7 +86,7 @@ namespace LightWars.UI
 
         void Fila(Logro logro, DatosArma arma)
         {
-            var datos = $"{arma.Cargador} balas · Daño {arma.Dano}";
+            var datos = $"{arma.Tipo} · {arma.Cargador} balas · Daño {arma.Dano}";
             if (CatalogoCamuflajes.Buscar(logro.camuflaje) is { } camuflaje)
                 datos += " · " + camuflaje.Nombre;
             (string, Color, Func<Task>) ver = ("Ver", Secundario, () =>
@@ -96,7 +96,7 @@ namespace LightWars.UI
                 return Task.CompletedTask;
             });
             if (!logro.ganada)
-                ui.Fila(contenido, arma.Nombre, $"{logro.Descripcion}: {logro.llevas} de {logro.meta}", Apagado, ver);
+                ui.Fila(contenido, arma.Nombre, $"{arma.Tipo} · {logro.Descripcion}: {logro.llevas} de {logro.meta}", Apagado, ver);
             else if (arma == progreso.Arma)
                 ui.Fila(contenido, arma.Nombre, datos + " · Equipada", Conectado, ver);
             else

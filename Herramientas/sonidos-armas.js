@@ -84,6 +84,27 @@ guardar('disparo_aguila', disparo(1.2, 0.37,
   [LIB + '1911/A_42P.wav', 0.935, 2.1, 0.8], [LIB + '1911/A_34P.wav', 1.536, 2.8, 0.8], 0.5));
 guardar('disparo_francotirador', disparo(1.9, 0.42,
   [LIB + 'Mosin Nagant/M_26P.wav', 1.13, 2.9, 0.78], [LIB + 'Mosin Nagant/M_21P.wav', 1.028, 2.9, 0.78], 0.9));
+guardar('disparo_vector', disparo(0.6, 0.23,
+  [LIB + '1911/A_42P.wav', 4.994, 5.7, 1.16], [LIB + '1911/A_34P.wav', 6.648, 7.4, 1.16], 0.2));
+guardar('disparo_mp5', disparo(0.6, 0.22,
+  [LIB + 'PPSh/P_18P.wav', 1.223, 2, 0.98], [LIB + 'PPSh/P_30P.wav', 0.961, 1.8, 0.98], 0.2));
+guardar('disparo_scar', disparo(1.1, 0.33,
+  [LIB + 'SKS/U_14P.wav', 3.569, 4.7, 0.92], [LIB + 'SKS/U_19P.wav', 2.607, 3.8, 0.92], 0.35));
+guardar('disparo_aug', disparo(1.0, 0.27,
+  [LIB + 'AR-15/D_32P.wav', 5.635, 6.7, 1.12], [LIB + 'AR-15/D_24P.wav', 3.905, 5, 1.12], 0.25));
+guardar('disparo_tactico', disparo(1.4, 0.37,
+  [LIB + 'SKS/U_14P.wav', 6.747, 8.1, 0.78], [LIB + 'SKS/U_19P.wav', 8.008, 9.4, 0.78], 0.6));
+guardar('disparo_awp', disparo(1.9, 0.42,
+  [LIB + 'Tikka/W_29P.wav', 5.657, 7.4, 0.8], [LIB + 'Tikka/W_24P.wav', 5.369, 7.1, 0.8], 1));
+// El más grande: un golpe grave debajo del disparo.
+const retumbo = Float32Array.from({ length: 0.9 * HZ }, (_, i) => Math.sin(2 * Math.PI * (38 * i / HZ + 9 * (1 - Math.exp(-i / HZ * 14)) / 14)) * Math.exp(-i / HZ * 6));
+guardar('disparo_pesado', comprimir(mezclar(2.3, [
+  [0, 1, trozo(LIB + 'Mosin Nagant/M_26P.wav', 6.097, 7.9, 0.62)], [0.004, 1, trozo(LIB + 'Mosin Nagant/M_21P.wav', 5.012, 6.8, 0.62)], [0, 0.55, retumbo]]), 0.46));
+// Con silenciador: solo queda el soplido, sin el chasquido agudo ni el eco.
+const apagado = (x, corte) => { const a = 1 - Math.exp(-2 * Math.PI * corte / HZ); let y = 0, z = 0; return x.map(v => (z += a * ((y += a * (v - y)) - z))); };
+guardar('disparo_silencioso', mezclar(0.45, [
+  [0, 0.5, comprimir(apagado(trozo(LIB + 'Savage 10 .300 Blackout/T_27P.wav', 0.944, 1.4, 1.1), 1500).map((v, i) => v * Math.exp(-i / HZ * 16)), 0.3)],
+  [0.03, 0.1, trozo('rec_pistola/a.wav', 1.2, 1.56, 1.5)]]));
 // La corredera se monta justo después: el juego la mueve entre 0,30 y 0,60 s.
 const corredera = tono => trozo('rec_corredera/a.wav', 0.06, 0.47, tono);
 guardar('disparo_escopeta', mezclar(1.3, [
@@ -107,6 +128,14 @@ guardar('recarga_uzi', recarga(1.3, 1.2, 1.15, trozo('rec_pistola/a.wav', 1.2, 1
 guardar('recarga_escorpion', recarga(1.2, 1.3, 1.24, trozo('rec_pistola/a.wav', 1.2, 1.56, 1.22)));
 guardar('recarga_aguila', recarga(1.6, 0.98, 0.92, trozo('rec_pistola/a.wav', 1.2, 1.56, 0.86)));
 guardar('recarga_francotirador', recarga(2.6, 0.78, 0.76, corredera(0.8)));
+guardar('recarga_vector', recarga(1.4, 1.14, 1.05, trozo('rec_pistola/a.wav', 1.2, 1.56, 1.04)));
+guardar('recarga_mp5', recarga(1.4, 1.1, 1.08, monta(1.16)));
+guardar('recarga_scar', recarga(1.7, 0.9, 0.92, monta(0.93)));
+guardar('recarga_aug', recarga(1.8, 0.96, 0.9, monta(1)));
+guardar('recarga_silencioso', recarga(1.5, 1, 0.97, monta(1.12)));
+guardar('recarga_tactico', recarga(2.2, 0.86, 0.84, monta(0.82)));
+guardar('recarga_awp', recarga(2.8, 0.8, 0.8, corredera(0.86)));
+guardar('recarga_pesado', recarga(3.2, 0.66, 0.66, corredera(0.68)));
 // Tres cartuchos y corredera.
 const cartucho = n => trozo(SHELLS + '4 Shell Reload.mp3', [0.08, 1.12, 2.32][n], [0.56, 1.62, 2.8][n], 1.1);
 guardar('recarga_escopeta', mezclar(2.4, [

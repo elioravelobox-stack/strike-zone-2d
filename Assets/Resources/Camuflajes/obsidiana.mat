@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: obsidiana
-  m_Shader: {fileID: 4800000, guid: 02faf879f37d5e045b80538f6f0e7c67, type: 3}
+  m_Shader: {fileID: 4800000, guid: 162933864426a5d4b80636c33824081f, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -31,6 +31,10 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _Humo:
+        m_Texture: {fileID: 2800000, guid: fc481bf75095d8b49bab82ead6cca833, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _MetallicGlossMap:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
@@ -39,17 +43,31 @@ Material:
         m_Texture: {fileID: 2800000, guid: c35b58399ba015d40a48bce00556075c, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _Placas:
+        m_Texture: {fileID: 2800000, guid: 692580820c0d05a4e9fabc3324ab1c27, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Fondo: 0
-    - _Fuerza: 1.15
-    - _Hondo: 1
-    - _Late: 0
-    - _Metros: 0.26
+    - _Brasa: 0.1
+    - _Chispa: 0
+    - _Corre: 0.016
+    - _Fuerza: 1
+    - _Grieta: 0.07
+    - _Hueco: 0.55
+    - _Hundido: 0.012
+    - _Late: 0.4
+    - _Latido: 0
+    - _Metal: 0.85
+    - _Metros: 0.3
+    - _MetrosHumo: 0.3
+    - _Relieve: 1.3
     m_Colors:
-    - _Brillo: {r: 0.95, g: 0.85, b: 0, a: 0}
-    - _Filo: {r: 0.35, g: 0.2, b: 0.65, a: 1}
-    - _Luz: {r: 0.08, g: 0.15, b: 0, a: 0}
-    - _Metal: {r: 0.15, g: 1, b: 0, a: 0}
+    - _Filo: {r: 0.16, g: 0.08, b: 0.28, a: 1}
+    - _Honda: {r: 0.05, g: 0, b: 0.14, a: 1}
+    - _Luz: {r: 0, g: 1, b: 0, a: 0}
+    - _Ojos: {r: 1.2, g: 0.8, b: 1.7, a: 1}
+    - _Oscuro: {r: 0.03, g: 0.026, b: 0.042, a: 1}
+    - _Viva: {r: 0.55, g: 0.16, b: 1.25, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

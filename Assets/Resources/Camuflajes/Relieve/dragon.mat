@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: dragon
-  m_Shader: {fileID: 4800000, guid: 6874d111faa1c9b49929d3454a54a47d, type: 3}
+  m_Shader: {fileID: 4800000, guid: f00af961c8d2b144a900956be051fe19, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -23,14 +23,32 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
-    - _Patron:
-        m_Texture: {fileID: 2800000, guid: cadd49c8bfb35424b9bbf09cfdc8ba07, type: 3}
+    - _Humo:
+        m_Texture: {fileID: 2800000, guid: 90b97d6751ba6c447b3cbe9d37d98490, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Placas:
+        m_Texture: {fileID: 2800000, guid: d83f64fe8d8e6bc4896f46609397d2a9, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Luz: 0.1
-    - _Metros: 0.11
-    m_Colors: []
+    - _Brasa: 0.14
+    - _Chispa: 0
+    - _Corre: 0.02
+    - _Grieta: 0.1
+    - _Hueco: 0.75
+    - _Hundido: 0.012
+    - _Latido: 0
+    - _Metal: 0.85
+    - _Metros: 0.16
+    - _MetrosHumo: 0.22
+    - _Relieve: 1.1
+    m_Colors:
+    - _Filo: {r: 0.18, g: 0.04, b: 0.03, a: 1}
+    - _Honda: {r: 0.13, g: 0.012, b: 0, a: 1}
+    - _Ojos: {r: 1.7, g: 1.15, b: 0.25, a: 1}
+    - _Oscuro: {r: 0.085, g: 0.022, b: 0.024, a: 1}
+    - _Viva: {r: 1.2, g: 0.55, b: 0.08, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

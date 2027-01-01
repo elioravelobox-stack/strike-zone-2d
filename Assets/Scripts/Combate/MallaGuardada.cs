@@ -1,3 +1,5 @@
+using System;
+using System.Runtime.InteropServices;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -25,11 +27,70 @@ namespace LightWars.Combate
         [SerializeField, HideInInspector] Bounds caja;
         [SerializeField, HideInInspector] byte[] datos;
 
+        // La cabeza del camuflaje es la misma en todas las armas: se guarda una vez, y cada arma dice dónde la lleva y su tamaño.
+        [SerializeField, HideInInspector] MallaGuardada cabeza;
+        [SerializeField, HideInInspector] Vector3 sitio;
+        [SerializeField, HideInInspector] float talla;
+
         Mesh malla;
 
         public Mesh Malla => malla != null ? malla : malla = Abrir();
 
         Mesh Abrir()
+        {
+            var (orden, vertices) = Desplegar();
+            var entera = caja;
+            if (cabeza != null)
+            {
+                var (suyo, suyos) = cabeza.Desplegar();
+                cabeza.Llevar(suyos, sitio, talla);
+                var (todos, todo) = (new ushort[orden.Length + suyo.Length], new byte[vertices.Length + suyos.Length]);
+                Buffer.BlockCopy(vertices, 0, todo, 0, vertices.Length);
+                Buffer.BlockCopy(suyos, 0, todo, vertices.Length, suyos.Length);
+                Buffer.BlockCopy(orden, 0, todos, 0, orden.Length * 2);
+                for (var i = 0; i < suyo.Length; i++)
+                    todos[orden.Length + i] = (ushort)(suyo[i] + puntos);
+                entera.Encapsulate(new Bounds(cabeza.caja.center * talla + sitio, cabeza.caja.size * talla));
+                (orden, vertices) = (todos, todo);
+            }
+
+            var cuantos = vertices.Length / Ancho;
+            var nueva = new Mesh { name = name };
+            nueva.SetVertexBufferParams(cuantos, Formato);
+            nueva.SetVertexBufferData(vertices, 0, 0, vertices.Length, 0, SinMirar);
+            nueva.SetIndexBufferParams(orden.Length, IndexFormat.UInt16);
+            nueva.SetIndexBufferData(orden, 0, 0, orden.Length, SinMirar);
+            nueva.subMeshCount = 1;
+            nueva.SetSubMesh(0, new SubMeshDescriptor(0, orden.Length) { bounds = entera, vertexCount = cuantos }, SinMirar);
+            nueva.bounds = entera;
+            // En el teléfono basta con que la tenga la tarjeta gráfica.
+            nueva.UploadMeshData(!Application.isEditor);
+            return nueva;
+        }
+
+        // Cambia de sitio y de tamaño los puntos y el centro alrededor del que gira cada uno.
+        void Llevar(byte[] vertices, Vector3 donde, float cuanto)
+        {
+            var cifras = MemoryMarshal.Cast<byte, short>(vertices);
+            for (var eje = 0; eje < 3; eje++)
+            {
+                var mueve = donde[eje] * 32767f;
+                // Los puntos de una misma parte comparten el centro: casi siempre ya está calculado.
+                var (antes, centro) = (cifras[eje + 10], Mitad(cifras[eje + 10]));
+                for (int i = eje, fin = puntos * (Ancho / 2); i < fin; i += Ancho / 2)
+                {
+                    var nuevo = (int)(cifras[i] * cuanto + mueve);
+                    cifras[i] = (short)(nuevo > 32767 ? 32767 : nuevo < -32767 ? -32767 : nuevo);
+                    if (cifras[i + 10] != antes)
+                        (antes, centro) = (cifras[i + 10], Mitad(cifras[i + 10]));
+                    cifras[i + 10] = centro;
+                }
+
+                short Mitad(short suya) => (short)Mathf.FloatToHalf(Mathf.HalfToFloat((ushort)suya) * cuanto + donde[eje]);
+            }
+        }
+
+        (ushort[] orden, byte[] vertices) Desplegar()
         {
             var (orden, vertices) = (new ushort[esquinas], new byte[puntos * Ancho]);
             // Cada esquina de un triángulo está contada hacia atrás desde el primer punto que aún no había salido.
@@ -55,21 +116,18 @@ namespace LightWars.Combate
                 for (int i = 0, valor = 0; i < puntos; i++)
                     vertices[i * Ancho + columna] = (byte)(valor += datos[desde + i]);
             }
-
-            var nueva = new Mesh { name = name };
-            nueva.SetVertexBufferParams(puntos, Formato);
-            nueva.SetVertexBufferData(vertices, 0, 0, vertices.Length, 0, SinMirar);
-            nueva.SetIndexBufferParams(esquinas, IndexFormat.UInt16);
-            nueva.SetIndexBufferData(orden, 0, 0, esquinas, SinMirar);
-            nueva.subMeshCount = 1;
-            nueva.SetSubMesh(0, new SubMeshDescriptor(0, esquinas) { bounds = caja, vertexCount = puntos }, SinMirar);
-            nueva.bounds = caja;
-            // En el teléfono basta con que la tenga la tarjeta gráfica.
-            nueva.UploadMeshData(!Application.isEditor);
-            return nueva;
+            return (orden, vertices);
         }
 
 #if UNITY_EDITOR
+        /// <summary>Le pone la cabeza del camuflaje.</summary>
+        public void Poner(MallaGuardada suya, Vector3 donde, float cuanto)
+        {
+            if (puntos + suya.puntos > 65000)
+                throw new InvalidOperationException($"{name}: demasiados puntos con la cabeza, {puntos + suya.puntos}");
+            (cabeza, sitio, talla, malla) = (suya, donde, cuanto, null);
+        }
+
         /// <param name="malla">Con los puntos en <see cref="Formato"/> y un solo grupo de triángulos de 16 bits.</param>
         public static MallaGuardada De(Mesh malla)
         {
@@ -99,9 +157,9 @@ namespace LightWars.Combate
                     (datos[desde + i], antes) = ((byte)(vertices[i * Ancho + columna] - antes), vertices[i * Ancho + columna]);
             }
 
-            var (mismos, mismas) = Leer(nueva.Malla);
+            var (mismas, mismos) = nueva.Desplegar();
             if (!System.Linq.Enumerable.SequenceEqual(vertices, mismos) || !System.Linq.Enumerable.SequenceEqual(orden, mismas))
-                throw new System.InvalidOperationException($"{malla.name}: no sale igual que entró");
+                throw new InvalidOperationException($"{malla.name}: no sale igual que entró");
             return nueva;
         }
 

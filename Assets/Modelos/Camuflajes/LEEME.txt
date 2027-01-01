@@ -1,6 +1,9 @@
 Camuflajes de las armas
 
-Dibujados por el propio proyecto (Assets/Editor/DibujosCamuflaje.cs): no usan ninguna imagen de otros.
-Los dibujos y los materiales de Assets/Resources/Camuflajes los crea el menú LightWars > Preparar camuflajes.
-Las piezas en relieve de Assets/Resources/Camuflajes/Relieve están escritas con fórmulas en Editor/PrepararRelieves*.cs y las crea el
-menú LightWars > Preparar relieves.
+Dibujados por el propio proyecto: no usan ninguna imagen ni ningún modelo de otros.
+- Editor/DibujosEpicos.cs: los grabados del metal y lo que se ve por dentro de cada uno, con fórmulas.
+- Editor/PrepararCamuflajes.cs: los colores y las medidas de cada uno. El menú LightWars > Preparar camuflajes crea los dibujos de esta
+  carpeta y los materiales de Assets/Resources/Camuflajes. Los metal_*.png solo se crean si faltan: para rehacer uno hay que borrarlo.
+- Editor/PrepararRelieves*.cs: las cabezas, los filos y todo lo que le sale al arma. El menú LightWars > Preparar relieves crea las piezas de
+  Assets/Resources/Camuflajes/Relieve. Cada cabeza se guarda una sola vez (*_cabeza.asset) y la comparten todas las armas.
+- Scripts/Combate/CatalogoEfectos.cs: el humo, las brasas y los destellos que los acompañan.

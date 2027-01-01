@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: galaxia
-  m_Shader: {fileID: 4800000, guid: 02faf879f37d5e045b80538f6f0e7c67, type: 3}
+  m_Shader: {fileID: 4800000, guid: 162933864426a5d4b80636c33824081f, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -31,6 +31,10 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _Humo:
+        m_Texture: {fileID: 2800000, guid: ed046e524dec82b479e8f0e57c5bd749, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _MetallicGlossMap:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
@@ -39,17 +43,31 @@ Material:
         m_Texture: {fileID: 2800000, guid: 22f3ca1c1a509a04db6d7d5f565ab374, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _Placas:
+        m_Texture: {fileID: 2800000, guid: fc39b8f99608bec408fe884041ce2b86, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Fondo: 0.05
-    - _Fuerza: 0.7
-    - _Hondo: 3.1
-    - _Late: 0.3
-    - _Metros: 0.42
+    - _Brasa: 0.14
+    - _Chispa: 0
+    - _Corre: 0.014
+    - _Fuerza: 1
+    - _Grieta: 0.11
+    - _Hueco: 0.95
+    - _Hundido: 0.012
+    - _Late: 0.4
+    - _Latido: 0
+    - _Metal: 0.85
+    - _Metros: 0.3
+    - _MetrosHumo: 0.28
+    - _Relieve: 0.8
     m_Colors:
-    - _Brillo: {r: 0.92, g: 0.95, b: 0, a: 0}
-    - _Filo: {r: 0.3, g: 0.22, b: 0.75, a: 1}
-    - _Luz: {r: 0.3, g: 1.3, b: 0, a: 0}
-    - _Metal: {r: 0.2, g: 0, b: 0, a: 0}
+    - _Filo: {r: 0.07, g: 0.08, b: 0.24, a: 1}
+    - _Honda: {r: 0.03, g: 0.03, b: 0.24, a: 1}
+    - _Luz: {r: 0, g: 1, b: 0, a: 0}
+    - _Ojos: {r: 1.3, g: 1.5, b: 1.8, a: 1}
+    - _Oscuro: {r: 0.042, g: 0.042, b: 0.062, a: 1}
+    - _Viva: {r: 0.9, g: 0.32, b: 1.1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -5,6 +5,8 @@ Disparos: The Free Firearm Sound Library, de Ben Jaszczak, Brian Nelson, Kevin H
   https://opengameart.org/content/the-free-firearm-sound-library
   ak47: AK-47.  m4: AR-15.  uzi: subfusil de 9 mm Carl Gustav M45.  escopeta: Benelli Nova.  rifle: Tikka T3.
   escorpion: PPSh-41.  aguila: Colt 1911.  francotirador: Mosin-Nagant.
+  vector: Colt 1911.  mp5: PPSh-41.  scar y tactico: SKS.  aug: AR-15.  silencioso: Savage 10 .300 Blackout, apagado.
+  awp: Tikka T3.  pesado: Mosin-Nagant, más grave.
 
 Recargas:
   https://opengameart.org/content/gun-reload-sounds            (SpringySpringo)

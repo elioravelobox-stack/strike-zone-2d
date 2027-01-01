@@ -1,4 +1,4 @@
-// Efectos que flotan alrededor de un personaje o de un arma (Aura.cs): brasas, llamas, copos, hojas, burbujas, rayos, estrellas y humo.
+// Efectos que flotan alrededor de un personaje o de un arma (Aura.cs): brasas, llamas, copos, hojas, burbujas, rayos, estrellas, esquirlas y humo.
 // Todas las partículas van en una sola malla y las mueve la tarjeta gráfica: el teléfono no hace cuentas por cada una.
 Shader "LightWars/Aura"
 {
@@ -20,6 +20,8 @@ Shader "LightWars/Aura"
         [HDR] _Muere2("Muere 2", Color) = (1, 1, 1, 0)
         // Si no es cero, las partículas nacen a lo largo del cañón, de aquí hasta aquí.
         _Largo("Largo", Vector) = (0, 0, 0, 0)
+        // Cuánto arrastra a las de cada clase hacia la boca del cañón.
+        _Entra("Entra", Vector) = (0, 0, 0, 0)
         _Arrastre("Velocidad de quien lo lleva", Vector) = (0, 0, 0, 0)
     }
     SubShader
@@ -37,11 +39,13 @@ Shader "LightWars/Aura"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
-            float4 _Zona1, _Zona2, _Mueve1, _Mueve2, _Talla1, _Talla2, _Largo, _Arrastre;
+            float4 _Zona1, _Zona2, _Mueve1, _Mueve2, _Talla1, _Talla2, _Largo, _Entra, _Arrastre;
             half4 _Nace1, _Muere1, _Nace2, _Muere2;
             CBUFFER_END
             // Qué parte se deja sin dibujar, de 0 a 1, en los teléfonos más justos.
             float _AuraMenos;
+            // La energía de los últimos disparos, de 0 a 1, en los camuflajes que responden.
+            float4 _Pulso;
 
             struct Entrada
             {
@@ -81,12 +85,14 @@ Shader "LightWars/Aura"
 
                 float escala = length(float3(UNITY_MATRIX_M._m00, UNITY_MATRIX_M._m10, UNITY_MATRIX_M._m20));
                 float giro = r.x * 6.2832 + mueve.y * edad * vida;
-                float radio = lerp(zona.x, zona.y, sqrt(r.y));
+                // Cada vez más deprisa, hasta desaparecer dentro.
+                float traga = lerp(_Entra.x, _Entra.y, cual) * edad * edad;
+                float radio = lerp(zona.x, zona.y, sqrt(r.y)) * (1.0 - traga);
                 float menea = mueve.z * sin(edad * vida * 3.1 + r.z * 20.0);
                 float3 centro;
                 if (_Largo.y > _Largo.x)
                 {
-                    centro = float3(cos(giro) * radio, lerp(zona.z, zona.w, r.z) + sin(giro) * radio, lerp(_Largo.x, _Largo.y, r.w));
+                    centro = float3(cos(giro) * radio, lerp(zona.z, zona.w, r.z) * (1.0 - traga) + sin(giro) * radio, lerp(lerp(_Largo.x, _Largo.y, r.w), _Largo.y, traga));
                     centro = TransformObjectToWorld(centro + float3(menea, 0, 0));
                 }
                 else
@@ -95,7 +101,7 @@ Shader "LightWars/Aura"
                 // Lo que ya salió se queda atrás cuando su dueño corre.
                 centro -= _Arrastre.xyz * (edad * vida * 0.55);
 
-                float tam = lerp(talla.x, talla.y, edad) * (0.65 + 0.7 * r.w) * escala;
+                float tam = lerp(talla.x, talla.y, edad) * (0.65 + 0.7 * r.w) * escala * (1.0 + 0.45 * _Pulso.x);
                 tam *= saturate(edad * 7.0) * step(e.azar.z, 1.0 - _AuraMenos);
                 float2 p = e.posicion.xy;
                 s.esquina = p;
@@ -107,7 +113,7 @@ Shader "LightWars/Aura"
                 vista.xy += p * tam;
                 s.posicion = TransformWViewToHClip(vista);
                 half4 color = lerp(nace, muere, (half)edad);
-                s.color = half4(color.rgb, nace.a * (half)(saturate(edad * 6.0) * saturate((1.0 - edad) * 2.5)));
+                s.color = half4(color.rgb, nace.a * (half)((1.0 + 0.8 * _Pulso.x) * saturate(edad * 6.0) * saturate((1.0 - edad) * 2.5)));
                 s.forma = half4(talla.w, muere.a, r.z, edad);
                 return s;
             }
@@ -160,11 +166,14 @@ Shader "LightWars/Aura"
                 }
                 else if (cual < 6.5) // rayo
                 {
+                    // Cada uno, hacia un lado.
+                    half g = s.forma.z * 25.0;
+                    p = half2(p.x * cos(g) - p.y * sin(g), p.x * sin(g) + p.y * cos(g));
                     half y = p.y * 3.0 + s.forma.z * 40.0;
                     half zig = (abs(frac(y) - 0.5) - 0.25) * 0.9 + (abs(frac(y * 2.3) - 0.5) - 0.25) * 0.4;
                     half d = abs(p.x - zig * (1.0 - abs(p.y)));
                     half vive = step(0.35, frac(s.forma.w * 7.0 + s.forma.z));
-                    f = (smoothstep(0.09, 0.02, d) + smoothstep(0.45, 0.0, d) * 0.35) * smoothstep(1.0, 0.7, abs(p.y)) * vive;
+                    f = (smoothstep(0.07, 0.015, d) + smoothstep(0.4, 0.0, d) * 0.2) * smoothstep(1.0, 0.6, r) * vive;
                     blanco = smoothstep(0.06, 0.0, d);
                 }
                 else if (cual < 7.5) // estrella de cuatro puntas
@@ -174,14 +183,21 @@ Shader "LightWars/Aura"
                     f *= 0.55 + 0.45 * sin(s.forma.w * 18.0 + s.forma.z * 20.0);
                     blanco = smoothstep(0.2, 0.0, r);
                 }
+                else if (cual > 8.5) // esquirla: un triángulo roto con el canto vivo
+                {
+                    half d = max(max(dot(p, half2(0.9, 0.44)), dot(p, half2(-0.74, 0.67))), dot(p, half2(0.1 + s.forma.z * 0.3, -0.98)));
+                    f = smoothstep(0.46, 0.4, d);
+                    blanco = smoothstep(0.1, 0.0, abs(d - 0.37)) * 0.35;
+                }
                 else // llama: ancha abajo y en punta arriba
                 {
                     half alto = p.y * 0.5 + 0.5;
                     half ondea = sin(p.y * 4.0 - s.forma.w * 9.0 + s.forma.z * 20.0) * 0.22 * alto;
-                    half ancho = 0.62 * sqrt(saturate(1.0 - alto)) * smoothstep(0.0, 0.22, alto) + 0.001;
+                    half ancho = 0.62 * sqrt(saturate(1.0 - alto)) * (0.45 + 0.55 * smoothstep(0.0, 0.3, alto)) + 0.001;
                     half d = abs(p.x + ondea) / ancho;
-                    f = smoothstep(1.0, 0.25, d) * smoothstep(1.0, 0.8, alto);
-                    blanco = smoothstep(0.55, 0.0, d) * (1.0 - alto) * 0.75;
+                    f = smoothstep(1.0, 0.1, d) * smoothstep(1.0, 0.75, alto) * smoothstep(0.0, 0.35, alto);
+                    // El centro, más caliente pero del mismo color.
+                    s.color.rgb = lerp(s.color.rgb, sqrt(s.color.rgb * max(s.color.r, max(s.color.g, s.color.b))), smoothstep(0.6, 0.0, d) * (1.0 - alto * 0.7));
                 }
                 half a = saturate(f) * s.color.a;
                 half3 c = lerp(s.color.rgb, half3(1, 1, 1) * max(s.color.r, max(s.color.g, s.color.b)), blanco);

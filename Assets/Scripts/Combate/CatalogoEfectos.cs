@@ -6,7 +6,7 @@ namespace LightWars.Combate
     /// <summary>Lo que flota alrededor de cada personaje y de cada camuflaje. Los números los explica Aura.shader.</summary>
     public static class CatalogoEfectos
     {
-        public enum Forma { Luz, Brasa, Hoja, Copo, Humo, Burbuja, Rayo, Estrella, Llama }
+        public enum Forma { Luz, Brasa, Hoja, Copo, Humo, Burbuja, Rayo, Estrella, Llama, Esquirla }
 
         /// <summary>Una clase de partícula.</summary>
         public sealed class Capa
@@ -21,6 +21,8 @@ namespace LightWars.Combate
             public float fuerza = 1f;
             /// <summary>De 0, que solo suma luz, a 1, que tapa lo de detrás.</summary>
             public float tapa;
+            /// <summary>De 0 a 1, cuánto la arrastra hacia la boca del arma mientras vive.</summary>
+            public float entra;
         }
 
         public sealed class Efecto
@@ -37,7 +39,7 @@ namespace LightWars.Combate
             ["tormenta"] = new()
             {
                 cuantas = 18,
-                una = new() { forma = Forma.Rayo, zona = new(0.2f, 0.42f, 0.4f, 1.8f), mueve = new(0f, 0f, 0f, 0.32f), nace = 0.07f, muere = 0.09f, alarga = 1.8f, alNacer = C(0.55f, 0.85f, 1f, 1.5f), alMorir = C(0.15f, 0.45f, 1f), fuerza = 0.8f },
+                una = new() { forma = Forma.Rayo, zona = new(0.2f, 0.42f, 0.4f, 1.8f), mueve = new(0f, 0f, 0f, 0.32f), nace = 0.1f, muere = 0.13f, alNacer = C(0.55f, 0.85f, 1f, 1.5f), alMorir = C(0.15f, 0.45f, 1f), fuerza = 0.8f },
                 otra = new() { forma = Forma.Brasa, zona = new(0.2f, 0.5f, 0.3f, 1.8f), mueve = new(0.3f, 0.6f, 0.1f, 1.2f), nace = 0.018f, muere = 0.006f, alNacer = C(0.6f, 0.9f, 1f, 1.6f), alMorir = C(0.15f, 0.4f, 1f) }
             },
             ["polilla"] = new()
@@ -107,39 +109,75 @@ namespace LightWars.Combate
         {
             ["jade"] = new()
             {
-                cuantas = 22,
-                una = new() { forma = Forma.Estrella, zona = new(0.01f, 0.045f, 0f, 0.09f), mueve = new(0.03f, 0.8f, 0f, 1.1f), nace = 0.022f, muere = 0.01f, alNacer = C(0.55f, 1f, 0.75f, 1.2f), alMorir = C(0.2f, 0.9f, 0.5f) },
-                otra = new() { forma = Forma.Hoja, zona = new(0.03f, 0.075f, 0.02f, 0.12f), mueve = new(-0.05f, 1.6f, 0.02f, 1.8f), nace = 0.012f, muere = 0.01f, alNacer = C(0.25f, 0.8f, 0.45f), alMorir = C(0.1f, 0.5f, 0.3f), fuerza = 0.9f, tapa = 0.8f }
+                cuantas = 24,
+                una = new() { forma = Forma.Humo, zona = new(0.01f, 0.04f, -0.03f, 0.04f), mueve = new(0.03f, 0.6f, 0.012f, 1.9f), nace = 0.025f, muere = 0.07f, alNacer = C(0.03f, 0.17f, 0.08f), alMorir = C(0.01f, 0.05f, 0.03f), fuerza = 0.4f, tapa = 0.7f },
+                otra = new() { forma = Forma.Brasa, zona = new(0.01f, 0.045f, -0.02f, 0.06f), mueve = new(0.05f, 1.1f, 0.014f, 1.6f), nace = 0.005f, muere = 0.002f, alNacer = C(0.35f, 1f, 0.5f, 1.2f), alMorir = C(0.05f, 0.5f, 0.2f), fuerza = 0.8f }
             },
             ["obsidiana"] = new()
             {
-                cuantas = 20,
-                una = new() { forma = Forma.Humo, zona = new(0.01f, 0.04f, 0f, 0.08f), mueve = new(0.05f, 0.8f, 0.01f, 1.6f), nace = 0.025f, muere = 0.06f, alNacer = C(0.25f, 0.08f, 0.45f), alMorir = C(0.06f, 0.02f, 0.14f), fuerza = 0.5f, tapa = 0.7f },
-                otra = new() { forma = Forma.Rayo, zona = new(0.012f, 0.03f, 0.01f, 0.08f), mueve = new(0f, 0f, 0f, 0.45f), nace = 0.02f, muere = 0.024f, alarga = 1.8f, alNacer = C(0.7f, 0.4f, 1f, 1.5f), alMorir = C(0.4f, 0.15f, 1f), fuerza = 0.9f }
+                cuantas = 22,
+                una = new() { forma = Forma.Humo, zona = new(0.01f, 0.04f, 0f, 0.07f), mueve = new(0.05f, 0.8f, 0.01f, 1.6f), nace = 0.02f, muere = 0.065f, alNacer = C(0.16f, 0.05f, 0.32f), alMorir = C(0.03f, 0.01f, 0.08f), fuerza = 0.4f, tapa = 0.75f },
+                otra = new() { forma = Forma.Esquirla, zona = new(0.02f, 0.06f, -0.03f, 0.06f), mueve = new(0.01f, 0.5f, 0.006f, 1.8f), nace = 0.009f, muere = 0.006f, alNacer = C(0.07f, 0.04f, 0.13f), alMorir = C(0.35f, 0.12f, 0.7f), fuerza = 1f, tapa = 1f }
             },
             ["hielo"] = new()
             {
-                cuantas = 26,
-                una = new() { forma = Forma.Copo, zona = new(0.02f, 0.07f, 0f, 0.11f), mueve = new(-0.05f, 0.7f, 0.012f, 1.7f), nace = 0.011f, muere = 0.009f, alNacer = C(0.85f, 0.97f, 1f, 1.2f), alMorir = C(0.5f, 0.8f, 1f), fuerza = 1f, tapa = 0.3f },
-                otra = new() { forma = Forma.Humo, zona = new(0.005f, 0.03f, -0.02f, 0.05f), mueve = new(-0.07f, 0.4f, 0.01f, 1.4f), nace = 0.03f, muere = 0.07f, alNacer = C(0.55f, 0.8f, 1f), alMorir = C(0.3f, 0.55f, 0.85f), fuerza = 0.2f }
+                cuantas = 28,
+                una = new() { forma = Forma.Humo, zona = new(0.005f, 0.03f, -0.04f, 0.03f), mueve = new(-0.08f, 0.4f, 0.01f, 1.5f), nace = 0.025f, muere = 0.08f, alNacer = C(0.25f, 0.42f, 0.55f), alMorir = C(0.08f, 0.17f, 0.27f), fuerza = 0.34f, tapa = 0.5f },
+                otra = new() { forma = Forma.Esquirla, zona = new(0.015f, 0.06f, -0.01f, 0.07f), mueve = new(-0.05f, 0.9f, 0.01f, 1.6f), nace = 0.005f, muere = 0.003f, alNacer = C(0.6f, 0.9f, 1f, 1.1f), alMorir = C(0.25f, 0.6f, 0.95f), fuerza = 0.9f, tapa = 0.4f }
             },
             ["magma"] = new()
             {
-                cuantas = 30,
-                una = new() { forma = Forma.Llama, zona = new(0f, 0.018f, 0.045f, 0.085f), mueve = new(0.07f, 0.2f, 0.004f, 0.6f), nace = 0.024f, muere = 0.01f, alarga = 1.7f, alNacer = C(1f, 0.5f, 0.1f, 1.2f), alMorir = C(1f, 0.1f, 0.02f), fuerza = 0.65f },
-                otra = new() { forma = Forma.Brasa, zona = new(0.01f, 0.05f, 0f, 0.1f), mueve = new(0.16f, 0.8f, 0.015f, 1.1f), nace = 0.008f, muere = 0.003f, alNacer = C(1f, 0.6f, 0.15f, 1.8f), alMorir = C(1f, 0.1f, 0.02f) }
+                cuantas = 32,
+                una = new() { forma = Forma.Llama, zona = new(0f, 0.022f, 0f, 0.05f), mueve = new(0.09f, 0.3f, 0.005f, 0.65f), nace = 0.019f, muere = 0.007f, alarga = 1.9f, alNacer = C(1f, 0.32f, 0.03f), alMorir = C(0.7f, 0.05f, 0.01f), fuerza = 0.28f },
+                otra = new() { forma = Forma.Brasa, zona = new(0.01f, 0.05f, 0f, 0.08f), mueve = new(0.17f, 0.9f, 0.018f, 1.1f), nace = 0.006f, muere = 0.002f, alNacer = C(1f, 0.55f, 0.12f, 1.6f), alMorir = C(1f, 0.08f, 0.01f) }
             },
             ["dragon"] = new()
             {
-                cuantas = 26,
-                una = new() { forma = Forma.Llama, zona = new(0f, 0.02f, 0.03f, 0.08f), mueve = new(0.06f, 0.3f, 0.005f, 0.7f), nace = 0.02f, muere = 0.008f, alarga = 1.8f, alNacer = C(1f, 0.25f, 0.08f, 1.2f), alMorir = C(0.7f, 0.02f, 0.05f), fuerza = 0.6f },
-                otra = new() { forma = Forma.Estrella, zona = new(0.015f, 0.05f, 0f, 0.1f), mueve = new(0.05f, 0.9f, 0f, 1.1f), nace = 0.02f, muere = 0.008f, alNacer = C(1f, 0.8f, 0.3f, 1.3f), alMorir = C(1f, 0.5f, 0.1f) }
+                cuantas = 28,
+                una = new() { forma = Forma.Humo, zona = new(0.01f, 0.035f, 0f, 0.06f), mueve = new(0.09f, 0.7f, 0.014f, 1.5f), nace = 0.018f, muere = 0.07f, alNacer = C(0.09f, 0.03f, 0.02f), alMorir = C(0.03f, 0.02f, 0.02f), fuerza = 0.55f, tapa = 1f },
+                otra = new() { forma = Forma.Llama, zona = new(0f, 0.02f, 0.01f, 0.055f), mueve = new(0.1f, 0.4f, 0.006f, 0.7f), nace = 0.015f, muere = 0.005f, alarga = 2.3f, alNacer = C(1f, 0.42f, 0.04f), alMorir = C(0.8f, 0.06f, 0.02f), fuerza = 0.24f }
             },
             ["galaxia"] = new()
             {
                 cuantas = 30,
-                una = new() { forma = Forma.Estrella, zona = new(0.02f, 0.08f, 0f, 0.1f), mueve = new(0.01f, 1.8f, 0.004f, 1.7f), nace = 0.02f, muere = 0.012f, alNacer = C(0.8f, 0.85f, 1f, 1.3f), alMorir = C(0.6f, 0.4f, 1f) },
-                otra = new() { forma = Forma.Humo, zona = new(0.01f, 0.05f, 0f, 0.09f), mueve = new(0.02f, 1.4f, 0.006f, 1.9f), nace = 0.035f, muere = 0.07f, alNacer = C(0.5f, 0.2f, 0.9f), alMorir = C(0.1f, 0.35f, 0.9f), fuerza = 0.22f }
+                una = new() { forma = Forma.Humo, zona = new(0.015f, 0.055f, -0.02f, 0.05f), mueve = new(0.01f, 1.5f, 0.006f, 2.1f), nace = 0.03f, muere = 0.075f, alNacer = C(0.3f, 0.08f, 0.42f), alMorir = C(0.03f, 0.09f, 0.34f), fuerza = 0.28f, tapa = 0.3f },
+                otra = new() { forma = Forma.Brasa, zona = new(0.02f, 0.075f, -0.03f, 0.07f), mueve = new(0.005f, 1.9f, 0.004f, 2f), nace = 0.0042f, muere = 0.002f, alNacer = C(0.85f, 0.85f, 1f, 1.3f), alMorir = C(0.5f, 0.3f, 1f) }
+            },
+            ["anima"] = new()
+            {
+                cuantas = 30,
+                una = new() { forma = Forma.Humo, zona = new(0.01f, 0.035f, -0.01f, 0.06f), mueve = new(0.07f, 0.7f, 0.014f, 1.5f), nace = 0.02f, muere = 0.075f, alNacer = C(0.08f, 0.32f, 0.34f), alMorir = C(0.01f, 0.05f, 0.08f), fuerza = 0.42f, tapa = 0.75f },
+                otra = new() { forma = Forma.Llama, zona = new(0f, 0.022f, 0.02f, 0.06f), mueve = new(0.1f, 0.5f, 0.008f, 0.8f), nace = 0.013f, muere = 0.005f, alarga = 2.6f, alNacer = C(0.2f, 0.85f, 0.8f), alMorir = C(0.01f, 0.25f, 0.4f), fuerza = 0.24f }
+            },
+            ["rayo"] = new()
+            {
+                cuantas = 26,
+                una = new() { forma = Forma.Rayo, zona = new(0.008f, 0.034f, -0.02f, 0.05f), mueve = new(0f, 0f, 0f, 0.36f), nace = 0.022f, muere = 0.03f, alNacer = C(1f, 0.72f, 0.28f, 1.3f), alMorir = C(1f, 0.5f, 0.1f), fuerza = 0.8f },
+                otra = new() { forma = Forma.Brasa, zona = new(0.01f, 0.05f, -0.02f, 0.06f), mueve = new(-0.12f, 1f, 0.02f, 0.9f), nace = 0.0045f, muere = 0.002f, alNacer = C(1f, 0.85f, 0.5f, 1.6f), alMorir = C(0.9f, 0.4f, 0.1f) }
+            },
+            ["nucleo"] = new()
+            {
+                cuantas = 24,
+                una = new() { forma = Forma.Humo, zona = new(0.01f, 0.035f, -0.02f, 0.05f), mueve = new(0.04f, 0.9f, 0.01f, 1.6f), nace = 0.02f, muere = 0.06f, alNacer = C(0.14f, 0.24f, 0.02f), alMorir = C(0.03f, 0.07f, 0.01f), fuerza = 0.32f, tapa = 0.4f },
+                otra = new() { forma = Forma.Brasa, zona = new(0.02f, 0.055f, -0.03f, 0.05f), mueve = new(0f, 2.4f, 0.003f, 1.4f), nace = 0.005f, muere = 0.002f, alNacer = C(0.7f, 1f, 0.2f, 1.5f), alMorir = C(0.25f, 0.7f, 0f), entra = 0.6f }
+            },
+            ["huesos"] = new()
+            {
+                cuantas = 30,
+                una = new() { forma = Forma.Humo, zona = new(0.01f, 0.035f, -0.02f, 0.05f), mueve = new(0.07f, 0.6f, 0.012f, 1.6f), nace = 0.018f, muere = 0.06f, alNacer = C(0.1f, 0.08f, 0.065f), alMorir = C(0.04f, 0.035f, 0.03f), fuerza = 0.45f, tapa = 1f },
+                otra = new() { forma = Forma.Brasa, zona = new(0.005f, 0.04f, -0.03f, 0.06f), mueve = new(0.13f, 0.9f, 0.02f, 1.2f), nace = 0.005f, muere = 0.0018f, alNacer = C(1f, 0.42f, 0.06f, 1.6f), alMorir = C(0.9f, 0.06f, 0f) }
+            },
+            ["vacio"] = new()
+            {
+                cuantas = 36,
+                una = new() { forma = Forma.Esquirla, zona = new(0.03f, 0.1f, -0.05f, 0.06f), mueve = new(0f, 1.6f, 0f, 1.5f), nace = 0.009f, muere = 0.002f, alNacer = C(0.02f, 0.02f, 0.03f), alMorir = C(0.5f, 0.45f, 0.8f), fuerza = 1f, tapa = 1f, entra = 1f },
+                otra = new() { forma = Forma.Luz, zona = new(0.03f, 0.11f, -0.05f, 0.06f), mueve = new(0f, 2.2f, 0f, 1.1f), nace = 0.0075f, muere = 0.003f, alNacer = C(0.3f, 0.26f, 0.6f), alMorir = C(1f, 0.95f, 1f, 1.4f), fuerza = 0.8f, entra = 1f }
+            },
+            ["eclipse"] = new()
+            {
+                cuantas = 28,
+                una = new() { forma = Forma.Humo, zona = new(0.01f, 0.04f, -0.04f, 0.04f), mueve = new(-0.05f, 0.6f, 0.012f, 1.8f), nace = 0.022f, muere = 0.075f, alNacer = C(0.22f, 0.008f, 0.014f), alMorir = C(0.05f, 0f, 0.005f), fuerza = 0.5f, tapa = 0.85f },
+                otra = new() { forma = Forma.Brasa, zona = new(0.01f, 0.05f, -0.02f, 0.06f), mueve = new(0.07f, 1.2f, 0.012f, 1.5f), nace = 0.005f, muere = 0.002f, alNacer = C(1f, 0.12f, 0.08f, 1.5f), alMorir = C(0.6f, 0f, 0.02f) }
             }
         };
 

@@ -361,6 +361,13 @@ namespace LightWars.EditorTools
 
         // --- Siluetas -------------------------------------------------------------
 
+        /// <summary>Solo las de las armas recién añadidas.</summary>
+        public static void SiluetasQueFaltan()
+        {
+            foreach (var arma in CatalogoArmas.Todas.Where(a => !File.Exists(Siluetas + a.Clave + ".png")))
+                HacerSilueta(arma.Clave);
+        }
+
         static void HacerSilueta(string clave)
         {
             var arma = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Resources/Armas/{clave}.prefab"));

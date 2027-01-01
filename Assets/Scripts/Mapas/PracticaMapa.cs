@@ -84,9 +84,10 @@ namespace LightWars.Mapas
             todos.Add(yo);
             var colores = Vision.ColorRopa.Todos;
             var apodos = Apodos.OrderBy(_ => Random.value).ToArray();
+            var posibles = CatalogoArmas.Todas.Where(mapa.Admite).ToArray();
             for (var i = 0; i < Contrincantes; i++)
             {
-                var suya = CatalogoArmas.Todas[Random.Range(0, CatalogoArmas.Todas.Length)];
+                var suya = posibles[Random.Range(0, posibles.Length)];
                 var inicio = jugador.Mapa.Inicio(i % (inicios.Count - 1) + 1);
                 var bot = new Bot(apodos[i], suya, rejilla, Mathf.Clamp(habilidad + Random.Range(-0.15f, 0.25f), 0.15f, 0.95f));
                 bot.Aparecer(inicio.position, inicio.eulerAngles.y);

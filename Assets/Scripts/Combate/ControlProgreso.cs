@@ -32,7 +32,9 @@ namespace LightWars.Combate
         public DatosChaleco Chaleco => CatalogoChalecos.Buscar(progreso?.chaleco);
 
         /// <summary>El del arma que lleva. Null si va con su aspecto original.</summary>
-        public DatosCamuflaje Camuflaje => CatalogoCamuflajes.Buscar(Array.Find(Armas, a => a.clave == Arma.Clave)?.camuflaje);
+        public DatosCamuflaje Camuflaje => CamuflajeDe(Arma);
+
+        public DatosCamuflaje CamuflajeDe(DatosArma arma) => CatalogoCamuflajes.Buscar(Array.Find(Armas, a => a.clave == arma.Clave)?.camuflaje);
 
         public event Action AlCambiar;
         public event Action<DatosArma> AlGanarArma;

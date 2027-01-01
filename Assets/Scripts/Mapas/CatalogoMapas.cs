@@ -1,4 +1,5 @@
 using System;
+using LightWars.Combate;
 using LightWars.UI;
 using UnityEngine;
 using UnityEngine.UI;
@@ -14,8 +15,19 @@ namespace LightWars.Mapas
         /// <summary>De qué es el suelo, para el sonido de los pasos.</summary>
         public string Suelo { get; }
 
-        public DatosMapa(string clave, string nombre, string descripcion, string suelo) =>
+        /// <summary>El único tipo de arma que vale ahí. Null si vale cualquiera. En las salas lo hace cumplir 13_armas_y_camuflajes.sql.</summary>
+        public string SoloTipo { get; }
+
+        public DatosMapa(string clave, string nombre, string descripcion, string suelo, string soloTipo = null)
+        {
             (Clave, Nombre, Descripcion, Suelo) = (clave, nombre, descripcion, suelo);
+            SoloTipo = soloTipo;
+        }
+
+        public bool Admite(DatosArma arma) => SoloTipo == null || arma.Tipo == SoloTipo;
+
+        /// <summary>La que lleva equipada, si ahí vale. Si no, la más sencilla de las que valen.</summary>
+        public DatosArma ArmaPara(DatosArma suya) => Admite(suya) ? suya : Array.Find(CatalogoArmas.Todas, Admite);
     }
 
     public static class CatalogoMapas
@@ -25,7 +37,7 @@ namespace LightWars.Mapas
             new("templo", "Templo en la selva", "Una pirámide con túnel, casas en ruinas y columnas entre los árboles.", "piedra"),
             new("puerto", "Puerto de noche", "Un muelle entre dos barcos, con contenedores, una grúa y dos almacenes.", "cemento"),
             new("desierto", "Ciudad del desierto", "Calles de arena con casas a las que se sube, un mercado y un puente entre azoteas.", "arena"),
-            new("nevado", "Valle nevado", "Campo abierto para el francotirador: dos lomas, un lago helado y poco con que cubrirse.", "nieve")
+            new("nevado", "Valle nevado", "Solo con fusiles de francotirador. Campo abierto con dos lomas, un lago helado y poco con que cubrirse.", "nieve", CatalogoArmas.Francotirador)
         };
 
         /// <summary>Así se llama en la app la partida con cámara.</summary>

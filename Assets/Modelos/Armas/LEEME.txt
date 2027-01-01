@@ -1,4 +1,5 @@
-Modelos de las armas. Los originales se descargaron de OpenGameArt. Todos son de dominio público (CC0) menos el escorpión:
+Modelos de las armas. Los originales se descargaron de OpenGameArt. Todos son de dominio público (CC0) menos
+el escorpión y los ocho de Sketchfab, que van al final:
 
 ak47      "AK", de loafbrr:                          https://opengameart.org/content/ak
 m4        "M4A1 Assault Rifle", de 3dmodelscc0.com:  https://opengameart.org/content/m4a1-assault-rifle
@@ -11,7 +12,23 @@ escorpion "Submachine gun Scorpion-inspired", de Kutejnikov, con licencia CC BY 
           (https://creativecommons.org/licenses/by/4.0/): https://opengameart.org/content/submachine-gun-scorpion-inspired
           Se le cambiaron la escala y los colores y se separó el cargador.
 
-Cambios: la uzi, la escopeta y el rifle no traían pintura; se les hizo aquí, con sombras y desgaste.
+De Sketchfab, todos con licencia CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Hay que nombrar a sus autores:
+
+vector     "KRSV VECTOR", de h1ggs:                       https://sketchfab.com/3d-models/krsv-vector-609166faf8e5416f957c88e0af657e09
+mp5        "MP5 Submachine Gun", de Rotuma:               https://sketchfab.com/3d-models/mp5-submachine-gun-a73b61932a0e4eecb5db5c63c158aa24
+scar       "SCAR L", de DelthorGames:                     https://sketchfab.com/3d-models/scar-l-48141819356643559761da09dd9e7841
+aug        "Steyr AUG A3", de Dmitriev Evgeny (mobzver3d): https://sketchfab.com/3d-models/steyr-aug-a3-62ca412c88a64c0287774496b7f351fc
+silencioso "Honey Badger", de bagusmars (bgsmars):        https://sketchfab.com/3d-models/honey-badger-0328770df6fb4496ace40192b9d3793f
+awp        "Sniper", de DJMaesen (bumstrum):              https://sketchfab.com/3d-models/sniper-cdefd833b4b5407ba32c53c9e7f50cae
+pesado     "Heavy Sniper Rifle", de tnnv:                 https://sketchfab.com/3d-models/heavy-sniper-rifle-ff516fd86b334cb2b73882f78ff3234d
+tactico    "Modern Sniper Rifle | Free Lowpoly", de Vlasov Daniil (dan741vlasov):
+           https://sketchfab.com/3d-models/modern-sniper-rifle-free-lowpoly-45c99509f1ee4c2a8c9c3336d3e2ff5a
+
+Cambios en las ocho: las pasa al juego Herramientas/armas/convertir.js. Se les quitaron triángulos, rótulos y marcas, se separó el
+cargador y se juntaron las fotos. Al vector y a la scar se les quitaron las miras de hierro; la scar se pintó de arena, el aug de verde y el
+silencioso de bronce; al pesado se le plegaron las patas y se le hizo un cargador, y al táctico se le quitaron la correa y las tapas.
+
+Cambios en las demás: la uzi, la escopeta y el rifle no traían pintura; se les hizo aquí, con sombras y desgaste.
 Al rifle se le dibujaron además, en el color y en el relieve, las piezas que su modelo no trae: nervios, pasadores,
 selector, ventana de expulsión, ranuras y empuñadura rugosa.
 Cada arma está pintada de un color para distinguirla de un vistazo: rifle verde militar, uzi plateada,

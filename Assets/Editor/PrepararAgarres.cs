@@ -28,7 +28,7 @@ namespace LightWars.EditorTools
             public Vector2 pie, cuello;
             public float espalda, frente;
             public Vector2 gatillo;
-            // Dónde apoya la otra mano: "debajo" del guardamanos, en el "cargador" o sobre la otra "mano".
+            // Dónde apoya la otra mano: "debajo" del guardamanos, en el "cargador", en un "asa" vertical o sobre la otra "mano".
             public string apoyo = "debajo";
             public float apoyoZ;
             // El cargador: su centro, a qué altura se coge, y su inclinación. Sin él, por dónde entran los cartuchos.
@@ -37,6 +37,9 @@ namespace LightWars.EditorTools
             // El cargador va dentro de la empuñadura y se mete empujando con la palma.
             public bool empuja;
             public Vector2 cerrojo;
+            // Con la mira telescópica encima no se llega por arriba: el arma se monta por el costado.
+            public bool porElCostado;
+            public Vector2 asa;
         }
 
         static readonly Medidas[] Todas =
@@ -56,7 +59,23 @@ namespace LightWars.EditorTools
             new() { clave = "aguila", pie = new(-0.008f, -0.056f), cuello = new(0.013f, 0.01f), espalda = -0.023f, frente = 0.039f, gatillo = new(0.06f, 0.018f),
                 apoyo = "mano", cargador = new(0.007f, -0.072f), empuja = true, cerrojo = new(0.015f, 0.09f) },
             new() { clave = "francotirador", pie = new(-0.069f, -0.08f), cuello = new(-0.035f, -0.01f), espalda = -0.073f, frente = -0.027f, gatillo = new(0.006f, -0.0066f),
-                apoyoZ = 0.235f, cargador = new(0.1f, -0.045f), cerrojo = new(0.27f, 0.09f) }
+                apoyoZ = 0.235f, cargador = new(0.1f, -0.045f), cerrojo = new(0.27f, 0.09f) },
+            new() { clave = "vector", pie = new(-0.063f, -0.104f), cuello = new(-0.0294f, -0.013f), espalda = -0.0655f, frente = -0.0228f, gatillo = new(0.008f, -0.02f),
+                apoyo = "asa", asa = new(0.214f, -0.09f), cargador = new(0.083f, -0.191f), inclinado = 19f, cerrojo = new(0.17f, 0.03f) },
+            new() { clave = "mp5", pie = new(-0.066f, -0.085f), cuello = new(-0.027f, -0.011f), espalda = -0.071f, frente = -0.02f, gatillo = new(0.008f, -0.02f),
+                apoyoZ = 0.2f, cargador = new(0.113f, -0.076f), inclinado = -16f, cerrojo = new(0.2f, 0.075f) },
+            new() { clave = "scar", pie = new(-0.076f, -0.099f), cuello = new(-0.03f, -0.013f), espalda = -0.077f, frente = -0.027f, gatillo = new(0.008f, -0.02f),
+                apoyoZ = 0.219f, cargador = new(0.093f, -0.085f), inclinado = -11f, cerrojo = new(0.19f, 0.05f) },
+            new() { clave = "silencioso", pie = new(-0.059f, -0.094f), cuello = new(-0.031f, -0.012f), espalda = -0.067f, frente = -0.023f, gatillo = new(0.008f, -0.02f),
+                apoyoZ = 0.205f, cargador = new(0.091f, -0.09f), inclinado = -10f, cerrojo = new(-0.07f, 0.06f) },
+            new() { clave = "aug", pie = new(-0.05f, -0.104f), cuello = new(-0.027f, -0.018f), espalda = -0.07f, frente = -0.025f, gatillo = new(0.008f, -0.02f),
+                apoyo = "asa", asa = new(0.194f, -0.084f), cargador = new(-0.159f, -0.094f), inclinado = -12.7f, cerrojo = new(0.127f, 0.043f), porElCostado = true },
+            new() { clave = "awp", pie = new(-0.062f, -0.073f), cuello = new(-0.026f, 0.004f), espalda = -0.053f, frente = -0.023f, gatillo = new(0.008f, -0.02f),
+                apoyoZ = 0.255f, cargador = new(0.102f, -0.037f), cerrojo = new(0.03f, 0.03f), porElCostado = true },
+            new() { clave = "pesado", pie = new(-0.081f, -0.102f), cuello = new(-0.035f, 0.003f), espalda = -0.087f, frente = -0.032f, gatillo = new(0.008f, -0.02f),
+                apoyoZ = 0.235f, cargador = new(0.106f, -0.05f), cerrojo = new(0.03f, 0.06f), porElCostado = true },
+            new() { clave = "tactico", pie = new(-0.062f, -0.116f), cuello = new(-0.036f, -0.017f), espalda = -0.0785f, frente = -0.025f, gatillo = new(0.008f, -0.02f),
+                apoyoZ = 0.26f, cargador = new(0.103f, -0.072f), inclinado = -11f, cerrojo = new(0.03f, 0.04f), porElCostado = true }
         };
 
         /// <summary>Una mano con sus dedos sueltos, para colocarla en el aire.</summary>
@@ -295,9 +314,10 @@ namespace LightWars.EditorTools
                 Debajo(z, m.apoyoZ, 28f, 34f);
                 izquierda = z.Guardar();
             }
-            else if (m.apoyo == "cargador")
+            else if (m.apoyo is "cargador" or "asa")
             {
-                AlCargador(z, m, 26f);
+                var asa = m.apoyo == "asa";
+                Rodear(z, asa ? m.asa : m.cargador, asa ? 0f : m.inclinado, 26f);
                 izquierda = z.Guardar();
             }
             else
@@ -348,9 +368,21 @@ namespace LightWars.EditorTools
             else if (m.empuja)
                 Debajo(z, m.cargador.x, 8f, 30f);
             else
-                AlCargador(z, m, 30f);
+                Rodear(z, m.cargador, m.inclinado, 30f);
             var enCargador = z.Guardar();
             Estirar();
+            if (m.porElCostado)
+            {
+                // La palma contra el costado izquierdo, con los dedos hacia delante y un poco hacia arriba.
+                z.Orientar(new Vector3(0.18f, 0.35f, 0.92f).normalized, Vector3.ProjectOnPlane(Vector3.up, new Vector3(0.18f, 0.35f, 0.92f)).normalized);
+                z.muneca.position += Lado(-1f, m.cerrojo.y, m.cerrojo.x) - Vector3.Lerp(z.Nudillo(2), z.Nudillo(3), 0.5f);
+                Debug.Log($"AGARRE   costado toca {z.Arrimar()}");
+                for (var i = 1; i < 5; i++)
+                    z.Cerrar(i, 40f, 50f, 30f);
+                z.PulgarEn(Lado(-1f, m.cerrojo.y + 0.03f, m.cerrojo.x - 0.02f) + Vector3.left * 0.009f, new Vector3(0f, 0.9f, 0.4f).normalized);
+            }
+            else
+            {
             // Por encima del arma, con los dedos en el cerrojo.
             z.Orientar(new Vector3(0.9f, -0.3f, 0.3f).normalized, Vector3.ProjectOnPlane(new Vector3(-0.25f, 0.1f, 1f), new Vector3(0.9f, -0.3f, 0.3f)).normalized);
             var alto = Techo(m.cerrojo.x);
@@ -359,6 +391,7 @@ namespace LightWars.EditorTools
             for (var i = 1; i < 5; i++)
                 z.Cerrar(i, 60f, 80f, 50f);
             z.PulgarEn(Lado(-1f, Mathf.Max(alto, m.cerrojo.y) - 0.02f, m.cerrojo.x) + Vector3.left * 0.009f, new Vector3(0.2f, -0.3f, 0.9f).normalized);
+            }
             var enCerrojo = z.Guardar();
 
             Object.DestroyImmediate(soldado);
@@ -390,17 +423,18 @@ namespace LightWars.EditorTools
             mano.Orientar(dedos, eje);
         }
 
-        static void AlCargador(Mano mano, Medidas m, float gira)
+        /// <summary>Coge algo que está de pie, como el cargador o un asa.</summary>
+        static void Rodear(Mano mano, Vector2 sitio, float inclinado, float gira)
         {
-            var a = m.inclinado * Mathf.Deg2Rad;
+            var a = inclinado * Mathf.Deg2Rad;
             var eje = new Vector3(0f, Mathf.Cos(a), Mathf.Sin(a));
             Vertical(mano, eje, -1f, gira);
-            var centro = En(m.cargador);
+            var centro = En(sitio);
             var (dedos, palma) = (mano.muneca.rotation * mano.dedos, mano.muneca.rotation * mano.palma);
             Llevar(mano, 2, eje, Vector3.Dot(centro, eje));
             Llevar(mano, 2, dedos, Vector3.Dot(centro, dedos) + 0.012f);
             Llevar(mano, 2, palma, Vector3.Dot(centro, palma));
-            Debug.Log($"AGARRE   palma en el cargador toca {mano.Arrimar()} muñeca {mano.muneca.position:F3}");
+            Debug.Log($"AGARRE   palma rodeando toca {mano.Arrimar()} muñeca {mano.muneca.position:F3}");
             for (var i = 1; i < 5; i++)
                 Debug.Log($"AGARRE   dedo {i}: {string.Join("/", mano.Cerrar(i).Select(g => g.ToString("0")))}");
             mano.PulgarEn(centro + eje * 0.035f + new Vector3(-0.022f, 0f, -0.012f), eje);

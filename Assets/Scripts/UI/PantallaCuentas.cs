@@ -318,11 +318,12 @@ namespace LightWars.UI
 
         async Task PracticarEnMapaAsync(DatosMapa mapa)
         {
+            var arma = mapa.ArmaPara(progreso.Arma);
             practica = gameObject.AddComponent<PracticaMapa>();
             menu.SetActive(false);
             try
             {
-                await practica.AbrirAsync(mapa, progreso.Personaje, progreso.Arma, progreso.Camuflaje, new Color(0.85f, 0.15f, 0.15f), () =>
+                await practica.AbrirAsync(mapa, progreso.Personaje, arma, progreso.CamuflajeDe(arma), new Color(0.85f, 0.15f, 0.15f), () =>
                 {
                     CerrarPractica();
                     return Task.CompletedTask;

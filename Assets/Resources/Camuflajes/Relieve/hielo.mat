@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: hielo
-  m_Shader: {fileID: 4800000, guid: 6874d111faa1c9b49929d3454a54a47d, type: 3}
+  m_Shader: {fileID: 4800000, guid: f00af961c8d2b144a900956be051fe19, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -23,14 +23,32 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
-    - _Patron:
-        m_Texture: {fileID: 2800000, guid: 235a854649699944bbb188d4755380c6, type: 3}
+    - _Humo:
+        m_Texture: {fileID: 2800000, guid: 91f3aa0ef9453094698d762ba1fc5fbd, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Placas:
+        m_Texture: {fileID: 2800000, guid: 692580820c0d05a4e9fabc3324ab1c27, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Luz: 0.75
-    - _Metros: 0.168
-    m_Colors: []
+    - _Brasa: 0.14
+    - _Chispa: 0
+    - _Corre: 0.006
+    - _Grieta: 0.12
+    - _Hueco: 1
+    - _Hundido: 0.012
+    - _Latido: 0
+    - _Metal: 0.6
+    - _Metros: 0.22
+    - _MetrosHumo: 0.24
+    - _Relieve: 1
+    m_Colors:
+    - _Filo: {r: 0.14, g: 0.26, b: 0.36, a: 1}
+    - _Honda: {r: 0, g: 0.05, b: 0.16, a: 1}
+    - _Ojos: {r: 1.1, g: 1.4, b: 1.7, a: 1}
+    - _Oscuro: {r: 0.07, g: 0.09, b: 0.11, a: 1}
+    - _Viva: {r: 0.3, g: 0.85, b: 1.35, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

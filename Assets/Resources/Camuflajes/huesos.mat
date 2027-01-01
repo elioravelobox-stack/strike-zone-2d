@@ -1,0 +1,73 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: huesos
+  m_Shader: {fileID: 4800000, guid: 162933864426a5d4b80636c33824081f, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BumpMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Humo:
+        m_Texture: {fileID: 2800000, guid: 6b0d8499fc51e3244976208b5373c5c8, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MetallicGlossMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Patron:
+        m_Texture: {fileID: 2800000, guid: d5053e5dd55f06145ae99677680b1271, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Placas:
+        m_Texture: {fileID: 2800000, guid: 2c4daa9e62ea6af4e86fd6d4c26a8eeb, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Brasa: 0.07
+    - _Chispa: 0
+    - _Corre: 0.01
+    - _Fuerza: 1
+    - _Grieta: 0.045
+    - _Hueco: 0.42
+    - _Hundido: 0.012
+    - _Late: 0.4
+    - _Latido: 0
+    - _Metal: 0.05
+    - _Metros: 0.2
+    - _MetrosHumo: 0.24
+    - _Relieve: 1.3
+    m_Colors:
+    - _Filo: {r: 0.05, g: 0.03, b: 0.02, a: 1}
+    - _Honda: {r: 0.13, g: 0.01, b: 0, a: 1}
+    - _Luz: {r: 0, g: 1, b: 0, a: 0}
+    - _Ojos: {r: 1.8, g: 0.9, b: 0.25, a: 1}
+    - _Oscuro: {r: 0.2, g: 0.17, b: 0.13, a: 1}
+    - _Viva: {r: 1.25, g: 0.3, b: 0.03, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

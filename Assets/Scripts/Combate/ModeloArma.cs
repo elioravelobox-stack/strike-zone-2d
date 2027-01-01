@@ -24,6 +24,7 @@ namespace LightWars.Combate
 
         static readonly string[] Texturas = { "_BaseMap", "_MetallicGlossMap", "_BumpMap" };
         static readonly int AlArma = Shader.PropertyToID("_AlArma");
+        static readonly int Pulso = Shader.PropertyToID("_Pulso");
         static readonly Dictionary<(Material, DatosCamuflaje), Material> camuflados = new();
 
         readonly Transform cargador;
@@ -36,6 +37,12 @@ namespace LightWars.Combate
         readonly AgarreArma agarre;
         // Las piezas que añade el camuflaje. Null si no añade ninguna.
         readonly GameObject relieve;
+        // Lo que se enciende con los disparos, cuánto sube con cada uno y cuánto queda. Null si va sin camuflaje.
+        readonly MeshRenderer[] vivas;
+        readonly MaterialPropertyBlock bloque;
+        readonly float calienta;
+        float energia;
+        float ultimo = float.MaxValue;
 
         /// <param name="camuflaje">Null para dejarla con su aspecto original.</param>
         public ModeloArma(Transform padre, string clave, DatosCamuflaje camuflaje)
@@ -60,6 +67,10 @@ namespace LightWars.Combate
                 Vestir(relieve.transform, modelo.gameObject.layer);
             }
             Aura.Poner(modelo, CatalogoEfectos.DeCamuflaje(camuflaje.Clave), new Vector2(-0.02f, fogonazo.localPosition.z), false);
+            vivas = modelo.GetComponentsInChildren<MeshRenderer>(true).Where(p => !p.transform.IsChildOf(visor) && !p.transform.IsChildOf(fogonazo)).ToArray();
+            bloque = new MaterialPropertyBlock();
+            // Tres o cuatro tiros de un fusil, o uno solo de francotirador.
+            calienta = Mathf.Clamp(CatalogoArmas.Buscar(clave).SegundosEntreDisparos * 2.4f, 0.14f, 1f);
         }
 
         /// <summary>Si se dibujan las piezas del camuflaje. De lejos no se distinguen.</summary>
@@ -137,6 +148,8 @@ namespace LightWars.Combate
         public void Mover(float disparo, float? recarga)
         {
             fogonazo.gameObject.SetActive(disparo < 0.045f);
+            if (vivas != null)
+                Latir(disparo);
 
             if (cargador != null)
             {
@@ -153,6 +166,24 @@ namespace LightWars.Combate
             {
                 var atras = recarga == null ? Tramo(disparo, 0f, 0.025f) - Tramo(disparo, 0.05f, 0.11f) : Atras(disparo, recarga);
                 carro.localPosition = cerrado + Vector3.back * (RecorridoCarro * atras);
+            }
+        }
+
+        // Cada disparo la aviva y luego se va apagando.
+        void Latir(float disparo)
+        {
+            if (disparo < ultimo && disparo < 0.25f)
+                energia = Mathf.Min(1f, energia + calienta);
+            else if (energia > 0f)
+                energia = Mathf.Max(0f, energia - Time.deltaTime * 0.7f);
+            else
+                return;
+            ultimo = disparo;
+            foreach (var pieza in vivas)
+            {
+                pieza.GetPropertyBlock(bloque);
+                bloque.SetVector(Pulso, new Vector4(energia, disparo, 0f, 0f));
+                pieza.SetPropertyBlock(bloque);
             }
         }
 

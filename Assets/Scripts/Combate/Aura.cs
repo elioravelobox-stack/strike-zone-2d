@@ -86,6 +86,7 @@ namespace LightWars.Combate
                 hecho.SetVector("_Nace" + n, new Vector4(capa.alNacer.r, capa.alNacer.g, capa.alNacer.b, capa.fuerza));
                 hecho.SetVector("_Muere" + n, new Vector4(capa.alMorir.r, capa.alMorir.g, capa.alMorir.b, capa.tapa));
             }
+            hecho.SetVector("_Entra", new Vector4(efecto.una.entra, efecto.otra.entra));
             return materiales[efecto] = hecho;
         }
 

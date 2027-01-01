@@ -12,7 +12,7 @@ using Object = UnityEngine.Object;
 namespace LightWars.EditorTools
 {
     /// <summary>
-    /// Las piezas en relieve de los camuflajes míticos (Assets/Resources/Camuflajes/Relieve). Se hacen midiendo cada arma, para que
+    /// Las piezas en relieve de los camuflajes (Assets/Resources/Camuflajes/Relieve). Se hacen midiendo cada arma, para que
     /// se apoyen en ella, y ninguna llega a la línea de la mira ni a donde van las manos.
     /// </summary>
     public static partial class PrepararRelieves
@@ -20,11 +20,12 @@ namespace LightWars.EditorTools
         const string Destino = "Assets/Resources/Camuflajes/Relieve/";
         static readonly Dictionary<string, Action<Medida, Pieza, Pieza>> Hechos = new()
         {
-            ["jade"] = Jade, ["obsidiana"] = Obsidiana, ["hielo"] = Hielo, ["magma"] = Magma, ["dragon"] = Dragon, ["galaxia"] = Galaxia
+            ["jade"] = Jade, ["obsidiana"] = Obsidiana, ["hielo"] = Hielo, ["magma"] = Magma, ["dragon"] = Dragon, ["galaxia"] = Galaxia,
+            ["anima"] = Anima, ["rayo"] = Rayo, ["nucleo"] = Nucleo, ["huesos"] = Huesos, ["vacio"] = Vacio, ["eclipse"] = Eclipse
         };
 
         /// <summary>Junta caras con su color, su acabado y su giro.</summary>
-        internal sealed class Pieza
+        internal sealed partial class Pieza
         {
             readonly List<Vector3> puntos = new(), normales = new();
             readonly List<Color> colores = new();
@@ -37,6 +38,8 @@ namespace LightWars.EditorTools
             public float vueltas;
             /// <summary>Cuánto se le ve el dibujo del camuflaje, de 0 a 1.</summary>
             public float patron;
+            /// <summary>De 0 a 1, si lo encendido es solo una brasa hasta que se dispara. Solo en los camuflajes épicos.</summary>
+            public float despierta;
 
             public void Quieta() => vueltas = 0f;
             public void Gira(Vector3 alrededor, Vector3 delEje, float porMinuto) => (centro, eje, vueltas) = (alrededor, delEje.normalized, porMinuto);
@@ -50,7 +53,7 @@ namespace LightWars.EditorTools
                 puntos.Add(p);
                 normales.Add(n);
                 colores.Add(new Color(c.r, c.g, c.b, luce * 0.5f));
-                acabados.Add(new Vector4(metal, brillo, patron));
+                acabados.Add(new Vector4(metal, brillo, patron, despierta));
                 giros.Add(new Vector4(centro.x, centro.y, centro.z, vueltas));
                 ejes.Add(eje);
                 return puntos.Count - 1;
@@ -354,7 +357,7 @@ namespace LightWars.EditorTools
                 foreach (var (x, y) in new[] { (-1f, -1f), (-1f, 1f), (1f, 1f), (1f, -1f) })
                 {
                     puntos.Add(medio);
-                    normales.Add(new Vector3(asoma, 0f, 0f));
+                    normales.Add(new Vector3(asoma, despierta, 0f));
                     colores.Add(new Color(c.r, c.g, c.b, fuerza));
                     acabados.Add(new Vector4(x, y, radio, i * 0.37f % 1f));
                     giros.Add(new Vector4(centro.x, centro.y, centro.z, vueltas));
@@ -425,7 +428,7 @@ namespace LightWars.EditorTools
         }
 
         /// <summary>El arma por dentro del editor: dónde está su superficie, para apoyar las piezas en ella.</summary>
-        sealed class Medida
+        sealed partial class Medida
         {
             readonly List<Vector3[]> caras = new();
             public readonly Vector3 boca;
@@ -461,9 +464,12 @@ namespace LightWars.EditorTools
             }
 
             /// <summary>Lo primero que se toca al venir de fuera, o null si por ahí no hay arma.</summary>
-            public Vector3? Toca(Vector3 desde, Vector3 hacia)
+            public Vector3? Toca(Vector3 desde, Vector3 hacia) => Toca(desde, hacia, out _);
+
+            public Vector3? Toca(Vector3 desde, Vector3 hacia, out Vector3 normal)
             {
                 var cerca = float.MaxValue;
+                normal = -hacia;
                 foreach (var t in caras)
                 {
                     var (e1, e2) = (t[1] - t[0], t[2] - t[0]);
@@ -480,9 +486,12 @@ namespace LightWars.EditorTools
                     if (v < 0f || u + v > 1f)
                         continue;
                     var d = Vector3.Dot(e2, q) / det;
-                    if (d > 0f && d < cerca)
-                        cerca = d;
+                    if (d <= 0f || d >= cerca)
+                        continue;
+                    cerca = d;
+                    normal = Pieza.Recta(Vector3.Cross(e1, e2));
                 }
+                normal *= Vector3.Dot(normal, hacia) > 0f ? -1f : 1f;
                 return cerca < float.MaxValue ? desde + hacia * cerca : null;
             }
 
@@ -494,261 +503,11 @@ namespace LightWars.EditorTools
                 .Select(p => Vector2.Distance(p.Value, boca)).DefaultIfEmpty(0.01f).Max();
         }
 
-        // --- Galaxia: el taller de un astrónomo montado en el arma ------------------------------------
-
-        static readonly Color Laton = new(0.78f, 0.46f, 0.15f), Oscuro = new(0.075f, 0.065f, 0.13f), Plata = new(0.62f, 0.66f, 0.78f), Sol = new(1f, 0.86f, 0.5f), Nebulosa = new(0.62f, 0.4f, 1f), Turquesa = new(0.3f, 0.9f, 1f), Amatista = new(0.48f, 0.16f, 1f);
-
-        static Func<float, Color> Franjas(Color a, Color b, int cuantas) => t => Color.Lerp(a, b, 0.5f + 0.5f * Mathf.Sin(t * Mathf.PI * cuantas));
-
-        static readonly (Color a, Color b)[] Planetas =
-        {
-            (new(0.2f, 0.55f, 0.85f), new(0.75f, 0.92f, 1f)), (new(0.75f, 0.3f, 0.15f), new(0.95f, 0.65f, 0.4f)),
-            (new(0.45f, 0.25f, 0.75f), new(0.85f, 0.65f, 1f)), (new(0.15f, 0.6f, 0.45f), new(0.65f, 0.95f, 0.7f))
-        };
-
-        static void Galaxia(Medida arma, Pieza p, Pieza halos)
-        {
-            var punta = new Punta(arma);
-            var mano = punta.desde;
-            var fin = arma.boca.z;
-
-            // Los aros inclinados de la boca: dan vueltas alrededor del cañón sin llegar a tocarlo.
-            var z = Mathf.Max(mano + 0.06f, fin - 0.1f);
-            var grueso = arma.Grueso(z);
-            var medio = new Vector3(arma.boca.x, arma.boca.y, z);
-            // Por arriba tienen que quedar por debajo de la mira.
-            var tope = Mathf.Min(0.046f, arma.mira - arma.boca.y - 0.024f);
-            p.Quieta();
-            p.De(Laton, 1f, 0.82f);
-            foreach (var donde in new[] { -0.032f, 0.032f })
-                p.AroBajo(medio + Vector3.forward * donde, grueso + 0.003f, 0.007f, 0.008f, 20, arma.Techo);
-            for (var k = 0; k < 3 && !punta.cuelga; k++)
-            {
-                var inclinado = Quaternion.AngleAxis(120f * k, Vector3.forward) * Quaternion.AngleAxis(18f + 5f * k, Vector3.right) * Vector3.forward;
-                var radio = Mathf.Lerp(grueso + 0.012f, tope, (k + 1) / 3f);
-                var ritmo = (k % 2 == 0 ? 1f : -1f) * (26f - 6f * k);
-                p.Gira(medio, Vector3.forward, ritmo);
-                p.De(k == 1 ? Oscuro : Laton, 1f, 0.85f);
-                p.Aro(medio, inclinado, radio, 0.0028f, 0.0045f, 24, k == 1 ? 3 : 0, 0.0018f);
-                var brazo = Vector3.Cross(inclinado, Vector3.up).normalized * radio;
-                p.De(Color.white, 0f, 0.75f);
-                p.Bola(medio + brazo, 0.0062f - 0.0009f * k, 10, Franjas(Planetas[k].a, Planetas[k].b, 7 + 2 * k));
-                p.De(new Color(1f, 0.95f, 0.8f), 0f, 0.6f, 1f);
-                p.Bola(medio - brazo, 0.0026f, 8);
-                halos.Gira(medio, Vector3.forward, ritmo);
-                halos.Halo(medio - brazo, 0.014f, Sol, 0.7f);
-                halos.Halo(medio + brazo, 0.013f, Planetas[k].a, 0.35f);
-            }
-
-            // Dos cintas de luz que suben en espiral por el cañón.
-            p.Quieta();
-            halos.Quieta();
-            for (var k = 0; k < 2; k++)
-            {
-                var camino = new List<Vector3>();
-                for (var i = 0; i <= 30; i++)
-                {
-                    var ahi = Mathf.Lerp(mano, z - 0.036f, i / 30f);
-                    var hacia = Quaternion.Euler(0f, 0f, 360f * 1.4f * i / 30f + 180f * k) * Vector3.up;
-                    var centro = new Vector3(arma.boca.x, arma.boca.y, ahi);
-                    // Pegada a la superficie; en los huecos sigue por donde iba.
-                    var lejos = arma.Toca(centro + hacia * 0.3f, -hacia) is { } toca ? Mathf.Max(0f, Vector3.Dot(toca - centro, hacia)) : 0f;
-                    camino.Add(centro + hacia * (Mathf.Max(lejos, 0.008f) + 0.0012f));
-                }
-                for (var vez = 0; vez < 2; vez++)
-                    camino = camino.Select((c, i) => i == 0 || i == camino.Count - 1 ? c : (camino[i - 1] + c * 2f + camino[i + 1]) / 4f).ToList();
-                p.De(k == 0 ? Turquesa : Nebulosa, 0f, 0.7f, 0.9f);
-                p.Varilla(camino, t => 0.0018f * Mathf.Sin(Mathf.PI * Mathf.Lerp(0.12f, 0.9f, t)), 3);
-            }
-
-            // Una luna creciente bajo la boca, con el canto de dentro encendido. Se abre hacia arriba para no tapar la mira.
-            foreach (var (ancho, bajo, color, luce) in new[] { (0.036f, 0f, new Color(0.13f, 0.14f, 0.25f), 0f), (0.007f, 0.0015f, Turquesa, 0.9f) })
-            {
-                var (dentro, fuera) = (new List<Vector3>(), new List<Vector3>());
-                for (var i = 0; i <= 22; i++)
-                {
-                    var (t, a) = (i / 22f, Mathf.Lerp(-205f, 12f, i / 22f) * Mathf.Deg2Rad);
-                    var hacia = new Vector3(0f, Mathf.Sin(a), Mathf.Cos(a));
-                    dentro.Add(medio + hacia * (tope + 0.006f + bajo));
-                    fuera.Add(medio + hacia * (tope + 0.006f + bajo + Mathf.Max(0.0012f, ancho * Mathf.Pow(Mathf.Sin(Mathf.PI * Mathf.Lerp(0.02f, 0.98f, t)), 1.3f))));
-                }
-                p.De(color, luce > 0f ? 0f : 1f, 0.9f, luce);
-                foreach (var cual in new[] { -1f, 1f })
-                    p.Plancha(dentro, fuera, Vector3.right * cual, luce > 0f ? 0.0042f : 0.0034f, 0.0022f);
-            }
-            halos.Halo(medio + Vector3.down * (tope + 0.01f), 0.03f, Turquesa, 0.45f);
-
-            // Dos puñales de cristal a los lados de la boca, echados hacia atrás.
-            foreach (var cual in new[] { -1f, 1f })
-            {
-                var raiz = medio + new Vector3(cual * (grueso + 0.002f), -0.004f, -0.034f);
-                p.Cristal(raiz, new Vector3(cual * (arma.Corta ? 1f : 0.42f), arma.Corta ? -0.25f : 0.1f, -1f), arma.Corta ? 0.045f : 0.075f, 0.0085f, Amatista, Oscuro);
-                p.Cristal(raiz + new Vector3(0f, -0.009f, 0.004f), new Vector3(cual * (arma.Corta ? 1f : 0.55f), arma.Corta ? -1f : -0.45f, -1f), arma.Corta ? 0.035f : 0.05f, 0.0065f, Turquesa, Oscuro);
-                halos.Halo(raiz, 0.03f, Nebulosa, 0.5f);
-            }
-            // Una cresta de cristales bajo la culata, cada vez más largos.
-            for (var k = 0; k < 7; k++)
-            {
-                if (arma.Toca(new Vector3(arma.boca.x + (k % 2 == 0 ? 0.005f : -0.005f), -0.5f, -0.115f - 0.022f * k), Vector3.up) is not { } raiz)
-                    continue;
-                var largo = 0.03f + 0.0075f * k + (k % 2 == 0 ? 0.012f : 0f);
-                p.Cristal(raiz, new Vector3(k % 2 == 0 ? 0.12f : -0.16f, -1f, -0.85f), largo, 0.0055f + 0.0009f * k, k % 3 == 1 ? Turquesa : Amatista, Oscuro);
-                if (k % 2 == 0)
-                    halos.Halo(raiz + Vector3.down * 0.006f, 0.032f, Nebulosa, 0.45f);
-            }
-
-            // Un planetario en cada costado, con su estrella en medio y un planeta en cada aro.
-            foreach (var cual in new[] { -1f, 1f })
-            {
-                var fuera = Vector3.right * cual;
-                var sitio = arma.Costado(cual, arma.boca.y - 0.012f, 0.1f) ?? new Vector3(cual * 0.02f, arma.boca.y - 0.012f, 0.1f);
-                // Que se apoye en lo que más sobresale debajo de él.
-                sitio.x = cual * new[] { (-0.02f, 0f), (0.02f, 0f), (0f, -0.02f), (0f, 0.02f), (0f, 0f) }
-                    .Select(d => arma.Costado(cual, sitio.y + d.Item1, sitio.z + d.Item2)).Where(t => t != null).Select(t => t.Value.x * cual).DefaultIfEmpty(0.02f).Max();
-                p.Quieta();
-                halos.Quieta();
-                p.De(new Color(0.03f, 0.03f, 0.07f), 0.4f, 0.9f);
-                p.Aro(sitio + fuera * 0.001f, fuera, 0.0165f, 0.033f, 0.003f, 24);
-                p.De(Laton, 1f, 0.85f);
-                p.Aro(sitio + fuera * 0.003f, fuera, 0.0345f, 0.0045f, 0.008f, 36, 3, 0.0028f);
-                p.De(Sol, 0f, 0.6f, 1f);
-                p.Bola(sitio + fuera * 0.0055f, 0.0068f, 12);
-                halos.Halo(sitio + fuera * 0.008f, 0.034f, Sol, 0.95f);
-                for (var k = 0; k < 3; k++)
-                {
-                    var radio = 0.0125f + 0.0072f * k;
-                    var ritmo = cual * (34f - 9f * k);
-                    var angulo = Quaternion.AngleAxis(140f * k + 40f, fuera) * Vector3.up;
-                    var alto = sitio + fuera * (0.0045f + 0.0012f * k);
-                    p.Gira(sitio, fuera, ritmo);
-                    p.De(Laton, 1f, 0.8f);
-                    p.Aro(alto, fuera, radio, 0.0012f, 0.0016f, 18);
-                    p.De(Color.white, 0f, 0.75f);
-                    p.Bola(alto + angulo * radio + fuera * 0.001f, 0.0033f + 0.0008f * k, 10, Franjas(Planetas[(k + 1) % 4].a, Planetas[(k + 1) % 4].b, 6 + k));
-                    if (k == 2)
-                    {
-                        p.De(new Color(1f, 0.8f, 0.5f), 0f, 0.8f, 0.35f);
-                        p.Aro(alto + angulo * radio + fuera * 0.001f, fuera + angulo * 0.6f, 0.0078f, 0.0026f, 0.0006f, 20);
-                    }
-                    halos.Gira(sitio, fuera, ritmo);
-                    halos.Halo(alto + angulo * radio, 0.011f, Planetas[(k + 1) % 4].a, 0.3f);
-                }
-
-                p.Quieta();
-                halos.Quieta();
-                // Las fases de la luna sobre una plancha oscura, de la culata a la mano.
-                Vector3 EnCajon(float bajoElTecho, float ahi) => new(sitio.x + cual * 0.0008f, (arma.Toca(new Vector3(arma.boca.x, arma.Encima, ahi), Vector3.down)?.y ?? arma.boca.y + 0.03f) - bajoElTecho, ahi);
-                var (delante, detras) = (arma.izquierda.position.z - 0.03f, -0.035f);
-                var filas = Enumerable.Range(0, 9).Select(i => Mathf.Lerp(detras, delante, i / 8f)).ToArray();
-                var techo = filas.Min(f => EnCajon(0.004f, f).y);
-                // Con un visor de aumento encima, el cajón se mide desde dentro y sale el suelo en lugar del techo.
-                if (techo < arma.boca.y)
-                    techo = arma.boca.y + 0.026f;
-                Vector3[] Linea(float baja, float diente) => filas.Select((f, i) => new Vector3(sitio.x + cual * 0.0008f, techo - baja - (i % 2 == 0 ? diente : 0f), f)).ToArray();
-                if (!arma.Corta)
-                {
-                    p.De(Oscuro, 1f, 0.9f);
-                    p.Plancha(Linea(0f, 0f), Linea(0.0165f, 0.0035f), fuera, 0.004f, 0.0018f);
-                    p.De(Laton, 1f, 0.85f);
-                    p.Plancha(Linea(-0.0018f, 0f), Linea(0.0004f, 0f), fuera, 0.0052f, 0.0006f);
-                }
-                for (var k = 1; k < 6; k++)
-                {
-                    if (arma.Corta)
-                        break;
-                    var luna = new Vector3(sitio.x + cual * 0.0048f, techo - 0.0088f, Mathf.Lerp(detras + 0.014f, delante - 0.014f, k / 6f));
-                    var radio = k == 3 ? 0.0062f : 0.005f;
-                    p.De(Laton, 1f, 0.85f);
-                    p.Aro(luna, fuera, radio + 0.0008f, 0.0011f, 0.0014f, 9);
-                    // De nueva a llena y otra vez a nueva: la parte encendida va de un borde al otro.
-                    var llena = 1f - Mathf.Abs(k - 3) / 3.4f;
-                    var (borde, sombra) = (new List<Vector3>(), new List<Vector3>());
-                    for (var i = 0; i <= 8; i++)
-                    {
-                        var a = Mathf.PI * (i / 8f - 0.5f);
-                        var (lado, y) = (k <= 3 ? 1f : -1f, Mathf.Sin(a) * radio);
-                        borde.Add(luna + new Vector3(0f, y, lado * Mathf.Cos(a) * radio));
-                        sombra.Add(luna + new Vector3(0f, y, lado * Mathf.Cos(a) * radio * (1f - 2f * llena)));
-                    }
-                    p.De(new Color(0.75f, 0.88f, 1f), 0f, 0.5f, 0.95f);
-                    p.Plancha(borde, sombra, fuera, 0.0008f, 0.0004f);
-                    halos.Halo(luna + fuera * 0.002f, 0.009f + 0.008f * llena, new Color(0.5f, 0.7f, 1f), 0.2f + 0.45f * llena);
-                }
-
-                // En la culata, cantoneras oscuras y un planeta con anillo medio hundido en la madera.
-                var zs = Enumerable.Range(0, 8).Select(i => Mathf.Lerp(-0.075f, -0.262f, i / 7f)).ToArray();
-                foreach (var arriba in new[] { true, false })
-                {
-                    var canto = zs.Select(f => (EnCulata(arma, cual, arriba ? 1.18f : -0.18f, f), EnCulata(arma, cual, arriba ? 0.86f : 0.14f, f))).ToArray();
-                    foreach (var tramo in Seguidos(canto))
-                    {
-                        p.De(Oscuro, 1f, 0.9f);
-                        p.Plancha(tramo.Select(l => l.a).ToArray(), tramo.Select(l => l.b).ToArray(), fuera, 0.0035f, 0.0016f);
-                        p.De(Laton, 1f, 0.85f);
-                        p.Varilla(tramo.Select(l => l.b + fuera * 0.0016f).ToArray(), _ => 0.0011f, 4);
-                    }
-                }
-                if (Maciza(arma, cual, 0.5f, -0.215f, 0.013f) is { } mundo)
-                {
-                    p.Gira(mundo, new Vector3(0f, 1f, 0.25f), 9f);
-                    p.De(Color.white, 0f, 0.8f);
-                    p.Bola(mundo, 0.0165f, 16, Franjas(Planetas[2].a, Planetas[1].b, 9));
-                    p.Quieta();
-                    p.De(new Color(1f, 0.78f, 0.45f), 0f, 0.8f, 0.4f);
-                    p.Aro(mundo, new Vector3(cual * 0.45f, 1f, 0.25f), 0.0255f, 0.007f, 0.0007f, 24);
-                    halos.Halo(mundo + fuera * 0.012f, 0.045f, Nebulosa, 0.4f);
-                }
-
-                // Y una constelación que lleva hasta él.
-                var estrellas = new[] { (0.35f, -0.085f), (0.72f, -0.105f), (0.3f, -0.13f), (0.62f, -0.155f), (0.42f, -0.18f) }
-                    .Select(e => EnCulata(arma, cual, e.Item1, e.Item2)).Where(e => e != null).Select(e => e.Value + fuera * 0.0018f).ToArray();
-                p.De(Laton, 1f, 0.8f);
-                for (var i = 0; i + 1 < estrellas.Length; i++)
-                    if ((estrellas[i] - estrellas[i + 1]).magnitude < 0.05f)
-                        p.Varilla(new[] { estrellas[i], estrellas[i + 1] }, _ => 0.0011f, 4);
-                for (var i = 0; i < estrellas.Length; i++)
-                {
-                    p.De(i % 2 == 0 ? Turquesa : Sol, 0f, 0.9f, 0.9f);
-                    p.Gema(estrellas[i], fuera, 0.004f, 0.0045f);
-                    halos.Halo(estrellas[i] + fuera * 0.003f, 0.017f, i % 2 == 0 ? Turquesa : Sol, 0.6f);
-                }
-            }
-        }
-
         // A qué altura de la culata, de 0 abajo a 1 arriba.
         static Vector3? EnCulata(Medida arma, float cual, float alto, float z)
         {
             var (abajo, arriba) = (arma.Toca(new Vector3(arma.boca.x, -0.5f, z), Vector3.up), arma.Toca(new Vector3(arma.boca.x, arma.Encima, z), Vector3.down));
             return abajo == null || arriba == null ? null : arma.Costado(cual, Mathf.Lerp(abajo.Value.y, arriba.Value.y, Mathf.Lerp(0.15f, 0.85f, alto)), z);
-        }
-
-        /// <summary>Los trozos seguidos de una tira a lo largo de la culata: donde falta culata o da un salto, se corta.</summary>
-        static IEnumerable<(Vector3 a, Vector3 b)[]> Seguidos((Vector3? a, Vector3? b)[] tira)
-        {
-            var tramo = new List<(Vector3 a, Vector3 b)>();
-            foreach (var par in tira.Append((null, null)))
-            {
-                var sigue = par.a != null && par.b != null && (par.a.Value - par.b.Value).magnitude < 0.045f;
-                if (sigue && (tramo.Count == 0 || (par.a.Value - tramo[^1].a).magnitude < 0.036f && (par.b.Value - tramo[^1].b).magnitude < 0.036f))
-                {
-                    tramo.Add((par.a.Value, par.b.Value));
-                    continue;
-                }
-                if (tramo.Count >= 4)
-                    yield return tramo.ToArray();
-                tramo.Clear();
-                if (sigue)
-                    tramo.Add((par.a.Value, par.b.Value));
-            }
-        }
-
-        /// <summary>Un sitio de la culata con material alrededor, para apoyar una pieza. Null si ahí hay un hueco.</summary>
-        static Vector3? Maciza(Medida arma, float cual, float alto, float z, float radio)
-        {
-            if (EnCulata(arma, cual, alto, z) is not { } sitio)
-                return null;
-            var alrededor = new[] { (radio, 0f), (-radio, 0f), (0f, radio), (0f, -radio) }.Select(d => arma.Costado(cual, sitio.y + d.Item1, sitio.z + d.Item2)).Count(t => t != null && Mathf.Abs(t.Value.x - sitio.x) < 0.012f);
-            return alrededor >= 3 ? sitio : null;
         }
 
         // --- Montaje -----------------------------------------------------------------------------------
@@ -763,13 +522,17 @@ namespace LightWars.EditorTools
             var cuales = Environment.GetEnvironmentVariable("CAMU")?.Split(',') ?? Hechos.Keys.ToArray();
             var piezas = cuales.ToDictionary(c => c, c =>
             {
-                // Las piezas talladas llevan encima el dibujo del camuflaje, con su misma luz.
-                var arma = AssetDatabase.LoadAssetAtPath<Material>($"Assets/Resources/Camuflajes/{c}.mat");
-                var material = new Material(Shader.Find("LightWars/Relieve"));
-                material.SetTexture("_Patron", arma.GetTexture("_Patron"));
-                material.SetFloat("_Metros", c == "dragon" ? 0.11f : arma.GetFloat("_Metros") * 0.7f);
-                material.SetFloat("_Luz", arma.GetVector("_Luz").y);
+                // Las piezas llevan encima el dibujo del camuflaje, con su misma luz.
+                var material = new Material(Shader.Find("LightWars/RelieveEpico"));
+                material.CopyMatchingPropertiesFromMaterial(AssetDatabase.LoadAssetAtPath<Material>($"Assets/Resources/Camuflajes/{c}.mat"));
                 return Guardar(material, c + ".mat");
+            });
+            var cabezas = cuales.Where(Cabezas.ContainsKey).ToDictionary(c => c, c =>
+            {
+                var p = new Pieza();
+                Cabezas[c](p);
+                Debug.Log($"ARMA cabeza {c}: {p.Puntos} puntos");
+                return Guardar(MallaGuardada.De(p.Compacta("cabeza")), c + "_cabeza.asset");
             });
             foreach (var clave in CatalogoArmas.Todas.Select(a => a.Clave).Where(a => elegidas == null || elegidas.Contains(a)))
             {
@@ -781,13 +544,18 @@ namespace LightWars.EditorTools
                     Hechos[camuflaje](new Medida(arma, false), p, halos);
                     var raiz = new GameObject("Relieve");
                     Poner(raiz, null, piezas[camuflaje]);
-                    raiz.AddComponent<PiezasCamuflaje>().malla = Guardar(MallaGuardada.De(p.Compacta("piezas")), $"{camuflaje}_{clave}_piezas.asset");
+                    var malla = MallaGuardada.De(p.Compacta("piezas"));
+                    if (p.cabeza is { } donde)
+                        malla.Poner(cabezas[camuflaje], donde.sitio, donde.talla);
+                    raiz.AddComponent<PiezasCamuflaje>().malla = Guardar(malla, $"{camuflaje}_{clave}_piezas.asset");
                     var luces = new GameObject("Halos");
                     luces.transform.SetParent(raiz.transform, false);
                     Poner(luces, Guardar(halos.Malla("halos"), $"{camuflaje}_{clave}_halos.asset"), halo);
                     PrefabUtility.SaveAsPrefabAsset(raiz, $"{Destino}{camuflaje}_{clave}.prefab");
                     Object.DestroyImmediate(raiz);
-                    Debug.Log($"ARMA relieve {camuflaje} {clave}: {p.Puntos} puntos, {halos.Puntos / 4} luces");
+                    // Por la mira: lo que quede por encima de su altura estorbaría.
+                    var (alta, mira) = (malla.Malla.vertices.Max(v => v.y), arma.Find("Visor").localPosition.y);
+                    Debug.Log($"ARMA relieve {camuflaje} {clave}: {malla.Malla.vertexCount} puntos, {halos.Puntos / 4} luces, llega a {alta:0.000} y la mira está a {mira:0.000}{(alta < mira ? "" : " TAPA")}");
                 }
                 Object.DestroyImmediate(arma.gameObject);
             }
@@ -826,6 +594,7 @@ namespace LightWars.EditorTools
             const System.Reflection.BindingFlags dentro = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
             var carpeta = Environment.GetEnvironmentVariable("SS") + "/";
             var elegidas = (Environment.GetEnvironmentVariable("ARMAS") ?? "ak47").Split(',');
+            var vistas = Environment.GetEnvironmentVariable("VISTAS")?.Split(',');
             foreach (var camuflaje in (Environment.GetEnvironmentVariable("CAMU") ?? "galaxia").Split(',').Select(c => CatalogoCamuflajes.Todos.First(d => d.Clave == c)))
             foreach (var datos in CatalogoArmas.Todas.Where(a => elegidas.Contains(a.Clave)))
             {
@@ -838,21 +607,29 @@ namespace LightWars.EditorTools
                 (camara.fieldOfView, camara.nearClipPlane, camara.farClipPlane, camara.clearFlags, camara.backgroundColor) =
                     (24f, 0.02f, 60f, CameraClearFlags.SolidColor, new Color(0.1f, 0.1f, 0.15f));
                 var sola = new GameObject("Sola").transform;
-                _ = new ModeloArma(sola, datos.Clave, camuflaje);
+                var modelo = new ModeloArma(sola, datos.Clave, camuflaje);
                 var fogonazo = sola.GetComponentsInChildren<Transform>(true).First(t => t.name == "Fogonazo");
                 fogonazo.gameObject.SetActive(false);
                 foreach (var (nombre, desde, medio, lejos) in new[]
                 {
                     ("izq", new Vector3(-1f, 0.15f, 0.1f), new Vector3(0f, 0.02f, 0.16f), 1.5f), ("der", new Vector3(1f, 0.25f, 0.25f), new Vector3(0f, 0.02f, 0.16f), 1.5f),
-                    ("boca", new Vector3(-0.75f, 0.35f, 0.65f), new Vector3(0f, 0.04f, fogonazo.localPosition.z - 0.1f), 0.5f),
-                    ("costado", new Vector3(-1f, 0.2f, 0.25f), new Vector3(0f, 0.03f, 0.1f), 0.42f)
+                    ("cara", new Vector3(-0.55f, 0.12f, 1f), new Vector3(0f, 0.045f, fogonazo.localPosition.z - 0.05f), 0.32f), ("boca", new Vector3(-0.75f, 0.35f, 0.65f), new Vector3(0f, 0.04f, fogonazo.localPosition.z - 0.1f), 0.5f),
+                    ("costado", new Vector3(-1f, 0.2f, 0.25f), new Vector3(0f, 0.03f, 0.1f), 0.42f), ("tiro", new Vector3(-1f, 0.15f, 0.35f), new Vector3(0f, 0.02f, 0.2f), 1.3f)
                 })
                 {
+                    if (vistas != null && !vistas.Contains(nombre))
+                        continue;
+                    // En plena ráfaga, con la luz ya por la mitad del cañón.
+                    for (var tiro = 0; nombre == "tiro" && tiro < 12; tiro++)
+                        modelo.Mover(tiro < 11 ? 0.01f + 0.06f * (1 - tiro % 2) : 0.17f, null);
+                    fogonazo.gameObject.SetActive(false);
                     var lugar = medio + desde.normalized * lejos;
                     camara.transform.SetPositionAndRotation(lugar, Quaternion.LookRotation(medio - lugar));
                     Obra.Fotografiar(camara, $"{carpeta}{camuflaje.Clave}_{datos.Clave}_{nombre}.jpg", 1100, 620);
                 }
                 Object.DestroyImmediate(sola.gameObject);
+                if (vistas != null)
+                    continue;
 
                 var quien = Environment.GetEnvironmentVariable("QUIEN") ?? "parca";
                 var muneco = Muneco.Crear(quien, datos, camuflaje, new Color(0.85f, 0.12f, 0.1f), true);
@@ -874,12 +651,52 @@ namespace LightWars.EditorTools
                 var propia = Arma.Crear(mano, datos, camuflaje, new DatosPersonaje(quien, quien, quien, ""));
                 typeof(Arma).GetMethod("Colocar", dentro).Invoke(propia, null);
                 Obra.Fotografiar(camara, $"{carpeta}{camuflaje.Clave}_{datos.Clave}_mio.jpg", 1600, 720);
-                // Por la mira: lo que quede por encima de su altura estorbaría.
-                var alta = propia.GetComponentsInChildren<MeshRenderer>().Where(r => r.sharedMaterial.shader.name == "LightWars/Relieve")
-                    .SelectMany(r => r.GetComponent<MeshFilter>().sharedMesh.vertices).Max(v => v.y);
-                Debug.Log($"ARMA {camuflaje.Clave} {datos.Clave}: lo más alto del relieve {alta:0.000}, la mira {Resources.Load<GameObject>("Armas/" + datos.Clave).transform.Find("Visor").localPosition.y:0.000}");
             }
             Debug.Log("ARMA fotos listas");
+        }
+
+        /// <summary>Tres segundos y medio del arma: en calma, una ráfaga y cómo se apaga. Deja las fotos numeradas y cuándo se hizo cada una.</summary>
+        public static void Video()
+        {
+            ShaderUtil.allowAsyncCompilation = false;
+            var carpeta = Environment.GetEnvironmentVariable("SS") + "/";
+            var camuflaje = CatalogoCamuflajes.Buscar(Environment.GetEnvironmentVariable("CAMU"));
+            foreach (var datos in CatalogoArmas.Todas.Where(a => Environment.GetEnvironmentVariable("ARMAS").Split(',').Contains(a.Clave)))
+            {
+                UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene, UnityEditor.SceneManagement.NewSceneMode.Single);
+                Mapa.AlumbrarSinMapa();
+                var luz = new GameObject("Luz").AddComponent<Light>();
+                (luz.type, luz.intensity, luz.transform.rotation) = (LightType.Directional, 1.4f, Quaternion.Euler(45f, 130f, 0f));
+                (RenderSettings.ambientMode, RenderSettings.ambientLight) = (AmbientMode.Flat, new Color(0.42f, 0.45f, 0.52f));
+                var camara = new GameObject("Camara").AddComponent<Camera>();
+                (camara.fieldOfView, camara.nearClipPlane, camara.farClipPlane, camara.clearFlags, camara.backgroundColor) = (24f, 0.02f, 60f, CameraClearFlags.SolidColor, new Color(0.05f, 0.055f, 0.075f));
+                var sola = new GameObject("Sola").transform;
+                var modelo = new ModeloArma(sola, datos.Clave, camuflaje);
+                var boca = modelo.Boca.z;
+                var campo = typeof(ModeloArma).GetField("energia", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                var destino = Directory.CreateDirectory($"{carpeta}video_{camuflaje.Clave}_{datos.Clave}").FullName;
+                var cada = Mathf.Max(datos.SegundosEntreDisparos, 0.12f);
+                var disparos = Enumerable.Range(0, cada > 0.4f ? 1 : 8).Select(i => 1f + cada * i).ToArray();
+                var reloj = System.Diagnostics.Stopwatch.StartNew();
+                var (antes, lista) = (0f, new List<string>());
+                for (var foto = 0; antes < 3.5f; foto++)
+                {
+                    var ahora = (float)reloj.Elapsed.TotalSeconds;
+                    lista.Add(ahora.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    var ultimo = disparos.Where(d => d <= ahora).DefaultIfEmpty(-9f).Max();
+                    campo.SetValue(modelo, Mathf.Max(0f, (float)campo.GetValue(modelo) - (ahora - antes) * 0.7f));
+                    modelo.Mover(ahora - ultimo, null);
+                    antes = ahora;
+                    sola.localPosition = Vector3.back * (0.02f * Mathf.Clamp01(1f - (ahora - ultimo) * 9f));
+                    var medio = new Vector3(0f, 0.02f, Mathf.Lerp(0.5f, 0.56f, ahora / 3.5f) * (boca - 0.28f));
+                    var desde = Quaternion.Euler(0f, Mathf.Lerp(-10f, 26f, ahora / 3.5f), 0f) * new Vector3(-1f, 0.16f, 0.12f);
+                    camara.transform.position = medio + desde.normalized * (1.32f + Mathf.Max(0f, boca - 0.55f) * 1.3f);
+                    camara.transform.LookAt(medio);
+                    Obra.Fotografiar(camara, $"{destino}/{foto:000}.jpg", 1280, 640);
+                }
+                File.WriteAllLines(destino + "/tiempos.txt", lista);
+                Debug.Log($"ARMA vídeo {datos.Clave}: {lista.Count} fotos");
+            }
         }
 
         public static void PrepararYFotos()

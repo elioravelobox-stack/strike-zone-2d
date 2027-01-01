@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: jade
-  m_Shader: {fileID: 4800000, guid: 6874d111faa1c9b49929d3454a54a47d, type: 3}
+  m_Shader: {fileID: 4800000, guid: f00af961c8d2b144a900956be051fe19, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -23,14 +23,32 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
-    - _Patron:
-        m_Texture: {fileID: 2800000, guid: 7e7b2c6c8733bdf45b8d0d4c4bcd8193, type: 3}
+    - _Humo:
+        m_Texture: {fileID: 2800000, guid: ac31cdbaee894ea45919d9a2887b2085, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Placas:
+        m_Texture: {fileID: 2800000, guid: 8cf3c2ca3b0c28a43b11847eac1005d6, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Luz: 0.1
-    - _Metros: 0.119
-    m_Colors: []
+    - _Brasa: 0.14
+    - _Chispa: 0
+    - _Corre: 0.012
+    - _Grieta: 0.1
+    - _Hueco: 0.45
+    - _Hundido: 0.012
+    - _Latido: 0
+    - _Metal: 0.5
+    - _Metros: 0.19
+    - _MetrosHumo: 0.24
+    - _Relieve: 1.1
+    m_Colors:
+    - _Filo: {r: 0.03, g: 0.12, b: 0.05, a: 1}
+    - _Honda: {r: 0, g: 0.09, b: 0.035, a: 1}
+    - _Ojos: {r: 0.7, g: 1.6, b: 0.6, a: 1}
+    - _Oscuro: {r: 0.06, g: 0.078, b: 0.068, a: 1}
+    - _Viva: {r: 0.13, g: 1.05, b: 0.38, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

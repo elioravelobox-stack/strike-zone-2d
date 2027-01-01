@@ -16,6 +16,9 @@ Shader "LightWars/Halo"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Relieve.hlsl"
 
+            // La energía de los últimos disparos, de 0 a 1. La pone ModeloArma en los camuflajes que responden.
+            float4 _Pulso;
+
             struct Salida
             {
                 float4 posicion : SV_POSITION;
@@ -34,6 +37,8 @@ Shader "LightWars/Halo"
                 centro.z += e.acabado.z * talla * e.normal.x;
                 s.posicion = TransformWViewToHClip(centro);
                 s.color = e.color;
+                // Los ojos son una brasa hasta que se dispara.
+                s.color.a *= lerp(1.0 + 0.7 * _Pulso.x, 0.3 + 1.6 * _Pulso.x, e.normal.y);
                 s.esquina = e.acabado.xy;
                 return s;
             }

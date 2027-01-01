@@ -18,6 +18,8 @@ namespace LightWars.EditorTools
         const string Origen = "Assets/Modelos/Armas/";
         const string Destino = "Assets/Resources/Armas/";
 
+        static readonly string[] Convertidas = { "vector", "mp5", "scar", "aug", "silencioso", "awp", "pesado", "tactico" };
+
         [MenuItem("LightWars/Preparar armas")]
         public static void Preparar()
         {
@@ -36,7 +38,17 @@ namespace LightWars.EditorTools
             Montar("m4", "m4.fbx", 180f, 0.84f, 0.3f, fuego, "Magazine", _ => "m4");
             Montar("escorpion", "escorpion.obj", 0f, 0.36f, 0.09f, fuego, "Cargador", _ => "escorpion");
             Montar("aguila", "aguila.fbx", 0f, 0.3f, 0.06f, fuego, "Magazine", _ => "aguila", AguilaEnSuFoto);
-            Montar("francotirador", "francotirador.obj", 0f, 1.22f, 0.42f, fuego, "Cargador", _ => "francotirador", null, 0.19f);
+            Montar("francotirador", "francotirador.obj", 0f, 1.22f, 0.42f, fuego, "Cargador", _ => "francotirador", null, 0.19f, new Vector2(0f, 0f));
+
+            // Las que pasan antes por Herramientas/armas/convertir.js ya vienen en metros y con la mano en su sitio.
+            Montar("vector", "vector.obj", 0f, 0f, 0f, fuego, "Cargador", _ => "vector");
+            Montar("mp5", "mp5.obj", 0f, 0f, 0f, fuego, "Cargador", _ => "mp5");
+            Montar("scar", "scar.obj", 0f, 0f, 0f, fuego, "Cargador", _ => "scar");
+            Montar("silencioso", "silencioso.obj", 0f, 0f, 0f, fuego, "Cargador", _ => "silencioso");
+            Montar("aug", "aug.obj", 0f, 0f, 0f, fuego, "Cargador", _ => "aug", null, 0f, new Vector2(-0.025f, 0.1f));
+            Montar("awp", "awp.obj", 0f, 0f, 0f, fuego, "Cargador", _ => "awp", null, 0f, new Vector2(-0.046f, 0.1f));
+            Montar("pesado", "pesado.obj", 0f, 0f, 0f, fuego, "Cargador", _ => "pesado", null, 0f, new Vector2(-0.056f, 0.148f));
+            Montar("tactico", "tactico.obj", 0f, 0f, 0f, fuego, "Cargador", _ => "tactico", null, 0f, new Vector2(-0.087f, 0.122f));
             AssetDatabase.SaveAssets();
             PrepararAgarres.Preparar();
         }
@@ -47,12 +59,16 @@ namespace LightWars.EditorTools
             var esRelieve = ruta.EndsWith("_relieve.png");
             importador.textureType = esRelieve ? TextureImporterType.NormalMap : TextureImporterType.Default;
             importador.sRGBTexture = !esRelieve && !ruta.EndsWith("_metal.png");
-            importador.maxTextureSize = 1024;
+            // Las que juntan dos fotos miden el doble de ancho.
+            importador.GetSourceTextureWidthAndHeight(out var ancho, out var altura);
+            var veces = Mathf.Max(1, ancho / altura);
+            importador.maxTextureSize = 1024 * veces;
             // El color es lo que más se mira, y el relieve lo que da el detalle; el brillo aguanta la mitad de lado.
             // Medido: con 8x8, estos colores pierden mucho más que los demás.
-            var delicado = new[] { "ak47_color", "uzi_color", "escorpion_color", "francotirador_color" }.Contains(Path.GetFileNameWithoutExtension(ruta));
+            var delicado = new[] { "ak47_color", "uzi_color", "escorpion_color", "francotirador_color" }.Contains(Path.GetFileNameWithoutExtension(ruta))
+                || Convertidas.Any(c => Path.GetFileName(ruta).StartsWith(c + "_"));
             var formato = delicado ? TextureImporterFormat.ASTC_6x6 : TextureImporterFormat.ASTC_8x8;
-            var lado = ruta.EndsWith("_metal.png") ? 512 : 1024;
+            var lado = (ruta.EndsWith("_metal.png") ? 512 : 1024) * veces;
             var suyo = importador.GetPlatformTextureSettings("Android");
             var lista = suyo.overridden && suyo.format == formato && suyo.maxTextureSize == lado;
             importador.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = lado, format = formato, compressionQuality = 100 });
@@ -62,8 +78,10 @@ namespace LightWars.EditorTools
 
         /// <param name="alto">Lo que sube por encima de la mano, con su mira.</param>
         /// <param name="enSuFoto">Dónde cae cada material dentro de la foto común, cuando el modelo traía una por pieza.</param>
+        /// <param name="largo">Cero si el modelo ya viene en metros y con la mano en el origen.</param>
+        /// <param name="catalejo">Solo si trae su mira telescópica: dónde queda el cristal de atrás, (z, y). En cero, se busca.</param>
         static void Montar(string clave, string archivo, float giro, float largo, float culata, Material fuego,
-            string parteMovil, Func<string, string> texturas, Func<string, Rect> enSuFoto = null, float alto = 0.1f)
+            string parteMovil, Func<string, string> texturas, Func<string, Rect> enSuFoto = null, float alto = 0.1f, Vector2? catalejo = null)
         {
             var elegidas = Environment.GetEnvironmentVariable("ARMAS")?.Split(',');
             if (elegidas != null && !elegidas.Contains(clave))
@@ -95,11 +113,13 @@ namespace LightWars.EditorTools
                 pieza.shadowCastingMode = ShadowCastingMode.Off;
             }
 
-            var caja = Medir(piezas);
-            modelo.transform.localScale *= largo / caja.size.z;
-            // El origen queda en la empuñadura, para que el arma gire en la mano. La mira, a la misma altura en todas.
-            caja = Medir(piezas);
-            modelo.transform.position -= new Vector3(caja.center.x, caja.max.y - alto, caja.min.z + culata);
+            if (largo > 0f)
+            {
+                modelo.transform.localScale *= largo / Medir(piezas).size.z;
+                // El origen queda en la empuñadura, para que el arma gire en la mano. La mira, a la misma altura en todas.
+                var caja = Medir(piezas);
+                modelo.transform.position -= new Vector3(caja.center.x, caja.max.y - alto, caja.min.z + culata);
+            }
 
             var movil = piezas.First(p => p.name.StartsWith(parteMovil)).transform;
             Agrupar(raiz.transform, movil, parteMovil == "Corredera" ? "Corredera" : "Cargador");
@@ -116,10 +136,10 @@ namespace LightWars.EditorTools
             destello.GetComponent<MeshRenderer>().sharedMaterial = fuego;
             destello.SetActive(false);
 
-            if (clave == "francotirador")
-                PonerCatalejo(raiz.transform, piezas);
+            if (catalejo is { } cristal)
+                PonerCatalejo(raiz.transform, piezas, cristal);
             else
-                PonerVisor(raiz.transform, piezas, clave is "uzi" or "escorpion" ? 0.02f : clave == "aguila" ? 0.09f : 0.06f);
+                PonerVisor(raiz.transform, piezas, clave is "uzi" or "escorpion" or "mp5" ? 0.02f : clave == "aguila" ? 0.09f : 0.06f);
 
             Debug.Log($"ARMA {clave} caja {Medir(piezas).min:F3} a {Medir(piezas).max:F3} boca {Boca(piezas):F3} " +
                 $"piezas {string.Join(",", piezas.Select(p => p.name))} " +
@@ -166,14 +186,18 @@ namespace LightWars.EditorTools
         }
 
         /// <summary>Este fusil ya trae su mira telescópica: solo se apunta dónde queda el ojo.</summary>
-        static void PonerCatalejo(Transform raiz, MeshRenderer[] piezas)
+        static void PonerCatalejo(Transform raiz, MeshRenderer[] piezas, Vector2 cristal)
         {
-            var caja = Medir(piezas);
-            // El tubo es lo más alto del arma; su lente trasera, lo que queda más atrás a esa altura.
-            var tubo = Vertices(piezas).Where(v => v.y > caja.max.y - 0.05f).ToList();
             var visor = new GameObject("Visor").transform;
             visor.SetParent(raiz, false);
-            visor.localPosition = new Vector3(0f, (tubo.Max(v => v.y) + tubo.Min(v => v.y)) / 2f, tubo.Min(v => v.z));
+            if (cristal == Vector2.zero)
+            {
+                // El tubo es lo más alto del arma; su lente trasera, lo que queda más atrás a esa altura.
+                var techo = Medir(piezas).max.y;
+                var tubo = Vertices(piezas).Where(v => v.y > techo - 0.05f).ToList();
+                cristal = new Vector2(tubo.Min(v => v.z), (tubo.Max(v => v.y) + tubo.Min(v => v.y)) / 2f);
+            }
+            visor.localPosition = new Vector3(0f, cristal.y, cristal.x);
             Debug.Log($"VISOR {raiz.name} centro {visor.localPosition:F3}");
         }
 
