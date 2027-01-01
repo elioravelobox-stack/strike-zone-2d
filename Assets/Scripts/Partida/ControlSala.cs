@@ -64,6 +64,8 @@ namespace LightWars.Partida
         public Task ElegirModoAsync(bool porEscuadras) => AplicarAsync(() => backend.Salas.ElegirModoAsync(porEscuadras));
         public Task CambiarEscuadraAsync() => AplicarAsync(backend.Salas.CambiarEscuadraAsync);
         public Task EmpezarAsync() => AplicarAsync(backend.Salas.EmpezarAsync);
+        public Task RegistrarRopaAsync(string jugadorId, string ropa) =>
+            AplicarAsync(() => backend.Salas.RegistrarRopaAsync(jugadorId, ropa));
         public Task RevanchaAsync() => AplicarAsync(backend.Salas.RevanchaAsync);
         public Task ImpactarAsync(string victimaId, int impactos) =>
             AplicarAsync(() => backend.Salas.ImpactarAsync(victimaId, impactos));

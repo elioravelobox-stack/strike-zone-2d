@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace LightWars.Backend
 {
-    /// <summary>Estado completo de una sala. Los nombres coinciden con el JSON de 10_chalecos_granadas_y_armas.sql.</summary>
+    /// <summary>Estado completo de una sala. Los nombres coinciden con el JSON de 14_ropa_registrada.sql.</summary>
     [Serializable]
     public sealed class EstadoSala
     {
@@ -19,6 +19,8 @@ namespace LightWars.Backend
         public string ganador_id;
         /// <summary>"azul" o "rojo" si ganó una escuadra.</summary>
         public string ganador_equipo;
+        /// <summary>Con la cámara se puede registrar la ropa de cada uno. False si todavía no se ejecutó 14_ropa_registrada.sql.</summary>
+        public bool registra;
         public JugadorSala[] jugadores;
         public BajaSala[] bajas;
         /// <summary>Las armas de los eliminados que siguen en el piso. Null si todavía no se ejecutó 10_chalecos_granadas_y_armas.sql.</summary>
@@ -71,6 +73,8 @@ namespace LightWars.Backend
         /// <summary>La que tomó del piso, o vacío.</summary>
         public string arma2;
         public string camuflaje2;
+        /// <summary>Cómo va vestido, para reconocerlo con la cámara. Vacío si nadie lo ha registrado.</summary>
+        public string ropa;
 
         public bool Vivo => vida > 0;
         public bool EsCompanero(JugadorSala otro) => !string.IsNullOrEmpty(equipo) && equipo == otro.equipo;
@@ -169,6 +173,10 @@ namespace LightWars.Backend
 
         public Task<EstadoSala> RecogerArmaAsync(long suelta) => PedirAsync("recoger_arma", JsonUtility.ToJson(new SueltaJson { suelta = suelta }));
 
+        /// <summary>Guarda cómo va vestido otro jugador de la sala. Solo antes de empezar.</summary>
+        public Task<EstadoSala> RegistrarRopaAsync(string jugadorId, string ropa) =>
+            PedirAsync("registrar_ropa", JsonUtility.ToJson(new RopaJson { jugador = jugadorId, datos = ropa }));
+
         public Task<EstadoSala> RevanchaAsync() => PedirAsync("pedir_revancha");
 
         /// <summary>Avisa que el jugador sigue ahí y trae el estado al día. Null si no está en una sala.</summary>
@@ -248,6 +256,13 @@ namespace LightWars.Backend
             public string[] victimas;
             public float[] lugares;
             public string[] con_segunda;
+        }
+
+        [Serializable]
+        class RopaJson
+        {
+            public string jugador;
+            public string datos;
         }
 
         [Serializable]

@@ -18,6 +18,8 @@ namespace LightWars.Partida
     {
         const float SegundosEntreConsultas = 1.5f;
         const float AnchoPuesto = 360f;
+        const float AltoBarra = 104f;
+        const float AltoAviso = 50f;
         static readonly Color Alerta = new(1f, 0.4f, 0.35f);
         static readonly Color Aviso = new(1f, 0.8f, 0.4f);
         static readonly Color Claro = new(0.86f, 0.87f, 0.84f);
@@ -38,6 +40,8 @@ namespace LightWars.Partida
         Func<Task> invitar;
         Func<Task> cambiarMapa;
         ControlProgreso progreso;
+        VistaAR vista;
+        RegistroRopa registro;
         string salaElegida;
         string[] coloresOcupados;
         float proximaConsulta;
@@ -49,6 +53,7 @@ namespace LightWars.Partida
             this.invitar = invitar;
             this.cambiarMapa = cambiarMapa;
             this.sala = sala;
+            this.vista = vista;
             this.progreso = progreso;
             this.abrirPersonajes = abrirPersonajes;
             this.abrirArmas = abrirArmas;
@@ -65,14 +70,15 @@ namespace LightWars.Partida
             margen.padding = new RectOffset(50, 50, 36, 36);
             margen.spacing = 14;
 
-            var barra = Contenedor(raiz.transform, "Barra", vertical: false, alto: 104);
+            var barra = Contenedor(raiz.transform, "Barra", vertical: false, alto: AltoBarra);
             titulo = ui.Texto(barra.transform, "", 60, Color.white, 90, FontStyle.Bold);
             titulo.GetComponent<LayoutElement>().flexibleWidth = 1;
             Encoger(titulo, 34);
             modos = Contenedor(barra.transform, "Modos", vertical: false, alto: 90).transform;
             Voz.BotonesVoz.Poner(barra, BotonDeVoz(barra.transform, "HABLAR", "microfono_no"), BotonDeVoz(barra.transform, "VOCES", "altavoz"), Avisar);
             ui.Boton(barra.transform, "Ajustes", Secundario, abrirAjustes, ancho: 250, alto: 90);
-            aviso = ui.Texto(raiz.transform, "", 38, Color.white, 50, FontStyle.Bold);
+            // Deja el hueco del aviso; el texto se crea al final para que los soldados no lo tapen.
+            Contenedor(raiz.transform, "HuecoAviso", vertical: false, alto: AltoAviso);
 
             var fila = Contenedor(raiz.transform, "Jugadores", vertical: false);
             fila.GetComponent<LayoutElement>().flexibleHeight = 1;
@@ -82,12 +88,21 @@ namespace LightWars.Partida
             grupo.childAlignment = TextAnchor.MiddleCenter;
             puestos = fila.transform;
             pie = Contenedor(raiz.transform, "Pie", vertical: false, alto: 116).transform;
+            aviso = ui.Texto(raiz.transform, "", 38, Color.white, AltoAviso, FontStyle.Bold);
+            aviso.GetComponent<LayoutElement>().ignoreLayout = true;
+            aviso.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.85f);
+            var sitio = aviso.rectTransform;
+            (sitio.anchorMin, sitio.anchorMax, sitio.pivot) = (new Vector2(0f, 1f), Vector2.one, new Vector2(0.5f, 1f));
+            sitio.offsetMax = new Vector2(-margen.padding.right, -(margen.padding.top + AltoBarra + margen.spacing));
+            sitio.offsetMin = new Vector2(margen.padding.left, sitio.offsetMax.y - AltoAviso);
             panel.SetActive(false);
 
             sala.AlCambiar += Pintar;
-            gameObject.AddComponent<Enfrentamiento>().Iniciar(sala, vista, () => new DetectorPersonas());
+            gameObject.AddComponent<Enfrentamiento>().Iniciar(sala, vista, CrearDetector);
             gameObject.AddComponent<PartidaMapa>().Iniciar(sala);
         }
+
+        static IDetectorPersonas CrearDetector() => new DetectorPersonas();
 
         static Image BotonDeVoz(Transform barra, string rotulo, string icono)
         {
@@ -176,8 +191,8 @@ namespace LightWars.Partida
             var estado = sala.Sala;
             if (estado != null)
                 alElegirColor = null;
-            // Durante la partida manda HudPartida.
-            panel.SetActive(estado == null ? alElegirColor != null : !estado.Jugando);
+            // Durante la partida manda HudPartida, y mientras se registra a alguien se ve la cámara.
+            panel.SetActive(registro == null && (estado == null ? alElegirColor != null : !estado.Jugando));
             if (!panel.activeSelf)
                 return;
 
@@ -240,6 +255,8 @@ namespace LightWars.Partida
                 // En los mapas puede llamar cualquiera de la sala; con la cámara, quien la creó.
                 if (hayInvitar && (mando || estado.EnMapa))
                     ui.Boton(pie, "Invitar", Secundario, invitar, ancho: 220, alto: 116);
+                if (PintarRegistro(estado))
+                    return;
                 if (!mando)
                     Nota($"Esperando a que {anfitrion?.gamertag} empiece...");
                 else if (vacia != null)
@@ -247,6 +264,101 @@ namespace LightWars.Partida
                 else
                     ui.Boton(pie, "Iniciar partida", Acento, sala.EmpezarAsync, alto: 116);
             }
+        }
+
+        // --- Registrar la ropa --------------------------------------------------
+
+        // Con dos jugadores no hace falta: cualquier persona en la mira es el rival.
+        static bool SeRegistra(EstadoSala estado) => estado.registra && !estado.EnMapa && estado.jugadores.Length > 2;
+
+        /// <summary>Pone el botón para registrar al siguiente que falta. False si ya están todos.</summary>
+        bool PintarRegistro(EstadoSala estado)
+        {
+            if (!SeRegistra(estado))
+                return false;
+            var total = estado.jugadores.Length;
+            var yo = Array.FindIndex(estado.jugadores, j => j.id == sala.YoId);
+            // Cada uno empieza por el que tiene detrás en la lista: si todos lo hacen a la vez, basta con uno por teléfono.
+            for (var i = 1; i < total; i++)
+            {
+                var jugador = estado.jugadores[(yo + i) % total];
+                if (!string.IsNullOrEmpty(jugador.ropa))
+                    continue;
+                Decir("Registra a cada uno con la cámara, para que el juego sepa a quién le das.", Color.white);
+                ui.Boton(pie, "Registrar a " + jugador.gamertag, Acento, () => Registrar(jugador), alto: 116);
+                return true;
+            }
+            if (string.IsNullOrEmpty(sala.Yo.ropa))
+            {
+                Decir("Solo faltas tú: pide a un amigo que te registre con su teléfono.", Aviso);
+                Nota("Falta que te registren a ti");
+                return true;
+            }
+            var (uno, otro) = Parecidos(estado);
+            if (uno != null)
+                Decir($"{uno.gamertag} y {otro.gamertag} van casi iguales: que uno se cambie algo y se registre otra vez.", Alerta);
+            return false;
+        }
+
+        // Los dos que van vestidos más parecido, si lo son tanto como para confundirse.
+        static (JugadorSala, JugadorSala) Parecidos(EstadoSala estado)
+        {
+            (JugadorSala, JugadorSala) pareja = default;
+            var menor = FirmaRopa.CasiIguales;
+            var ropas = Array.ConvertAll(estado.jugadores, j => FirmaRopa.Leer(j.ropa));
+            for (var i = 0; i < ropas.Length; i++)
+            {
+                for (var k = i + 1; k < ropas.Length; k++)
+                {
+                    if (ropas[i] == null || ropas[k] == null || ropas[i].Distancia(ropas[k]) >= menor)
+                        continue;
+                    menor = ropas[i].Distancia(ropas[k]);
+                    pareja = (estado.jugadores[i], estado.jugadores[k]);
+                }
+            }
+            return pareja;
+        }
+
+        Task Registrar(JugadorSala jugador)
+        {
+            registro = RegistroRopa.Abrir(vista, CrearDetector, sala, jugador, mensaje =>
+            {
+                registro = null;
+                if (this == null)
+                    return;
+                Pintar();
+                if (mensaje != "" && aviso.text == "")
+                    Decir(mensaje, Conectado);
+            });
+            panel.SetActive(false);
+            return Task.CompletedTask;
+        }
+
+        // Los colores que se le vieron, y el botón para registrarlo o repetirlo.
+        void Ropa(Transform placa, JugadorSala jugador)
+        {
+            var ropa = FirmaRopa.Leer(jugador.ropa);
+            if (ropa != null)
+            {
+                var muestras = Contenedor(placa, "Ropa", vertical: false, alto: 26);
+                muestras.GetComponent<HorizontalLayoutGroup>().spacing = 6;
+                Muestra(muestras.transform, ropa.ColorDeCamiseta, 2f);
+                if (ropa.ColorDePantalon != null)
+                    Muestra(muestras.transform, ropa.ColorDePantalon.Value, 1f);
+            }
+            if (jugador.id != sala.YoId)
+                ui.Boton(placa, ropa == null ? "Registrar" : "Repetir", ropa == null ? Acento : Secundario, () => Registrar(jugador), alto: 66);
+            else
+                Centrado(ui.Texto(placa, ropa == null ? "Que un amigo te registre" : "Ya te reconocen", 26, ropa == null ? Aviso : Conectado, 66));
+        }
+
+        static void Muestra(Transform fila, Color color, float ancho)
+        {
+            var muestra = new GameObject("Muestra", typeof(Image), typeof(LayoutElement));
+            muestra.transform.SetParent(fila, false);
+            muestra.GetComponent<Image>().color = color;
+            var medidas = muestra.GetComponent<LayoutElement>();
+            (medidas.flexibleWidth, medidas.preferredHeight) = (ancho, 26);
         }
 
         void PintarFila(EstadoSala estado)
@@ -337,6 +449,9 @@ namespace LightWars.Partida
             }
 
             OtrosBotones();
+            // Quien llegó entre dos partidas aún no está registrado.
+            if (PintarRegistro(estado))
+                return;
             var listos = Array.FindAll(estado.jugadores, j => j.revancha).Length;
             if (sala.Yo.revancha)
                 Nota($"Esperando a los demás ({listos} de {estado.jugadores.Length} listos)...");
@@ -392,6 +507,8 @@ namespace LightWars.Partida
             figura.Vestir(CatalogoPersonajes.Buscar(jugador.personaje), CatalogoArmas.Buscar(jugador.arma), CatalogoCamuflajes.Buscar(jugador.camuflaje),
                 color.Muestra, !sala.Sala.Terminada || jugador.Vivo);
             Rotulo(placa, jugador.gamertag + (soyYo ? " (tú)" : ""), color, detalle, colorDetalle);
+            if (SeRegistra(sala.Sala))
+                Ropa(placa, jugador);
             Voz.MarcaVoz.Poner(placa, jugador);
             if (listo)
                 Marca(placa, 64f);

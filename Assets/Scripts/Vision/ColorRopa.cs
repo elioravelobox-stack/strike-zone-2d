@@ -64,7 +64,8 @@ namespace LightWars.Vision
 
         static float Claro(float v) => Tramo(0.3f, 0.65f, v);
 
-        static float Tramo(float inicio, float fin, float valor) =>
+        /// <summary>De 0 a 1, sin saltos, al ir de inicio a fin.</summary>
+        internal static float Tramo(float inicio, float fin, float valor) =>
             Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(inicio, fin, valor));
     }
 }

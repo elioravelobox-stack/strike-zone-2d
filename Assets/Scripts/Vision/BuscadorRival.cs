@@ -7,7 +7,8 @@ namespace LightWars.Vision
 {
     /// <summary>
     /// Mira continuamente el centro de la cámara y dice a qué rival se apunta:
-    /// primero busca una persona y luego compara el color de su camiseta. Amplía el centro de la imagen si está lejos,
+    /// primero busca una persona y luego compara su ropa con la que se registró en la sala, o su camiseta con el color
+    /// que eligió si falta registrar a alguien. Amplía el centro de la imagen si está lejos,
     /// y la reduce si está cerca, para verla siempre entera y con sitio alrededor.
     /// </summary>
     public sealed class BuscadorRival : MonoBehaviour
@@ -45,6 +46,7 @@ namespace LightWars.Vision
         readonly Color32[] imagen = new Color32[DetectorPersonas.Lado * DetectorPersonas.Lado];
         readonly Dictionary<string, float> parecidos = new();
         readonly PersonaEnMira mira = new();
+        readonly QuienEs quien = new();
         IDetectorPersonas detector;
         Func<Color32[], float, bool> fotografiar;
         Func<Vector2?> medirMovimiento;
@@ -82,6 +84,9 @@ namespace LightWars.Vision
 
         /// <summary>True si en la mira hay alguien que parece un eliminado y por eso los disparos no cuentan aún.</summary>
         public bool PareceEliminado => pareceEliminado && !Insiste;
+
+        /// <summary>Por qué no cuentan los disparos a quien está en la mira, o "".</summary>
+        public string Aviso => PareceEliminado ? "Parece eliminado. Si sigue vivo, insiste." : quien.Aviso;
 
         /// <summary>Llamar mientras no se dispara.</summary>
         public void SoltarGatillo() => gatilloNuevo = true;
@@ -144,17 +149,31 @@ namespace LightWars.Vision
                 {
                     pareceEliminado = false;
                     parecidos.Clear();
+                    quien.Olvidar();
                     mira.NoVer(Time.unscaledTime);
                     return;
                 }
                 var (caja, confianza) = persona.Value;
-                var rival = Reconocer(imagen, caja, leerSala(), yoId, parecidos, out pareceEliminado);
-                if (pareceEliminado && !Insiste)
-                    rival = null;
+                var sala = leerSala();
+                JugadorSala rival;
+                bool deSuColor;
+                if (quien.Sirve(sala, yoId))
+                {
+                    pareceEliminado = false;
+                    quien.Mirar(imagen, caja, ampliacion, sala, yoId);
+                    (rival, deSuColor) = (quien.Rival, quien.VaDeSuColor);
+                }
+                else
+                {
+                    quien.Olvidar();
+                    rival = Reconocer(imagen, caja, sala, yoId, parecidos, out pareceEliminado);
+                    if (pareceEliminado && !Insiste)
+                        rival = null;
+                    deSuColor = rival != null && VaDeSuColor(imagen, caja, rival);
+                }
                 if (rival == null)
                     mira.Olvidar();
-                else if (mira.Ver(caja, confianza, DetectorPersonas.Lado, ampliacion,
-                    VaDeSuColor(imagen, caja, rival), duracion, Time.unscaledTime))
+                else if (mira.Ver(caja, confianza, DetectorPersonas.Lado, ampliacion, deSuColor, duracion, Time.unscaledTime))
                     rivalId = rival.id;
             }
             catch (Exception e)
@@ -192,7 +211,7 @@ namespace LightWars.Vision
         }
 
         /// <summary>
-        /// Rival vivo al que más se parece esa persona. Siempre elige a uno, aunque la luz engañe con el color:
+        /// Rival vivo al que más se parece esa persona por el color que eligió. Siempre elige a uno, aunque la luz engañe con el color:
         /// solo devuelve null si no queda nadie vivo.
         /// </summary>
         /// <param name="parecidos">Lo que se parecía a cada uno en los análisis anteriores. Se actualiza.</param>
@@ -209,7 +228,7 @@ namespace LightWars.Vision
             if (rivales.Length == 1)
                 return rivales[0].Vivo ? rivales[0] : null;
 
-            var pecho = Pecho(persona);
+            var pecho = FirmaRopa.Pecho(persona);
             var luz = Recorte.CorregirLuz(imagen);
 
             JugadorSala vivo = null;
@@ -237,11 +256,6 @@ namespace LightWars.Vision
         /// <summary>False si se ve bien el color y no es el suyo: quizá no es una persona, o es otra.</summary>
         public static bool VaDeSuColor(Color32[] imagen, Rect persona, JugadorSala rival) =>
             Recorte.Aclarado(imagen) > AclaradoSinColor || ColorRopa.Buscar(rival.color)
-                .Parecido(imagen, DetectorPersonas.Lado, Pecho(persona), Recorte.CorregirLuz(imagen)) >= ParecidoMinimo;
-
-        // El centro del recuadro, por debajo de la cabeza y por encima de la cintura.
-        static RectInt Pecho(Rect persona) => new(
-            (int)(persona.x + persona.width * 0.3f), (int)(persona.y + persona.height * 0.22f),
-            Mathf.Max((int)(persona.width * 0.4f), 2), Mathf.Max((int)(persona.height * 0.25f), 2));
+                .Parecido(imagen, DetectorPersonas.Lado, FirmaRopa.Pecho(persona), Recorte.CorregirLuz(imagen)) >= ParecidoMinimo;
     }
 }
